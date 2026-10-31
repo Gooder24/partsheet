@@ -1,0 +1,12 @@
+{
+  "name": "partsheet",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "node scripts/migrate-dump.mjs",
+    "test": "pnpm -r test",
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build"
+  },
+  "engines": { "node": ">=24" }
+}

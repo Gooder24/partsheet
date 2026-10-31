@@ -1,0 +1,21 @@
+import { isChordLine } from './chords.js';
+
+// U+00A0 and friends came in with copy-paste from supermusic. Replacing them one for one keeps every
+// chord above the text in its column (docs/DESIGN.md, data fixes).
+const ODD_SPACES = /[   ]/g;
+
+/** Normalise line endings and odd spaces, keep everything else as written. */
+export function normalizeContent(content) {
+  return String(content ?? '').replace(/\r\n?/g, '\n').replace(ODD_SPACES, ' ');
+}
+
+/** The words only: chord lines and {inline} chords removed, ® kept as the refrain mark. For search and Texty. */
+export function lyricsOf(content) {
+  return normalizeContent(content)
+    .split('\n')
+    .filter((line) => !isChordLine(line))
+    .map((line) => line.replace(/\{[^}]*\}/g, '').replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
