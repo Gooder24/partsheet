@@ -19,6 +19,7 @@ input{font:inherit;color:inherit}
 .shell > main > h2{font:800 25px/1.05 var(--display)}
 .shell > main > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 12px}
 .note{font-size:13.5px;color:var(--sivy);line-height:1.4;margin:14px 10px 0}
+.empty{font-size:15px;color:var(--sivy);padding:10px 0;border-top:1px solid var(--linka)}
 
 /* song rows: library, search */
 .hits{list-style:none;max-width:720px}

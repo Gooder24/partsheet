@@ -26,6 +26,7 @@
 		<div class="cols">
 			<section>
 				<h3 class="sec">Spevníky <small>naposledy menené hore</small></h3>
+				{#if data.books.length}
 				<table class="tbl books">
 					<thead><tr><th>Spevník</th><th class="r">Piesní</th><th class="r wide">Kapitol</th><th></th><th class="wide">Spravuje</th><th class="r wide">Zmenený</th></tr></thead>
 					<tbody>
@@ -41,6 +42,9 @@
 						{/each}
 					</tbody>
 				</table>
+				{:else}
+				<p class="empty">Zatiaľ tu nie je žiadny spevník.</p>
+				{/if}
 			</section>
 			<section>
 				<h3 class="sec">Posledné zmeny</h3>
@@ -54,6 +58,8 @@
 								{/each}
 							</ul>
 						</section>
+					{:else}
+					<p class="empty">Zatiaľ sa tu nič nezmenilo.</p>
 					{/each}
 				</div>
 			</section>
