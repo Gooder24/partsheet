@@ -1,0 +1,10 @@
+node_modules/
+# the live dump and the migrated database hold every account's password hash: never commit them
+data/
+*.sql
+*.sqlite*
+.env
+.env.*
+!.env.example
+build/
+.svelte-kit/
