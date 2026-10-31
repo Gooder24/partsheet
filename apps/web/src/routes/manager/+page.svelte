@@ -1,0 +1,62 @@
+<script lang="ts">
+	import Header from '#lib/components/Header.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Lock from '~icons/iconoven/lock';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const date = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return `${+d}. ${+m}. ${y}`; };
+	const OLD = 'https://spevnik.mustangy.sk';
+</script>
+
+<svelte:head><title>Spevníky, Partsheet</title></svelte:head>
+
+<Header mode="manager" />
+<div class="shell">
+	<aside class="lists">
+		<h2>Spevníky</h2>
+		<p class="when">Zbor Mustangy</p>
+		<ul class="list flat">
+			<li aria-current="page"><span class="t">Prehľad</span><span class="c"></span></li>
+		</ul>
+		<p class="note">Úprava spevníkov, rebríček, wishlist a nastavenia sú zatiaľ v <a class="lnk" href={OLD}>starom manažéri</a>. Sem sa presunú v E3.</p>
+	</aside>
+	<main>
+		<h1 class="page">Prehľad</h1>
+		<div class="cols">
+			<section>
+				<h3 class="sec">Spevníky <small>naposledy menené hore</small></h3>
+				<table class="tbl books">
+					<thead><tr><th>Spevník</th><th class="r">Piesní</th><th class="r wide">Kapitol</th><th></th><th class="wide">Spravuje</th><th class="r wide">Zmenený</th></tr></thead>
+					<tbody>
+						{#each data.books as b (b.id)}
+							<tr>
+								<td class="nm"><b>{b.name}</b><span>{b.description.replace(/\s+/g, ' ')}</span></td>
+								<td class="num r">{b.song_count}</td>
+								<td class="num r wide">{b.chapters}</td>
+								<td class="v">{#if !b.public}<span title="len pre skupinu"><Lock width="17" height="17" aria-label="len pre skupinu" /></span>{/if}</td>
+								<td class="wide">{#if b.owner}<span class="owner"><Avatar name={b.owner.name} size={24} /><b class="nick">{b.owner.name}</b></span>{:else}<span class="s">zmazaný účet</span>{/if}</td>
+								<td class="num r wide">{date(b.modified)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</section>
+			<section>
+				<h3 class="sec">Posledné zmeny</h3>
+				<div class="feed2">
+					{#each data.days as d}
+						<section>
+							<h4>{d.day}</h4>
+							<ul>
+								{#each d.rows as r}
+									<li><Avatar name={r.who.name} /><p><b class="nick">{r.who.name}</b> {r.what}{#if r.sub}<small>{r.sub}</small>{/if}</p><span class="tm num">{r.time}</span></li>
+								{/each}
+							</ul>
+						</section>
+					{/each}
+				</div>
+			</section>
+		</div>
+	</main>
+</div>

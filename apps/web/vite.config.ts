@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitest/config';
+import adapter from '@sveltejs/adapter-node';
+import { sveltekit } from '@sveltejs/kit/vite';
+import Icons from 'unplugin-icons/vite';
+
+export default defineConfig({
+	plugins: [
+		sveltekit({
+			compilerOptions: {
+				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+				runes: ({ filename }) =>
+					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+			},
+			adapter: adapter(),
+			// adapter-node 6 no longer reads ORIGIN at runtime; without it every request looks like https
+			paths: { origin: process.env.ORIGIN }
+		}),
+		// one icon set (IconOven), only the icons a page imports end up in it
+		Icons({ compiler: 'svelte' })
+	],
+	server: { fs: { allow: ['../../packages'] } },
+	test: {
+		expect: { requireAssertions: true },
+		include: ['src/**/*.test.ts'],
+		environment: 'node'
+	}
+});

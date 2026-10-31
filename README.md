@@ -16,4 +16,12 @@ node scripts/migrate-dump.mjs path/to/songbook.sql   # writes data/partsheet.sql
 pnpm --filter web dev
 ```
 
+For a server build, pass the public origin: adapter-node 6 bakes it in at build time and, without it,
+treats every request as https.
+
+```sh
+ORIGIN=https://example.org pnpm --filter web build
+PARTSHEET_DB=/path/to/partsheet.sqlite PORT=3000 node apps/web/build
+```
+
 `data/` is ignored by git: the dump and the database contain password hashes.
