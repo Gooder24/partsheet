@@ -43,6 +43,8 @@ db.exec('BEGIN');
 for (const u of rows('users')) {
   insert('users', { id: u.id, username: u.username, name: u.name, password_hash: u.password, group_id: u.group_id, created: String(u.date_created), is_admin: flag(u.admin) });
 }
+// the old site keyed a song by the owner's username; Partsheet keys by users.id like songbooks do
+const userId = new Map(rows('users').map((u) => [u.username, u.id]));
 for (const s of rows('user_settings')) {
   insert('user_settings', { user_id: s.user_id, bio: s.bio ?? '', instruments: s.instruments ?? '', detailed_list: flag(s.advanced_view) });
 }
@@ -79,7 +81,7 @@ for (const s of rows('songs')) {
   const tagNames = String(s.tags ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
   insert('songs', {
     id: s.id, title: stray(clean(s.title)), artist, category_id: s.category, capo: s.capo ?? 0, capo_alt: s.capo_alt,
-    owner_id: s.owner, public: flag(s.is_public), nsfw: flag(s.is_nsfw), needs_review: flag(s.is_fixed) ? 0 : 1,
+    owner_id: userId.get(s.owner) ?? null, public: flag(s.is_public), nsfw: flag(s.is_nsfw), needs_review: flag(s.is_fixed) ? 0 : 1,
     difficulty: tagNames.find((t) => DIFF.has(t)) ?? null, youtube: s.youtube_link || null, views: s.views ?? 0,
     created: String(s.create_date), modified: String(s.modified_date ?? s.create_date), content, lyrics: lyricsOf(content),
   });
