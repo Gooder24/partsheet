@@ -5,8 +5,11 @@
   "scripts": {
     "migrate": "node scripts/migrate-dump.mjs",
     "test": "pnpm -r test && node --test \"scripts/*.test.mjs\"",
+    "check": "pnpm --filter web check",
+    "smoke": "node scripts/smoke.mjs",
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build"
   },
-  "engines": { "node": ">=24" }
+  "engines": { "node": ">=24" },
+  "packageManager": "pnpm@12.16.1"
 }

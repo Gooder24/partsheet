@@ -1,0 +1,80 @@
+// PARTSHEET_DB=<db> node scripts/smoke.mjs
+// Starts the built app (apps/web/build, from `pnpm build`) on that database and checks that every mode serves.
+// CI runs it on the sample database (scripts/sample-db.mjs); the checks below name songs from that dump.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import path from 'node:path';
+
+if (!process.env.PARTSHEET_DB) {
+  console.error('PARTSHEET_DB must point at a database, e.g. one from scripts/sample-db.mjs');
+  process.exit(1);
+}
+const port = await new Promise((resolve) => {
+  const s = net.createServer().listen(0, '127.0.0.1', () => {
+    const { port } = s.address();
+    s.close(() => resolve(port));
+  });
+});
+const server = spawn(process.execPath, ['build'], {
+  cwd: path.join(import.meta.dirname, '..', 'apps', 'web'),
+  env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' },
+  stdio: ['ignore', 'inherit', 'inherit'],
+});
+let exited = null;
+server.on('exit', (code) => { exited = code; });
+
+const get = (p, headers = {}) => fetch(`http://127.0.0.1:${port}${p}`, { redirect: 'manual', headers });
+const page = async (p, status = 200) => {
+  const r = await get(p);
+  assert.equal(r.status, status, `${p} answered ${r.status}`);
+  return r.text();
+};
+
+const checks = {
+  '/ opens Akordy the first time': async () => {
+    const r = await get('/');
+    assert.equal(r.status, 307);
+    assert.equal(r.headers.get('location'), '/chords');
+  },
+  'Akordy lists the songs': async () => {
+    const html = await page('/chords');
+    assert.match(html, /Ruty šuty/);
+    assert.match(html, /Bez účtu/);
+  },
+  'search finds a song without its diacritics and leaves the rest out': async () => {
+    const html = await page('/lyrics?q=suty');
+    assert.match(html, /Ruty šuty/);
+    assert.doesNotMatch(html, /Bez účtu/);
+  },
+  'Noty serves': () => page('/notes'),
+  'a song page shows the song': async () => assert.match(await page('/chords/song/84'), /Ruty šuty/),
+  'a missing song is a 404': () => page('/chords/song/999', 404),
+  'Spevníky lists the songbooks': async () => assert.match(await page('/manager'), /Tábor 2026/),
+  'plain http behind the proxy is sent to https': async () => {
+    const r = await get('/chords', { 'x-forwarded-proto': 'http' });
+    assert.equal(r.status, 301);
+    assert.match(r.headers.get('location') ?? '', /^https:/);
+  },
+};
+
+let failed = 0;
+try {
+  for (let deadline = Date.now() + 15_000; ; ) {
+    if (exited !== null) throw new Error(`the server exited with code ${exited}`);
+    if (Date.now() > deadline) throw new Error('the server did not answer within 15 s');
+    try { await get('/chords'); break; } catch { await new Promise((r) => setTimeout(r, 200)); }
+  }
+  for (const [name, check] of Object.entries(checks)) {
+    try {
+      await check();
+      console.log(`ok   ${name}`);
+    } catch (e) {
+      failed++;
+      console.log(`FAIL ${name}: ${e.message}`);
+    }
+  }
+} finally {
+  server.kill();
+}
+process.exit(failed ? 1 : 0);
