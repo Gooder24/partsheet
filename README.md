@@ -16,4 +16,21 @@ node scripts/migrate-dump.mjs path/to/songbook.sql   # writes data/partsheet.sql
 pnpm --filter web dev
 ```
 
+For a server build, pass the public origin: adapter-node 6 bakes it in at build time and, without it,
+treats every request as https.
+
+```sh
+ORIGIN=https://example.org pnpm --filter web build
+PARTSHEET_DB=/path/to/partsheet.sqlite PORT=3000 node apps/web/build
+```
+
 `data/` is ignored by git: the dump and the database contain password hashes.
+
+## CI and landing a PR
+
+CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: `pnpm test` (engine, web and
+migration), `pnpm check`, then it builds the app on a database made from a small sample dump
+(`scripts/sample-db.mjs`, no real accounts) and `pnpm smoke` checks that every mode of the built server answers.
+
+Land a PR with `scripts/land.sh <number>`. It merges only when CI passed on the PR's current head and the head is
+up to date with `main`. GitHub cannot enforce that on a private repo without Pro, so do not use the merge button.

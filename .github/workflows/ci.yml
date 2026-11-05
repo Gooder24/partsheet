@@ -1,0 +1,39 @@
+# Every pull request and every push to main. Land PRs with scripts/land.sh: on a private repo without
+# GitHub Pro nothing stops a merge while this is red, so the script is what enforces it.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # the sample database (no real accounts) for the build and the smoke test
+      PARTSHEET_DB: ${{ github.workspace }}/ci.sqlite
+      # the demo's public origin, as on dell
+      ORIGIN: https://partsheet.dvoriste.xyz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # what the demo runs on dell
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests (engine, web, migration)
+        run: pnpm test
+      - name: Typecheck
+        run: pnpm check
+      - name: Sample database
+        run: node scripts/sample-db.mjs "$PARTSHEET_DB"
+      - name: Build
+        run: pnpm build
+      - name: Smoke test of the built server
+        run: pnpm smoke

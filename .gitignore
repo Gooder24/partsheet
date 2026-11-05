@@ -2,6 +2,7 @@ node_modules/
 # the live dump and the migrated database hold every account's password hash: never commit them
 data/
 *.sql
+!scripts/schema.sql
 *.sqlite*
 .env
 .env.*
