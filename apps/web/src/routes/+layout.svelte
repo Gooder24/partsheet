@@ -9,13 +9,24 @@
 	import '#lib/ds/partsheet.css';
 	import '#lib/ds/app.css';
 	import favicon from '#lib/assets/favicon.svg';
+	import { onMount } from 'svelte';
+	import { loadPrefs } from '#lib/prefs.svelte.ts';
+	import { startOffline } from '#lib/offline.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+	onMount(() => {
+		loadPrefs();
+		startOffline();
+	});
 </script>
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="manifest" href="/manifest.webmanifest" />
+	<link rel="apple-touch-icon" href="/icon-180.png" />
+	<meta name="theme-color" content="#E8ECEC" />
+	<meta name="apple-mobile-web-app-title" content="Partsheet" />
 </svelte:head>
 
 <div class="ps">{@render children()}</div>

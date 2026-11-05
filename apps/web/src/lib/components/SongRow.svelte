@@ -6,7 +6,8 @@
 	import Eye from '~icons/iconoven/eye';
 	import Lock from '~icons/iconoven/lock';
 
-	let { song, href }: { song: SongListItem; href: string } = $props();
+	// tagHref: where a tag leads; the tags sit beside the row's link, a link cannot hold another link
+	let { song, href, tagHref }: { song: SongListItem; href: string; tagHref?: (tag: string) => string } = $props();
 </script>
 
 <li class="hit">
@@ -35,8 +36,8 @@
 		{#if song.line}
 			<p class="hl">{#each song.line as s}{#if s.hit}<mark>{s.t}</mark>{:else}{s.t}{/if}{/each}</p>
 		{/if}
-		{#if song.tags.length}
-			<p class="tgs">{#each song.tags as t}<Tag name={t.name} color={t.color} />{/each}</p>
-		{/if}
 	</a>
+	{#if song.tags.length}
+		<p class="tgs">{#each song.tags as t}<Tag name={t.name} color={t.color} href={tagHref?.(t.name)} />{/each}</p>
+	{/if}
 </li>

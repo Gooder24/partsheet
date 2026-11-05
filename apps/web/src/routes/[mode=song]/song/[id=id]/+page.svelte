@@ -1,42 +1,193 @@
 <script lang="ts">
-	import { isChordLine } from '@partsheet/engine';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { isChordLine, transposeContent } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import Tag from '#lib/components/Tag.svelte';
+	import SongNav from '#lib/components/SongNav.svelte';
+	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
+	import { keyOf } from '#lib/key.ts';
+	import { prefs, savePrefs, setTranspose, stepTextScale } from '#lib/prefs.svelte.ts';
+	import { fitSize, longestLine, wrapSheet } from '#lib/fit.ts';
+	import { offline } from '#lib/offline.svelte.ts';
+	import { neighbours, recalledList, type SongList } from '#lib/songList.ts';
+	import { swipe, type SwipeTo } from '#lib/swipe.ts';
+	import { canKeepAwake, keepAwake } from '#lib/wakeLock.ts';
+	import Eye from '~icons/iconoven/eye';
+	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
 
 	// E0 shows the song plainly so the mode switch can be tried on it; the real Akordy page is E1, Texty E2
 	let { data, params }: PageProps = $props();
 	const s = $derived(data.song);
 	const stanzas = $derived(s.lyrics.split(/\n{2,}/));
+	const chords = $derived(params.mode === 'chords');
+
+	// transposition is kept per song in this browser, so a song opens again in the key you play it in
+	const steps = $derived(prefs.transpose[s.id] ?? 0);
+	const content = $derived(steps ? transposeContent(s.content, steps) : s.content);
+	const key = $derived(keyOf(s.content, steps));
+	const shift = (by: number) => setTranspose(s.id, steps + by);
+
+	// the list the song was opened from; without one, the whole library
+	let list = $state<SongList | null>(null);
+	let fromList = $state<HTMLElement>();
+	onMount(() => { list = recalledList(); });
+	// the side list scrolls itself, not the page, so the song you are on is in its middle
+	$effect(() => {
+		const cur = fromList?.querySelector<HTMLElement>('[aria-current]');
+		if (fromList && cur) fromList.scrollTop = cur.offsetTop - fromList.clientHeight / 2;
+	});
+	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
+	const around = $derived(neighbours(list, s.id) ?? data.around);
+	const href = (id: number) => `/${params.mode}/song/${id}`;
+	// a tag opens the library with only the songs that carry it
+	const tagOnly = (tag: string) => `/${params.mode}?${new URLSearchParams({ tag })}`;
+	const go = (to: SwipeTo) => {
+		const target = to === 'next' ? around?.next : around?.prev;
+		if (target) goto(href(target.id));
+	};
+
+	$effect(() => (prefs.keepAwake ? keepAwake() : undefined));
+
+	// chord sheet size: the chosen size, shrunk to the screen width when that is on (see lib/fit.ts)
+	const CHORD_PX = 17;
+	let boxWidth = $state(0);
+	let charWidth = $state(0);
+	onMount(() => {
+		// the width of one monospace character per px of font size, measured once the font has loaded
+		document.fonts.ready.then(() => {
+			const probe = Object.assign(document.createElement('pre'), { textContent: 'x'.repeat(40) });
+			probe.style.cssText = 'position:absolute;visibility:hidden;font:400 100px var(--mono);white-space:pre';
+			document.querySelector('.ps')?.append(probe);
+			charWidth = probe.getBoundingClientRect().width / 4000;
+			probe.remove();
+		});
+	});
+	const columns = $derived(longestLine(content));
+	const chosenPx = $derived(CHORD_PX * prefs.textScale);
+	// a long line shrinks to at most three quarters of the chosen size; what still does not fit breaks instead
+	const chordPx = $derived(prefs.fitWidth ? fitSize(columns, boxWidth, charWidth, chosenPx, Math.min(chosenPx, Math.max(10, chosenPx * 0.75))) : chosenPx);
+	const wrapAt = $derived(prefs.fitWidth && boxWidth && charWidth ? Math.floor(boxWidth / (charWidth * chordPx) + 1e-6) : 0);
+	const sheetLines = $derived(wrapAt && columns > wrapAt ? wrapSheet(content, wrapAt, isChordLine) : content.split('\n'));
+
+	// "2026-07-24 20:54:41" as "24. 7. 2026"
+	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
+	const instruments = $derived(s.instruments.map((name) => INSTRUMENTS[name as InstrumentName] ?? [name, null]));
+
+	let panel = $state(false);
+	const awakeSupported = canKeepAwake();
+
+	const onkeydown = (e: KeyboardEvent) => {
+		if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+		if (e.key === 'ArrowLeft') go('prev');
+		else if (e.key === 'ArrowRight') go('next');
+		else if (chords && (e.key === '+' || e.key === '=')) shift(1);
+		else if (chords && e.key === '-') shift(-1);
+		else return;
+		e.preventDefault();
+	};
 </script>
 
 <svelte:head><title>{s.title}, Partsheet</title></svelte:head>
+<svelte:window {onkeydown} />
 
 <Header mode={params.mode} />
-<div class="shell">
-	<aside>
-		<a class="btn sm" href="/{params.mode}">Späť do knižnice</a>
+{#if prefs.navBar && around}<SongNav {around} {href} />{/if}
+<div class="shell song">
+	<aside class="from">
+		<a class="btn sm" href="/{params.mode}{around?.search ?? ''}">Späť do knižnice</a>
+		{#if list}
+			<h2>{list.q ? `Slovo „${list.q}“` : list.search ? 'Vybrané piesne' : 'Knižnica'}</h2>
+			<p class="when">{list.songs.length} {n(list.songs.length)}</p>
+			<ul class="list flat" bind:this={fromList}>
+				{#each list.songs as x (x.id)}
+					<li aria-current={x.id === s.id || undefined}><a href={href(x.id)}><span class="t">{x.title}</span>{#if x.artist}<span class="s">{x.artist}</span>{/if}</a></li>
+				{/each}
+			</ul>
+		{/if}
 	</aside>
 	<main>
-		<article class="sheet song-page">
+		<article class="sheet song-page" use:swipe={go}>
 			<span class="holes"></span>
 			<h1>{s.title}</h1>
-			<p class="by">{s.artist ?? 'bez interpreta'}{s.category ? `, ${s.category}` : ''}</p>
+			<p class="by">{s.artist ?? 'bez interpreta'}{#if s.category}<span class="cat">, {s.category}</span>{/if}</p>
 			<div class="meta">
 				<Difficulty level={s.difficulty} label />
 				{#if s.nsfw}<span class="nsfw">18+</span>{/if}
 				{#if s.needsReview}<span class="mk">na kontrolu</span>{/if}
-				{#if params.mode === 'chords' && s.capo}<span>capo {s.capo}</span>{/if}
-				<span class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} />{/each}</span>
+				{#if chords && s.capo}<span>capo {s.capo}</span>{/if}
+				<span class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</span>
 			</div>
-			{#if params.mode === 'chords'}
-				<pre>{#each s.content.split('\n') as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+			<div class="tools">
+				{#if chords}
+					<div class="key" role="group" aria-label="Tónina">
+						<button class="btn sq" onclick={() => shift(-1)} aria-label="O poltón nižšie" title="O poltón nižšie (−)">−</button>
+						<span class="now"><small>Znie v</small><b>{key ?? '–'}</b>{#if steps}<small class="num">{steps > 0 ? `+${steps}` : steps}</small>{/if}</span>
+						<button class="btn sq" onclick={() => shift(1)} aria-label="O poltón vyššie" title="O poltón vyššie (+)">+</button>
+						{#if steps}<button class="btn sm" onclick={() => setTranspose(s.id, 0)}>Pôvodná</button>{/if}
+					</div>
+				{/if}
+				<button class="btn sq aa" onclick={() => (panel = !panel)} aria-expanded={panel} aria-controls="zobrazenie" title="Zobrazenie">Aa</button>
+			</div>
+			{#if panel}
+				<div class="view" id="zobrazenie">
+					<b>Zobrazenie</b>
+					<div class="size" role="group" aria-label="Veľkosť písma">
+						<span>Písmo</span>
+						<button class="btn sq" onclick={() => stepTextScale(-1)} aria-label="Menšie písmo">A−</button>
+						<span class="num">{Math.round(prefs.textScale * 100)} %</span>
+						<button class="btn sq" onclick={() => stepTextScale(1)} aria-label="Väčšie písmo">A+</button>
+					</div>
+					{#if chords}
+						<label><input type="checkbox" bind:checked={prefs.fitWidth} onchange={savePrefs} /> Dlhé riadky zmestiť na displej (zmenšiť, inak zalomiť)</label>
+					{/if}
+					<label><input type="checkbox" bind:checked={prefs.navBar} onchange={savePrefs} /> Lišta Predošlá a Ďalšia hore</label>
+					<label class:off={!awakeSupported}>
+						<input type="checkbox" bind:checked={prefs.keepAwake} onchange={savePrefs} disabled={!awakeSupported} />
+						Displej nezhasne, kým je pieseň otvorená
+					</label>
+					{#if !awakeSupported}<p class="when">Tento prehliadač to nevie. Na iPhone treba iOS 16.4 alebo novší.</p>{/if}
+					<p class="when">Prstom doľava ďalšia pieseň, doprava predošlá.</p>
+					{#if offline.total}
+						<p class="when">
+							{offline.running ? `Ukladám spevník do telefónu: ${offline.saved} z ${offline.total} piesní.` : `V telefóne je ${offline.saved} z ${offline.total} piesní, otvoria sa aj bez signálu.`}
+							{#if offline.failed}Posledné sťahovanie sa nedokončilo, skúsi sa znova pri ďalšom otvorení.{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
+			{#if chords}
+				<div class="fitbox" bind:clientWidth={boxWidth}>
+					<pre style="font-size:{chordPx}px">{#each sheetLines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+				</div>
 			{:else if params.mode === 'lyrics'}
-				<div class="lyr">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{l}{/each}</p>{/each}</div>
+				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{l}{/each}</p>{/each}</div>
 			{:else}
 				<p class="when">Noty k tejto piesni zatiaľ nie sú. Pribudnú v E4, dovtedy prepni na Akordy klávesom 2.</p>
 			{/if}
 		</article>
 	</main>
+	<aside class="about">
+		<h2>O piesni</h2>
+		<dl>
+			<div><dt>Interpret</dt><dd>{s.artist ?? 'bez interpreta'}</dd></div>
+			{#if s.category}<div><dt>Kategória</dt><dd>{s.category}</dd></div>{/if}
+			{#if s.difficulty}<div><dt>Obtiažnosť</dt><dd><Difficulty level={s.difficulty} label /></dd></div>{/if}
+			{#if instruments.length}
+				<div><dt>Nástroje</dt><dd class="instr">{#each instruments as [label, Icon]}<span>{#if Icon}<Icon width="17" height="17" aria-hidden="true" />{/if}{label}</span>{/each}</dd></div>
+			{/if}
+			{#if chords && (s.capo || s.capoAlt)}<div><dt>Capo</dt><dd>{s.capo || 'bez capa'}{s.capoAlt ? `, inak ${s.capoAlt}` : ''}</dd></div>{/if}
+			{#if s.tags.length}<div><dt>Tagy</dt><dd class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</dd></div>{/if}
+			{#if s.songbooks.length}<div><dt>V spevníkoch</dt><dd>{s.songbooks.join(', ')}</dd></div>{/if}
+			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
+			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}
+			<div><dt>Otvorená</dt><dd class="seen"><Eye width="17" height="17" aria-hidden="true" /><b class="num">{s.views}</b> krát</dd></div>
+			<div><dt>Viditeľnosť</dt><dd>{s.public ? 'pre všetkých' : 'len pre skupinu'}</dd></div>
+		</dl>
+		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
+	</aside>
 </div>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

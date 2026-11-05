@@ -28,9 +28,10 @@
 	{#if open}
 		<nav class="menu" aria-label="Módy">
 			{#each MODES as m}
+				{#if m.id === 'manager'}<hr />{/if}
 				<a href={switchPath(page.url, m.id)} style="--c:var(--{m.color})" aria-current={m.id === mode ? 'page' : undefined} onclick={() => (open = false)}>
 					<span class="tab mini" style="--c:var(--{m.color})"></span>
-					<span><span class="nm">{m.label}</span><br /><span class="ds">{m.hint}</span></span>
+					<span><span class="nm">{m.label}</span><span class="ds">{m.hint}</span></span>
 					<kbd>{m.key}</kbd>
 				</a>
 			{/each}
@@ -41,3 +42,5 @@
 <style>
 	.mt { position: relative; height: 100%; display: flex; align-items: flex-end; }
 </style>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

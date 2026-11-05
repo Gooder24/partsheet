@@ -1,4 +1,8 @@
 import { all, one } from './db.ts';
+import type { ListedSong } from '#lib/songList.ts';
+import { termsOf, matchedLine, filterOf, NO_FILTER, type Filter } from '#lib/search.ts';
+
+export { filterOf, NO_FILTER, type Filter };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Tag = { name: string; color: string | null };
@@ -18,27 +22,21 @@ export type SongListItem = {
 	line: Segment[] | null;
 };
 
-// search ignores case and diacritics, the same way FTS5's unicode61 tokenizer does
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const termsOf = (q: string) => fold(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-
-/** The first lyrics line that holds every term, split into plain and matched words. */
-function matchedLine(lyrics: string, terms: string[]): Segment[] | null {
-	const lines = lyrics.split('\n').map((l) => l.replace(/®:?/g, '').trim()).filter(Boolean);
-	const line = lines.find((l) => terms.every((t) => fold(l).includes(t))) ?? lines.find((l) => terms.some((t) => fold(l).includes(t)));
-	if (!line) return null;
-	return line.split(/(\s+)/).map((t) => ({ t, hit: /\S/.test(t) && terms.some((term) => fold(t).replace(/[^\p{L}\p{N}]/gu, '').startsWith(term)) }));
+function groupBy<T extends { song_id: number }>(rows: T[]) {
+	const by = new Map<number, T[]>();
+	for (const r of rows) by.set(r.song_id, [...(by.get(r.song_id) ?? []), r]);
+	return by;
 }
 
 function decorate(rows: Record<string, unknown>[], terms: string[]): SongListItem[] {
 	if (!rows.length) return [];
 	const ids = rows.map((r) => Number(r.id));
 	const marks = ids.map(() => '?').join(',');
-	const tags = all<{ song_id: number; name: string; color: string | null }>(
+	const tags = groupBy(all<{ song_id: number; name: string; color: string | null }>(
 		`SELECT st.song_id, t.name, g.color FROM song_tags st JOIN tags t ON t.id = st.tag_id LEFT JOIN tag_groups g ON g.id = t.group_id
-		 WHERE st.song_id IN (${marks}) ORDER BY g.position IS NULL, g.position, t.name`, ...ids);
-	const instr = all<{ song_id: number; name: string }>(
-		`SELECT si.song_id, i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id IN (${marks}) ORDER BY i.id`, ...ids);
+		 WHERE st.song_id IN (${marks}) ORDER BY g.position IS NULL, g.position, t.name`, ...ids));
+	const instr = groupBy(all<{ song_id: number; name: string }>(
+		`SELECT si.song_id, i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id IN (${marks}) ORDER BY i.id`, ...ids));
 	return rows.map((r) => ({
 		id: Number(r.id),
 		title: String(r.title),
@@ -49,8 +47,8 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 		needsReview: !!r.needs_review,
 		difficulty: (r.difficulty as Difficulty | null) ?? null,
 		views: Number(r.views),
-		tags: tags.filter((t) => t.song_id === r.id).map(({ name, color }) => ({ name, color })),
-		instruments: instr.filter((i) => i.song_id === r.id).map((i) => i.name),
+		tags: (tags.get(Number(r.id)) ?? []).map(({ name, color }) => ({ name, color })),
+		instruments: (instr.get(Number(r.id)) ?? []).map((i) => i.name),
 		line: terms.length ? matchedLine(String(r.lyrics), terms) : null
 	}));
 }
@@ -58,17 +56,59 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 const LIST = `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.difficulty, s.views, s.lyrics
 	FROM songs s LEFT JOIN categories c ON c.id = s.category_id`;
 
-/** The library: with a query it searches titles, artists and lyrics, most opened first. */
-export function library(q: string, limit = 60) {
+// id breaks ties so the list, Predošlá and Ďalšia always agree on the order
+const ORDER = 'ORDER BY s.views DESC, s.id';
+
+const matchOf = (terms: string[]) => terms.map((t) => `"${t}"*`).join(' ');
+
+/** The FROM tail and its parameters for a search and filter, used by both the list and its order. */
+function narrowed(q: string, f: Filter) {
 	const terms = termsOf(q);
-	if (!terms.length) {
-		const total = one<{ n: number }>('SELECT count(*) AS n FROM songs')!.n;
-		return { total, songs: decorate(all(`${LIST} ORDER BY s.views DESC LIMIT ?`, limit), []) };
+	const where: string[] = [];
+	const params: string[] = [];
+	if (terms.length) { where.push('songs_fts MATCH ?'); params.push(matchOf(terms)); }
+	if (f.tag) { where.push('s.id IN (SELECT st.song_id FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE t.name = ?)'); params.push(f.tag); }
+	if (f.difficulty) { where.push('s.difficulty = ?'); params.push(f.difficulty); }
+	if (f.instrument) {
+		where.push('s.id IN (SELECT si.song_id FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE i.name = ?)');
+		params.push(f.instrument);
 	}
-	const match = terms.map((t) => `"${t}"*`).join(' ');
-	const total = one<{ n: number }>('SELECT count(*) AS n FROM songs_fts WHERE songs_fts MATCH ?', match)!.n;
-	const rows = all(`${LIST} JOIN songs_fts f ON f.rowid = s.id WHERE songs_fts MATCH ? ORDER BY s.views DESC LIMIT ?`, match, limit);
-	return { total, songs: decorate(rows, terms) };
+	const sql = `${terms.length ? 'JOIN songs_fts f ON f.rowid = s.id' : ''} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ${ORDER}`;
+	return { terms, sql, params };
+}
+
+/** The whole list in its order, title only: what Predošlá, Ďalšia and swipe walk through. */
+export function libraryOrder(q = '', f = NO_FILTER): ListedSong[] {
+	const n = narrowed(q, f);
+	return all<ListedSong>(`SELECT s.id, s.title, s.artist FROM songs s ${n.sql}`, ...n.params);
+}
+
+/** The library: with a query it searches titles, artists and lyrics, most opened first; filters narrow it. */
+export function library(q: string, f = NO_FILTER) {
+	const n = narrowed(q, f);
+	const rows = all(`${LIST} ${n.sql}`, ...n.params);
+	return { total: rows.length, songs: decorate(rows, n.terms) };
+}
+
+/** Every tag, difficulty and instrument with its number of songs, for the filters beside the library. */
+export function facets() {
+	const tags = all<{ name: string; color: string | null; grp: string | null; n: number }>(
+		`SELECT t.name, g.color, g.name AS grp, count(*) AS n FROM song_tags st JOIN tags t ON t.id = st.tag_id
+		 LEFT JOIN tag_groups g ON g.id = t.group_id GROUP BY t.id ORDER BY g.position IS NULL, g.position, n DESC, t.name`);
+	const groups: { name: string; tags: { name: string; color: string | null; n: number }[] }[] = [];
+	for (const t of tags) {
+		const name = t.grp ?? 'Ostatné';
+		if (groups.at(-1)?.name !== name) groups.push({ name, tags: [] });
+		groups.at(-1)!.tags.push({ name: t.name, color: t.color, n: t.n });
+	}
+	return {
+		tags: groups,
+		difficulties: all<{ name: Difficulty; n: number }>(
+			`SELECT difficulty AS name, count(*) AS n FROM songs WHERE difficulty IS NOT NULL GROUP BY 1
+			 ORDER BY CASE difficulty WHEN 'easy' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END`),
+		instruments: all<{ name: string; n: number }>(
+			'SELECT i.name, count(*) AS n FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id GROUP BY i.id ORDER BY n DESC')
+	};
 }
 
 export function categories() {
@@ -77,10 +117,35 @@ export function categories() {
 }
 
 export function song(id: number) {
-	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.youtube, s.created, s.modified, u.name AS owner')}
+	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner')}
 		LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ?`, id);
 	if (!r) return null;
 	const [item] = decorate([r], []);
 	return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
-		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null };
+		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
+		capoAlt: (r.capo_alt as string | null) ?? null,
+		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
+		songbooks: all<{ name: string }>(
+			"SELECT name FROM songbooks WHERE public = 1 AND ',' || songs LIKE '%-' || ? || ',%' ORDER BY name", String(id)).map((b) => b.name) };
 }
+
+/** Every song id with its last change, for the phone's offline copy. */
+export function offlineList() {
+	return all<{ id: number; modified: string }>('SELECT id, modified FROM songs ORDER BY id').map((r) => [r.id, r.modified] as const);
+}
+
+/** The library page for an address: songs found by q and narrowed by the filters, with what the side panel lists. */
+export function libraryPage(url: URL) {
+	const q = url.searchParams.get('q')?.trim() ?? '';
+	const filter = filterOf(url.searchParams);
+	return { q, filter, search: url.search, ...library(q, filter), order: libraryOrder(q, filter), categories: categories(), facets: facets() };
+}
+export type LibraryPage = ReturnType<typeof libraryPage>;
+
+/** Every song with its lyrics, most opened first, and the side panel: what the phone searches without a signal. */
+export function searchIndex() {
+	const rows = all(`${LIST} ${ORDER}`);
+	const songs = decorate(rows, []).map((s, i) => ({ ...s, lyrics: String(rows[i].lyrics) }));
+	return { songs, categories: categories(), facets: facets() };
+}
+export type SearchIndex = ReturnType<typeof searchIndex>;
