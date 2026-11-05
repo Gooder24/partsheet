@@ -9,3 +9,5 @@ data/
 !.env.example
 build/
 .svelte-kit/
+# dated evidence from overenie/run.sh: screenshots, logs and build snapshots stay out of git
+overenie/20*/

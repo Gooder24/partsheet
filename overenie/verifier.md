@@ -1,0 +1,5 @@
+Over Partsheet podľa /home/dell-latitude-e5440/partsheet/overenie/checks.md.
+Pracovný adresár: /home/dell-latitude-e5440/partsheet.
+Živá stránka: https://partsheet.dvoriste.xyz.
+Spusti `bash overenie/run.sh`, prezri všetky screenshoty v overenie/2026-11-05/ a skús kontroly rozbiť aj iným poradím, reloadom, klávesnicou a malým displejom. Na automatizáciu je Playwright v /home/dell-latitude-e5440/songbook/bench/node_modules/playwright-core, Chromium /usr/bin/chromium, WebKit už nainštalovaný. Na ručné skúšanie v prehliadači použi preview_status ako prvý krok, potom vlastnú kartu cez preview_open a snapshot locators. Vlastnú kartu na konci zavri. Používateľ 5. 11. výslovne žiada overenie dostupnými nástrojmi Codexu; samostatný Codex je pre toto overenie schválený namiesto Claude.
+Nemeň žiadny zdrojový kód, nič nenasadzuj, nespúšťaj ďalších agentov. Do overenie/verdikt.md zapíš prešlo/neprešlo/nedá sa overiť pre každú kontrolu a cestu k dôkazom. Výslovne odlíš WebKit profil iPhone od fyzického iPhonu, ktorý nie je dostupný. Reportuj iba zistenia a výhrady. Nereviewuješ PR.
