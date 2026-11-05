@@ -1,0 +1,21 @@
+// The four modes. The tab in the header is the brand button and the only mode switch (docs/DESIGN.md).
+export const MODES = [
+	{ id: 'lyrics', label: 'Texty', color: 'texty', key: '1', hint: 'Len text, bez akordov a capa' },
+	{ id: 'chords', label: 'Akordy', color: 'akordy', key: '2', hint: 'Akordy s capom a tóninou' },
+	{ id: 'notes', label: 'Noty', color: 'noty', key: '3', hint: 'Noty pre tvoj part' },
+	{ id: 'manager', label: 'Spevníky', color: 'spevniky', key: '4', hint: 'Spevníky, zmeny a skupina' }
+] as const;
+
+export type Mode = (typeof MODES)[number]['id'];
+export type SongMode = Exclude<Mode, 'manager'>;
+
+export const isMode = (s: string | undefined): s is Mode => MODES.some((m) => m.id === s);
+export const isSongMode = (s: string | undefined): s is SongMode => isMode(s) && s !== 'manager';
+export const modeOf = (id: Mode) => MODES.find((m) => m.id === id)!;
+
+/** Where the same thing lives in another mode: a song stays the song, a search stays the search. */
+export function switchPath(url: { pathname: string; search: string }, to: Mode): string {
+	const [, from, ...rest] = url.pathname.split('/');
+	if (to === 'manager' || !isSongMode(from)) return `/${to}`;
+	return `/${to}${rest.length ? '/' + rest.join('/') : ''}${url.search}`;
+}

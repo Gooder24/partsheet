@@ -163,7 +163,7 @@ zo `sql/xp_events.sql` (pieseň 50, úprava 10, anketa 250).
   vďaka `utf8mb4_unicode_ci`, kým za nimi nestojí ešte obyčajná medzera, SQLite ich nezvládne vôbec. Migrácia ich
   vymení za medzeru znak za znak (akordy nad textom ostanú na mieste), hľadá sa v očistenej kópii textu a editor
   ich odstráni pri vložení.
-- 10 názvov piesní a 1 interpret končia zatúlanou úvodzovkou (`Neopustíš "`), ide o pozostatok importu.
+- 8 názvov piesní a 1 interpret končia zatúlanou úvodzovkou (`Neopustíš "`) alebo prázdnym párom `""`, ide o pozostatok importu.
 - 78 piesní nemá interpreta naschvál: Karol tak značil nedokončené piesne, lebo sa nedali označiť inak. V editore
   sú preto dve veci zvlášť: **bez interpreta** (ľudová, koleda, neznámy autor) a **na kontrolu** (nedokončená).
   Migrácia má tých 78 prejsť s Karolom a rozdeliť ich medzi tieto dva stavy.
