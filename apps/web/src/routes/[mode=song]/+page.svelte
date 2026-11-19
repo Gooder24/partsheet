@@ -1,15 +1,47 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
+	import Difficulty from '#lib/components/Difficulty.svelte';
+	import Tag from '#lib/components/Tag.svelte';
+	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
+	import { rememberList } from '#lib/songList.ts';
+	import { page } from '$app/state';
+	import { modeOf } from '#lib/modes.ts';
+	import type { Filter } from '#lib/server/songs.ts';
 	import type { PageProps } from './$types';
 
 	let { data, params }: PageProps = $props();
+	// a song opened from here walks this list with Predošlá, Ďalšia and swipe, and Späť comes back to it
+	$effect(() => rememberList({ q: data.q, search: data.search, songs: data.order }));
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
+
+	// one value per filter; choosing the chosen one again takes it off
+	const PARAM = { tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj' } as const;
+	const WORD = { easy: 'ľahká', normal: 'stredná', hard: 'ťažká' } as const;
+	function link(key: keyof Filter, value: string) {
+		const p = new URLSearchParams();
+		if (data.q) p.set('q', data.q);
+		for (const k of Object.keys(PARAM) as (keyof Filter)[]) {
+			const v = k === key ? (data.filter[k] === value ? '' : value) : data.filter[k];
+			if (v) p.set(PARAM[k], v);
+		}
+		return `/${params.mode}${p.size ? `?${p}` : ''}`;
+	}
+	// a tag on a song row shows only the songs with that tag
+	const tagOnly = (tag: string) => `/${params.mode}?${new URLSearchParams({ [PARAM.tag]: tag })}`;
+	const instrument = (name: string) => INSTRUMENTS[name as InstrumentName];
+	const chosen = $derived(
+		[
+			data.filter.tag && { key: 'tag' as const, value: data.filter.tag, label: data.filter.tag },
+			data.filter.difficulty && { key: 'difficulty' as const, value: data.filter.difficulty, label: WORD[data.filter.difficulty as keyof typeof WORD] ?? data.filter.difficulty },
+			data.filter.instrument && { key: 'instrument' as const, value: data.filter.instrument, label: instrument(data.filter.instrument)?.[0] ?? data.filter.instrument }
+		].filter((x) => !!x)
+	);
 </script>
 
 <svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Partsheet</title></svelte:head>
 
-<Header mode={params.mode} q={data.q} />
+<Header mode={params.mode} q={data.q} list />
 <div class="shell">
 	<aside class="lists">
 		<h2>Knižnica</h2>
@@ -17,13 +49,50 @@
 		<ul class="list flat">
 			{#each data.categories as c}<li><span class="t">{c.name}</span><span class="c">{c.n}</span></li>{/each}
 		</ul>
-		<p class="note">Filtre* podľa kategórie, obtiažnosti a nástroja pribudnú v E1.</p>
+		<section class="facet">
+			<h3>Obtiažnosť</h3>
+			<ul class="list flat">
+				{#each data.facets.difficulties as d}
+					<li aria-current={data.filter.difficulty === d.name || undefined}>
+						<a href={link('difficulty', d.name)}><Difficulty level={d.name} label /></a><span class="c">{d.n}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		<section class="facet">
+			<h3>Nástroje</h3>
+			<ul class="list flat">
+				{#each data.facets.instruments as i}
+					{@const x = instrument(i.name)}
+					{@const Icon = x?.[1]}
+					<li aria-current={data.filter.instrument === i.name || undefined}>
+						<a href={link('instrument', i.name)}>{#if Icon}<Icon width="17" height="17" aria-hidden="true" />{/if}{x?.[0] ?? i.name}</a><span class="c">{i.n}</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		{#each data.facets.tags as g}
+			<section class="facet">
+				<h3>{g.name}</h3>
+				<p class="tgs">
+					{#each g.tags as t}
+						<a class="pick" href={link('tag', t.name)} aria-current={data.filter.tag === t.name || undefined}><Tag name={t.name} color={t.color} /><span class="c">{t.n}</span></a>
+					{/each}
+				</p>
+			</section>
+		{/each}
 	</aside>
 	<main>
-		<h2>{data.q ? `Slovo „${data.q}“` : 'Najčastejšie otvárané'}</h2>
-		<p class="when">{data.total} {n(data.total)}{data.q ? ', najčastejšie otvárané hore' : ' v knižnici'}{data.songs.length < data.total ? `, ukázaných ${data.songs.length}` : ''}</p>
-		<ul class="hits">
-			{#each data.songs as song (song.id)}<SongRow {song} href="/{params.mode}/song/{song.id}" />{/each}
+		<h2>{data.q ? `Slovo „${data.q}“` : chosen.length ? 'Vybrané piesne' : 'Najčastejšie otvárané'}</h2>
+		<p class="when">{data.total} {n(data.total)}{data.q || chosen.length ? ', najčastejšie otvárané hore' : ' v knižnici'}</p>
+		{#if page.data.user}<p class="add"><a class="btn sm" href="/{params.mode}/nova">Nová pieseň</a></p>{/if}
+		{#if chosen.length}
+			<p class="chosen">{#each chosen as c}<a class="btn sm" href={link(c.key, c.value)} title="Zrušiť filter">{c.label} ×</a>{/each}</p>
+		{/if}
+		<ul class="hits" style="--c:var(--{modeOf(params.mode).color});--ct:var(--{modeOf(params.mode).text})">
+			{#each data.songs as song (song.id)}<SongRow {song} href="/{params.mode}/song/{song.id}" tagHref={tagOnly} />{/each}
 		</ul>
 	</main>
 </div>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

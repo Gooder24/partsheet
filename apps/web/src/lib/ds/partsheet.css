@@ -11,7 +11,9 @@
   --akordy:#7FB2EE;      /* PP divider blue */
   --noty:#9CCB74;        /* PP divider green */
   --spevniky:#F39A8A;    /* PP divider red */
-  --akordy-tlac:#1D5DAE; /* blue strong enough for text */
+  --akordy-tlac:#1D5DAE; /* blue strong enough for text, 6.5:1 on papier */
+  --texty-tlac:#7A5600;  /* yellow strong enough for text, 6.65:1 on papier */
+  --noty-tlac:#356B1D;   /* green strong enough for text, 6.42:1 on papier */
   --chyba:#B42318;       /* errors only, never decoration */
   --lahka:#1E8449;       /* difficulty, as main had it: green, amber, red (3:1 on stol) */
   --stredna:#B87400;

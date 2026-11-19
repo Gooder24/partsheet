@@ -1,9 +1,9 @@
-// The four modes. The tab in the header is the brand button and the only mode switch (docs/DESIGN.md).
+// The four modes; `text` is the colour of song titles in that mode, strong enough for text on paper. The tab in the header is the brand button and the only mode switch (docs/DESIGN.md).
 export const MODES = [
-	{ id: 'lyrics', label: 'Texty', color: 'texty', key: '1', hint: 'Len text, bez akordov a capa' },
-	{ id: 'chords', label: 'Akordy', color: 'akordy', key: '2', hint: 'Akordy s capom a tóninou' },
-	{ id: 'notes', label: 'Noty', color: 'noty', key: '3', hint: 'Noty pre tvoj part' },
-	{ id: 'manager', label: 'Spevníky', color: 'spevniky', key: '4', hint: 'Spevníky, zmeny a skupina' }
+	{ id: 'lyrics', label: 'Texty', color: 'texty', text: 'texty-tlac', key: '1', hint: 'Len text, bez akordov a capa' },
+	{ id: 'chords', label: 'Akordy', color: 'akordy', text: 'akordy-tlac', key: '2', hint: 'Akordy s capom a tóninou' },
+	{ id: 'notes', label: 'Noty', color: 'noty', text: 'noty-tlac', key: '3', hint: 'Noty pre tvoj part' },
+	{ id: 'manager', label: 'Spevníky', color: 'spevniky', text: 'toner', key: '4', hint: 'Spevníky, zmeny a skupina' }
 ] as const;
 
 export type Mode = (typeof MODES)[number]['id'];
