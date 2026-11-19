@@ -1,0 +1,47 @@
+// The phone's offline copy of the songbook, as the service worker reports it (src/service-worker).
+import { version } from '$app/env';
+
+export type OfflineStatus = { saved: number; total: number; running: boolean; failed: boolean };
+export const offline: OfflineStatus & { supported: boolean } = $state({ saved: 0, total: 0, running: false, failed: false, supported: false });
+
+/** Asks the service worker to bring the copy up to date and listens to its progress; the root layout calls it once. */
+export async function startOffline() {
+	if (!('serviceWorker' in navigator)) return;
+	offline.supported = true;
+	navigator.serviceWorker.addEventListener('message', (e) => {
+		if (e.data?.type === 'offline') Object.assign(offline, e.data.status);
+	});
+	if (await replaceStaleWorker()) return;
+	// without this, Safari and Chrome may clear the copy when the phone runs low on space
+	navigator.storage?.persist?.().catch(() => {});
+	const reg = await navigator.serviceWorker.ready;
+	reg.active?.postMessage({ type: 'sync' });
+}
+
+/**
+ * A worker from an older build can keep a phone on the old app for good: Safari kept one that asked for pages this
+ * build no longer has, and the page showed 404. When the worker in charge is not this build's, it is removed with its
+ * copies and the page reloads once, so this build's worker installs fresh. Returns true when the page is reloading.
+ */
+async function replaceStaleWorker() {
+	const worker = navigator.serviceWorker.controller;
+	if (!worker) return false;
+	const answer = await new Promise<string | null>((resolve) => {
+		const timer = setTimeout(() => resolve(null), 3000);
+		navigator.serviceWorker.addEventListener('message', function onVersion(e) {
+			if (e.data?.type !== 'version') return;
+			clearTimeout(timer);
+			navigator.serviceWorker.removeEventListener('message', onVersion);
+			resolve(e.data.version);
+		});
+		worker.postMessage({ type: 'version' });
+	});
+	if (answer === version) return false;
+	// a worker of a newer build is fine, the page is merely older; only one reload per tab in case this keeps failing
+	if (answer !== null || sessionStorage.getItem('stale-worker-reset')) return false;
+	sessionStorage.setItem('stale-worker-reset', '1');
+	for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
+	for (const key of await caches.keys()) await caches.delete(key);
+	location.reload();
+	return true;
+}

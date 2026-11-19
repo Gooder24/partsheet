@@ -1,9 +1,36 @@
-import { error } from '@sveltejs/kit';
-import { song } from '#lib/server/songs.ts';
-import type { PageServerLoad } from './$types';
+import { error, fail } from '@sveltejs/kit';
+import { song, libraryOrder } from '#lib/server/songs.ts';
+import { bookList, neighbours, type SongList } from '#lib/songList.ts';
+import { songbook } from '#lib/server/manager.ts';
+import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
+import { canEdit } from '#lib/server/auth.ts';
+import { ownerOf } from '#lib/server/edit.ts';
+import { keyOf, normalSteps } from '#lib/key.ts';
+import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = ({ params, url, locals }) => {
 	const s = song(params.id);
 	if (!s) error(404, 'Takú pieseň nemáme.');
-	return { song: s };
+	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script
+	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik'))) : null;
+	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
+	// a song opened without a list (a link, the app's history) walks the whole library
+	return { song: s, editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder() }, s.id) ?? neighbours({ q: '', songs: libraryOrder() }, s.id) };
+};
+
+export const actions: Actions = {
+	// the songbook's owner (or an admin) keeps the key the song is now shown in as the key it is played in there
+	tonina: async ({ params, request, locals }) => {
+		const form = await request.formData();
+		const s = song(params.id);
+		const book = songbook(Number(form.get('spevnik')));
+		const steps = Number(form.get('steps'));
+		if (!s || !book || !book.chapters.some((c) => c.songs.some((x) => x.id === s.id))) return fail(404, { error: 'Táto pieseň v tom spevníku nie je.' });
+		if (!canEdit(locals.user, book.ownerId)) return fail(403, { error: 'Tóniny ukladá ten, kto spevník spravuje.' });
+		if (!Number.isInteger(steps)) return fail(400, { error: 'Neplatná tónina.' });
+		const key = keyOf(s.content, normalSteps(steps));
+		if (!key) return fail(400, { error: 'Pieseň nemá akordy, nie je čo uložiť.' });
+		saveSongbookKey(book.id, s.id, key);
+		return { key };
+	}
 };

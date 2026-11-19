@@ -11,7 +11,7 @@
 
 <svelte:head><title>Spevníky, Partsheet</title></svelte:head>
 
-<Header mode="manager" />
+<Header mode="manager" list />
 <div class="shell">
 	<aside class="lists">
 		<h2>Spevníky</h2>
@@ -32,7 +32,7 @@
 					<tbody>
 						{#each data.books as b (b.id)}
 							<tr>
-								<td class="nm"><b>{b.name}</b><span>{b.description.replace(/\s+/g, ' ')}</span></td>
+								<td class="nm"><a href="/manager/{b.id}"><b>{b.name}</b></a><span>{b.description.replace(/\s+/g, ' ')}</span></td>
 								<td class="num r">{b.song_count}</td>
 								<td class="num r wide">{b.chapters}</td>
 								<td class="v">{#if !b.public}<span title="len pre skupinu"><Lock width="17" height="17" aria-label="len pre skupinu" /></span>{/if}</td>

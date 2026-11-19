@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { searchOffline } from './search.ts';
+import type { SearchIndex } from './server/songs.ts';
+
+const song = (id: number, title: string, lyrics: string, more: Partial<SearchIndex['songs'][number]> = {}) => ({
+	id, title, artist: null, category: null, public: true, nsfw: false, needsReview: false, difficulty: null, views: 0,
+	tags: [], instruments: [], line: null, lyrics, ...more
+});
+// most opened first, as the server sends it
+const index: SearchIndex = {
+	songs: [
+		song(7, 'Svätý', 'Svätý, svätý, svätý Pán\nNebo i zem sú plné tvojej slávy', { views: 90, tags: [{ name: 'omša', color: null }], difficulty: 'easy' }),
+		song(3, 'Vietor', 'Duch Svätý ako vietor\nveje kam chce', { views: 40, artist: 'Lámači', instruments: ['guitar'] }),
+		song(5, 'Ticho', 'Tichá noc, svätá noc', { views: 10 })
+	],
+	categories: [],
+	facets: { tags: [], difficulties: [], instruments: [] }
+};
+const find = (search: string) => searchOffline(index, new URL(`https://x/chords${search}`));
+
+describe('searchOffline', () => {
+	it('ignores case and diacritics and matches the start of words, most opened first', () => {
+		expect(find('?q=svaty').order.map((s) => s.id)).toEqual([7, 3]);
+		expect(find('?q=SVAT').order.map((s) => s.id)).toEqual([7, 3, 5]);
+		expect(find('?q=atý').total).toBe(0);
+	});
+
+	it('needs every word, from the title, artist or lyrics', () => {
+		expect(find('?q=duch+vietor').order.map((s) => s.id)).toEqual([3]);
+		expect(find('?q=lamaci').order.map((s) => s.id)).toEqual([3]);
+		expect(find('?q=duch+noc').total).toBe(0);
+	});
+
+	it('shows the matched lyrics line', () => {
+		const [hit] = find('?q=veje').songs;
+		expect(hit.line?.filter((s) => s.hit).map((s) => s.t)).toEqual(['veje']);
+		expect(hit).not.toHaveProperty('lyrics');
+	});
+
+	it('narrows by tag, difficulty and instrument, alone and with words', () => {
+		expect(find('?tag=omša').order.map((s) => s.id)).toEqual([7]);
+		expect(find('?obtiaznost=easy&q=svat').order.map((s) => s.id)).toEqual([7]);
+		expect(find('?nastroj=guitar').order.map((s) => s.id)).toEqual([3]);
+		expect(find('').total).toBe(3);
+		expect(find('?q=noc&tag=omša').total).toBe(0);
+	});
+
+	it('keeps the query for Späť and the filter chips', () => {
+		const page = find('?q=noc&tag=om%C5%A1a');
+		expect(page.q).toBe('noc');
+		expect(page.filter.tag).toBe('omša');
+		expect(page.search).toBe('?q=noc&tag=om%C5%A1a');
+	});
+});

@@ -11,7 +11,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			// BUILD_OUT=build-next builds a trial next to the running build/, which serve.js keeps serving
+			adapter: adapter({ out: process.env.BUILD_OUT ?? 'build' }),
 			// adapter-node 6 no longer reads ORIGIN at runtime; without it every request looks like https
 			paths: { origin: process.env.ORIGIN }
 		}),

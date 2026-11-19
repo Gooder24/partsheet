@@ -8,4 +8,6 @@ data/
 .env.*
 !.env.example
 build/
+build-next/
+build-test/
 .svelte-kit/
