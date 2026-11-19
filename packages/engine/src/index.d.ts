@@ -6,5 +6,6 @@ export function transposeChordToken(token: string, steps: number, useInternation
 export function transposeChordLine(line: string, steps: number, useInternational: boolean): string;
 export function transposeContent(content: string, steps: number): string;
 export function isChordLine(line: string): boolean;
+export function isMarkLine(line: string): boolean;
 export function normalizeContent(content: string | null | undefined): string;
 export function lyricsOf(content: string | null | undefined): string;

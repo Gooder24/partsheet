@@ -11,6 +11,10 @@ input{font:inherit;color:inherit}
 .ps .search input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--toner)}
 .ps .search input::placeholder{color:var(--sivy)}
 .ps .search:focus-within{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12)}
+/* the magnifier and Zrušiť are for phones (see the 900px block) */
+.ps .lupa,.ps .zrusit{display:none}
+/* the tab and the magnifier are disabled only until the page runs; they must not look switched off */
+.ps .tab:disabled,.ps .lupa:disabled{color:inherit;opacity:1;cursor:default}
 .shell{display:grid;grid-template-columns:316px minmax(0,1fr)}
 .shell > aside{padding:30px 20px 40px 24px}
 .shell > aside h2{font:800 25px/1.05 var(--display)}
@@ -21,19 +25,73 @@ input{font:inherit;color:inherit}
 .note{font-size:13.5px;color:var(--sivy);line-height:1.4;margin:14px 10px 0}
 .empty{font-size:15px;color:var(--sivy);padding:10px 0;border-top:1px solid var(--linka)}
 
-/* song rows: library, search */
-.hits{list-style:none;max-width:720px}
-.hit a{display:block;padding:10px 14px 11px;border-radius:10px;transition:background var(--pohyb)}
-.hit a:hover{background:rgba(255,255,255,.55)}
+/* song cards: library, search. A card is a sheet of paper on the desk; the title takes the mode's text colour (--ct). */
+.hits{list-style:none;max-width:720px;display:flex;flex-direction:column;gap:10px}
+/* the whole card opens the song; its tags are links of their own above that */
+.hit{position:relative;background:var(--papier);border:1px solid var(--linka);border-radius:14px;padding:12px 14px 13px;
+  -webkit-tap-highlight-color:transparent;transition:background var(--pohyb),border-color var(--pohyb)}
+.hit:hover{border-color:var(--sivy)}
+.hit:active{background:color-mix(in srgb,var(--c,var(--akordy)) 14%,white);border-color:var(--c,var(--akordy))}
+.hit > a{display:block}
+.hit > a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.hit .tgs a{position:relative;z-index:1}
 .hit .r1,.hit .r2{display:flex;align-items:center;gap:8px}
-.hit .r1 b{font-size:17px}
+.hit .r1 b{font:800 21px/1.1 var(--display);letter-spacing:-.005em;color:var(--ct,var(--toner))}
 .hit .r1 .meta-i,.hit .r2 .ics{margin-left:auto}
-.hit .r2{font-size:14.5px;color:var(--sivy);margin-top:2px}
+.hit .r1 .key-i{padding:3px 7px;border-radius:7px;background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--c,var(--sivy));font:700 14.5px/1 var(--display);color:var(--ct,var(--toner));white-space:nowrap}
+.hit .r2{font-size:14.5px;color:var(--sivy);margin-top:3px}
+.hit .ac .p-artist + .p-category::before{content:", "}
 .hit .ics{display:flex;align-items:center;gap:10px;color:var(--sivy)}
 .hit .ics .sep{width:1.5px;height:14px;background:var(--linka)}
 .hit .hl{font-size:15.5px;margin-top:6px;line-height:1.35}
 .tgs{display:flex;flex-wrap:wrap;gap:4px}
+a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .hit .tgs{margin-top:6px}
+/* parts hidden in Nastavenia › Zoznam piesní (lib/listParts.ts, <html data-hide>) */
+[data-hide~=artist] .hit .p-artist,[data-hide~=category] .hit .p-category,[data-hide~=views] .hit .p-views,
+[data-hide~=instruments] .hit .p-instruments,[data-hide~=difficulty] .hit .p-difficulty,[data-hide~=tags] .hit .p-tags,
+[data-hide~=instruments] .hit .sep,[data-hide~=difficulty] .hit .sep{display:none}
+
+/* Nastavenia: cards on the desk, chips switch the parts of a song card */
+.settings{max-width:760px;padding:30px 24px 80px}
+.settings > h2{font:800 25px/1.05 var(--display)}
+.settings > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 16px}
+.settings .card{background:var(--papier);border:1px solid var(--linka);border-radius:14px;padding:16px}
+.settings .card h3{font:800 22px/1 var(--display);margin-bottom:4px}
+.settings .card .sub{font-size:14.5px;color:var(--sivy);margin-bottom:12px}
+.settings .hits.preview{background:var(--stol);border-radius:12px;padding:10px;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.settings .card + .card{margin-top:14px}
+
+/* signing in and the song editor: labelled fields on paper, the sheet as it will look next to what you type */
+.ps .f{display:flex;flex-direction:column;gap:6px;font-size:14.5px;color:var(--sivy)}
+.ps .f > span{font-size:14px;font-weight:700;color:var(--toner)}
+.ps .f input,.ps .f textarea{font:400 16px/1.4 var(--text);color:var(--toner);background:var(--papier);border:1.5px solid var(--linka);
+  border-radius:10px;padding:11px 12px;min-height:48px;width:100%}
+.ps .f input:hover,.ps .f textarea:hover{border-color:var(--sivy)}
+.ps .f input:focus,.ps .f textarea:focus{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12);outline:none}
+.ps .err{color:var(--chyba);font-size:15px;font-weight:700}
+.login{display:flex;flex-direction:column;gap:14px;max-width:420px}
+.login .btn{align-self:flex-start}
+.lists ~ main .add{margin:-4px 0 14px}
+.edit{padding:30px 24px 80px;max-width:1500px}
+.edit > h2{font:800 25px/1.05 var(--display)}
+.edit > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 16px}
+.editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 22px;align-items:start}
+.editor .fields{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) auto;gap:14px;align-items:end}
+.editor .tick{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15.5px;cursor:pointer}
+.editor .tick input{width:22px;height:22px;accent-color:var(--toner)}
+.ps .editor textarea{font:400 16px/1.5 var(--mono);white-space:pre;overflow-x:auto;resize:vertical;min-height:420px;tab-size:4}
+.editor .write .when{font-size:14px;color:var(--sivy);margin-top:8px}
+.editor .look pre{font:400 16px/1.5 var(--mono);white-space:pre;overflow-x:auto;background:var(--papier);border:1px solid var(--linka);
+  border-radius:10px;padding:12px;min-height:420px;margin-top:6px}
+.editor .look pre b{color:var(--akordy-tlac)}
+.editor .err,.editor .act{grid-column:1/-1}
+.editor .act{display:flex;gap:10px;position:sticky;bottom:0;z-index:2;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0}
+.chip{height:42px;padding:0 16px;border-radius:21px;border:1.5px solid var(--linka);background:var(--papier);font-size:15.5px;
+  transition:background var(--pohyb),border-color var(--pohyb),color var(--pohyb)}
+.chip:hover{border-color:var(--sivy)}
+.chip[aria-pressed=true]{background:var(--toner);border-color:var(--toner);color:var(--papier);font-weight:700}
 
 /* mode menu under the tab */
 .menu{position:absolute;left:0;top:calc(100% + 4px);width:372px;background:var(--papier);border:1.5px solid var(--toner);border-radius:0 12px 12px 12px;padding:8px;z-index:6;
@@ -43,14 +101,20 @@ input{font:inherit;color:inherit}
 .menu a[aria-current]{background:color-mix(in srgb,var(--c) 22%,white)}
 .menu .mini{height:20px;padding:0;width:38px}
 .menu .mini::before{border-radius:6px 6px 0 0;transform:perspective(14px) rotateX(9deg)}
-.menu .nm{font:800 20px/1.1 var(--display)}
-.menu .ds{font-size:14px;color:var(--sivy);line-height:1.3}
+.menu .nm{display:block;font:800 20px/1.1 var(--display)}
+.menu .ds{display:block;font-size:14px;color:var(--sivy);line-height:1.3}
+.menu .ico{display:grid;place-items:center;width:38px;color:var(--toner)}
+.menu hr{border:0;border-top:1.5px solid var(--linka);margin:6px 8px}
+.menu a{color:inherit;text-decoration:none}
 
 /* songbooks table and feed on the overview */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;margin-top:22px}
 .books td{padding-top:9px;padding-bottom:9px;vertical-align:middle}
 .books .nm{max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .books .nm span{color:var(--sivy);font-size:14px;margin-left:8px}
+.books .nm a{color:inherit;text-decoration:none}
+.books .nm a:hover b{text-decoration:underline}
+.lists .list a.t{color:inherit;text-decoration:none}
 .books .v{width:34px;color:var(--sivy)}
 .books .owner{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .books .s{white-space:nowrap}
@@ -64,23 +128,177 @@ input{font:inherit;color:inherit}
 /* chords sit over their syllable by column, so lines never wrap; a long one scrolls */
 .song-page pre{font:400 17px/1.5 var(--mono);white-space:pre;overflow-x:auto}
 .song-page pre b{color:var(--akordy-tlac)}
-.song-page .lyr p{font-size:21px;line-height:1.36}
+.song-page .lyr p{font-size:inherit;line-height:1.36;overflow-wrap:anywhere}
 .song-page .lyr p + p{margin-top:18px}
 
+/* tools under the song meta: key and the Aa panel. Every tap target is at least 48 px. */
+.song-page .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-8px 0 20px}
+.song-page .key{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.ps .btn.sq{width:48px;height:48px;padding:0;justify-content:center;font:700 24px/1 var(--display)}
+.ps .btn.aa{font:700 20px/1 var(--text)}
+.ps .btn.aa[aria-expanded=true]{border-color:var(--toner)}
+.song-page .now{display:flex;align-items:baseline;gap:6px;min-width:96px;justify-content:center}
+.song-page .now small{font-size:14px;color:var(--sivy)}
+.song-page .now b{font:800 26px/1 var(--display)}
+.song-page .tools .aa{margin-left:auto}
+.song-page .tools .edit{height:48px;margin-left:auto}
+.song-page .tools .edit ~ .aa{margin-left:0}
+.song-page .view{border:1.5px solid var(--linka);border-radius:12px;padding:12px 14px 6px;margin:-8px 0 22px;max-width:520px}
+.song-page .view > b{display:block;font:800 18px/1 var(--display);margin-bottom:4px}
+.song-page .view label{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px;cursor:pointer}
+.song-page .view label.off{color:var(--sivy);cursor:not-allowed}
+.song-page .view input{width:22px;height:22px;accent-color:var(--toner);flex:none}
+.song-page .view .when{font-size:14px;color:var(--sivy);margin:0 0 8px}
+.song-page .view .size{display:flex;align-items:center;gap:10px;min-height:56px;font-size:16px}
+.song-page .view .size > span:first-child{min-width:52px}
+.song-page .view .size .num{min-width:58px;text-align:center;font-size:18px}
+.song-page .view .size .btn.sq{font:700 18px/1 var(--text)}
+
+/* Predošlá / Ďalšia: opt-in, sticks under the header */
+.songnav{position:sticky;top:66px;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;
+  background:var(--stol);border-bottom:1.5px solid var(--linka);padding:6px 8px;gap:6px}
+.songnav .go{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 12px;border-radius:10px;background:var(--papier);
+  border:1.5px solid var(--linka);touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;min-width:0;
+  transition:border-color var(--pohyb),background var(--pohyb)}
+.songnav .go.next{justify-content:flex-end;text-align:right}
+.songnav a.go:hover{border-color:var(--sivy)}
+.songnav a.go:active{background:var(--linka)}
+.songnav .go[aria-disabled]{color:var(--sivy);background:none}
+.songnav .go > span{display:flex;flex-direction:column;min-width:0}
+.songnav .go b{font:800 18px/1.1 var(--display)}
+.songnav .go small{font-size:13px;color:var(--sivy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songnav .go svg{flex:none}
+.songnav .pos{align-self:center;font-size:15px;color:var(--sivy);padding:0 4px}
+
+/* filters beside the library: difficulty and instruments as rows, tags as chips by group */
+.facet{margin-top:22px}
+.facet h3{font:700 15px/1.2 var(--display);color:var(--sivy);margin:0 10px 6px}
+.facet li a{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none}
+.facet li a::after{content:"";position:absolute;inset:0}
+.facet li{position:relative}
+.facet li[aria-current]{background:var(--papier);box-shadow:0 0 0 1.5px var(--linka)}
+.facet .tgs{margin:0 6px}
+.facet .pick{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:8px;text-decoration:none}
+.facet .pick:hover{background:rgba(255,255,255,.55)}
+.facet .pick[aria-current]{box-shadow:0 0 0 1.5px var(--toner)}
+.facet .pick .c{font-size:12.5px;color:var(--sivy);padding-right:4px}
+.chosen{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+
+/* the song between the list it came from and everything else about it (out/obr-02-texty) */
+.shell.song{grid-template-columns:316px minmax(0,1fr) 336px}
+.shell.song > main{padding-right:24px}
+.from{position:sticky;top:66px;align-self:start;max-height:calc(100vh - 66px);display:flex;flex-direction:column}
+.from .btn{align-self:flex-start;margin-bottom:22px}
+.from .list{overflow:auto;margin:0 -6px;padding:2px 6px 0}
+.from .list a{display:block;color:inherit;text-decoration:none}
+.from .list a::after{content:"";position:absolute;inset:0}
+.from .list li{position:relative}
+.about{padding:30px 24px 40px 0;align-self:start}
+.about h2{font:800 25px/1.05 var(--display);margin-bottom:14px}
+.about dl > div{padding:9px 0 10px;border-bottom:1px solid var(--linka)}
+.about dt{font-size:13.5px;color:var(--sivy);margin-bottom:3px}
+.about dd{margin:0;font-size:15.5px;min-width:0;overflow-wrap:anywhere}
+.about .instr{display:flex;flex-wrap:wrap;gap:4px 14px}
+.about .instr span,.about .seen{display:inline-flex;align-items:center;gap:6px}
+.about .instr svg,.about .seen svg{color:var(--sivy)}
+.about .btn.wide{display:flex;width:100%;margin-top:18px}
+.about .yt{color:#FF0000}
+/* on the paper only the title and artist: the rest is beside it */
+.shell.song .song-page .meta,.shell.song .song-page .by .cat{display:none}
+
+/* a laptop: no room for three columns, O piesni goes under the song */
+@media (max-width: 1280px){
+  .shell.song{grid-template-columns:280px minmax(0,1fr)}
+  .shell.song > .about{grid-column:2;padding:8px 24px 60px 16px;max-width:900px}
+}
+
 @media (max-width: 900px){
+  .edit{padding:20px 14px 80px}
+  .editor{grid-template-columns:minmax(0,1fr)}
+  .editor .fields{grid-template-columns:minmax(0,1fr)}
+  .editor textarea,.editor .look pre{min-height:300px}
+  .editor .act kbd{display:none}
   .shell{grid-template-columns:minmax(0,1fr)}
   .shell > aside{padding-bottom:0}
   .shell > main{padding:16px 14px 80px}
   .cols{grid-template-columns:1fr}
   .ps .bar{gap:12px;padding:0 12px}
   .ps .brand .wordmark,.ps .search kbd,.ps .who{display:none}
-  .ps .search{margin-left:0;width:auto;flex:1}
+  .ps .search{margin-left:0;width:auto;flex:1;min-width:0}
   .ps .search input{text-overflow:ellipsis}
+  /* 17px: iOS zooms into a field with smaller text */
+  .ps .search{font-size:17px}
+  /* a list page: the field is a card under the coloured line, on a band of desk that stays with the header */
+  .ps .bar.list::after{content:"";position:absolute;left:0;right:0;top:calc(100% + 4px);height:72px;background:var(--stol)}
+  .ps .bar.list .search{position:absolute;left:8px;width:min(calc(100% - 16px),720px);top:calc(100% + 16px);height:48px;z-index:1;border:1px solid var(--linka);border-radius:14px;padding:0 16px}
+  .ps .bar.list + *{margin-top:72px}
+  .hits{margin:0 -6px}
+  /* any other page: the field waits behind the magnifier and takes the whole row when open */
+  .ps .bar:not(.list) .search{display:none}
+  .ps .lupa{display:grid;place-items:center;width:42px;height:42px;margin-left:auto;align-self:center;border-radius:50%;
+    border:1.5px solid var(--linka);background:var(--papier);color:var(--toner)}
+  .ps .bar.open .brand,.ps .bar.open .lupa{display:none}
+  .ps .bar.open .search{display:flex;align-self:center;height:44px;border-color:var(--toner);border-radius:22px}
+  .ps .bar.open .zrusit{display:block;align-self:center;font-weight:700;font-size:16px;padding:10px 4px}
   /* the side lists are for wide screens; filters arrive on phones as chips in E1 */
-  .shell > aside.lists,.books .wide,.books .nm span{display:none}
+  .shell > aside.lists,.books .wide,.books .nm span,.from h2,.from .when,.from .list,.shell.song > .about{display:none}
+  .shell.song{grid-template-columns:minmax(0,1fr)}
+  .shell.song .song-page .meta{display:flex}
+  .from{position:static;max-height:none}
+  .from .btn{margin-bottom:0}
   .shell > main{padding-top:20px}
   .sheet.song-page{padding:24px 18px 40px;border-inline:0}
   .song-page .holes{display:none}
   .song-page h1{font-size:38px}
-  .song-page pre{font-size:15px}
+  .settings{padding:20px 14px 80px}
+}
+
+/* a phone on its side: the header and bar scroll away with the song so the text gets the height */
+@media (max-height: 500px) and (orientation: landscape){
+  .ps .bar{position:static}
+  /* the search card under the line is placed from the header, so the header stays its anchor */
+  .ps .bar.list{position:relative}
+  .songnav{top:0}
+  .songnav .go{min-height:48px}
+  .sheet.song-page{padding:16px 22px 30px}
+  .song-page h1{font-size:30px}
+  .song-page .by{margin:4px 0 10px}
+  .song-page .meta{margin-bottom:12px}
+}
+
+/* a songbook on paper (/manager/<id>/tlac): A4, black on white, a song never split between two pages if it fits on one */
+.printbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 24px}
+.printbar .seg a{height:32px;padding:0 12px;border-radius:7px;display:flex;align-items:center;font-size:14.5px;color:inherit;text-decoration:none}
+.printbar .seg a[aria-current]{background:var(--toner);color:var(--papier);font-weight:700}
+.printbar .pri{margin-left:auto}
+.ps main.paper{background:var(--papier);max-width:210mm;margin:0 auto 60px;padding:18mm 16mm;border:1px solid var(--linka);color:#000}
+.paper .cover{margin-bottom:10mm}
+.paper .cover h1{font:800 34pt/1 var(--display)}
+.paper .cover .sub{font-size:13pt;color:#444;margin:3mm 0 9mm}
+.paper .toc{font-size:12.5pt;line-height:1.7;padding-left:7mm}
+.paper .psong{break-inside:avoid;margin-bottom:7mm}
+/* a long song in two columns, as in the old songbook (lib/columns.ts); a chord sheet shrinks to its longest line
+   (--n characters of a 0.632 em mono), never past 10.5pt, so chords stay over their syllables */
+.paper .pcols.two{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm}
+.paper .col{container-type:inline-size;min-width:0}
+.paper .psong h2{font:800 15pt/1.1 var(--display)}
+.paper .psong h2 .no{color:#666}
+.paper .psong .by{font-size:10.5pt;color:#555;margin:1mm 0 3mm}
+.paper .psong p{font-size:11.5pt;line-height:calc(1.35 * var(--squeeze, 1))}
+.paper .psong p + p{margin-top:3.5mm}
+.paper pre{font:400 min(10.5pt,calc(100cqw / var(--n) / .64))/calc(1.42 * var(--squeeze, 1)) var(--mono);white-space:pre}
+.paper pre b{color:#1D4F95}
+@media (max-width: 900px){
+  .printbar{padding:12px 14px}
+  .printbar .pri{margin-left:0}
+  .ps main.paper{padding:10mm 7mm;border-left:0;border-right:0;overflow-x:auto}
+}
+/* on a narrow screen one column stays readable; the page measures and prints at 182 mm, so it gets two */
+.ps main.paper{container:paper / inline-size}
+@container paper (max-width: 150mm){.paper .pcols.two{display:block}}
+@media print{
+  @page{size:A4;margin:15mm 14mm}
+  .ps .bar,.printbar,.songnav{display:none !important}
+  html,body,.ps{background:#fff !important}
+  .ps main.paper{max-width:none;margin:0;padding:0;border:0}
 }

@@ -1,7 +1,7 @@
 // Moved from songbook_manager tests/song_render.test.js (the chord part).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isChordLine, transposeChordToken, transposeContent } from '../src/chords.js';
+import { isChordLine, transposeChordLine, transposeChordToken, transposeContent } from '../src/chords.js';
 
 test('recognizes Czech/Slovak chord lines and rejects lyrics', () => {
     assert.equal(isChordLine('C  G/H  Am7  F#'), true);
@@ -35,4 +35,33 @@ test('transposes Czech/Slovak notes, flats, slash chords and inline chords', () 
 
 test('keeps chord columns aligned when note widths change', () => {
     assert.equal(transposeContent('C  F#  G', 1), 'C# G   G#');
+});
+
+test('recognizes altered and parenthesized chords used in the live songbook', () => {
+    for (const token of ['D5#', 'E(sus4)', 'D7(b5)', 'Hm(sus4)', 'Emmaj7',
+        'D(add11)', 'Hm(maj7)', 'G(add2)', 'Em(b5)', 'C#m7(b5)', 'Em(maj7)/D#', 'C7maj']) {
+        assert.equal(isChordLine(`D ${token} Hm Em A7`), true, token);
+    }
+    for (const text of ['Hello', 'Bohu', 'Amen', 'Dnes', 'Gospel', 'Cesta', 'Embrace']) {
+        assert.equal(isChordLine(text), false, text);
+    }
+});
+
+test('transposes roots and basses while retaining altered and parenthesized qualities', () => {
+    assert.equal(transposeChordToken('D5#', 1, false), 'D#5#');
+    assert.equal(transposeChordToken('E(sus4)', 1, false), 'F(sus4)');
+    assert.equal(transposeChordToken('C#m7(b5)', 1, false), 'Dm7(b5)');
+    assert.equal(transposeChordToken('(Em(maj7)/D#)', 2, false), '(F#m(maj7)/F)');
+    assert.equal(transposeContent('D    D5#    Hm\nMalý púčik lásky', 1), 'D#   D#5#   Cm\nMalý púčik lásky');
+});
+
+test('a longer chord pushes only its neighbour; later chords stay over their syllable', () => {
+    // E stays in column 21 although E(sus4) moved one column right behind D#/B
+    assert.equal(transposeChordLine('D/A E(sus4)          E', 1, false), 'D#/B F(sus4)         F');
+    // a shorter chord does not pull the next one left
+    assert.equal(transposeChordLine('C#   D#', -1, false), 'C    D');
+    // chords that touch stay one space apart and the rest of the line is unaffected
+    assert.equal(transposeChordLine('A H C      D', 1, false), 'B C C#     D#');
+    // commas and leading spaces are kept
+    assert.equal(transposeChordLine('  A, D   E', 2, false), '  H, E   F#');
 });

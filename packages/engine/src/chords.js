@@ -15,8 +15,12 @@
 const CHORD_NOTE_NAMES_CZ = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "B", "H"];
 const CHORD_NOTE_NAMES_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const CHORD_BASE_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9 };
-const CHORD_TOKEN_REGEX = /^(\()?([A-GH])(#|b|s(?!us))?([^/\s)]*)(?:\/([A-GH])(#|b|s(?!us))?)?(\))?$/i;
-const CHORD_LINE_TOKEN_REGEX = /^(\(?[A-GH](?:#|b|s(?!us))?(?:(?:maj|min|mi|m|dim|aug|sus|add)?[0-9]*(?:sus|add)?[0-9]*(?:\+|-)?)(?:\/[A-GH](?:#|b|s(?!us))?)?\)?|®:|®|:|\/:|:\/|-|x[0-9]+)$/i;
+// Share the grammar between detection and transposition: a missed chord line would
+// otherwise wrap separately from its lyrics. D5# alters the fifth, not the root;
+// parentheses in E(sus4), Hm7(b5) and Em(maj7)/D# belong to the quality.
+const CHORD_QUALITY = String.raw`(?:maj|min|mi|m|dim|aug|sus|add)?[0-9]*(?:(?:maj|sus|add)[0-9]*)?(?:[#b][0-9]+|[+#-])?(?:\((?:(?:maj|sus|add)[0-9]+|[#b][0-9]+)\))?`;
+const CHORD_TOKEN_REGEX = new RegExp(String.raw`^(\()?([A-GH])(#|b|s(?!us))?(${CHORD_QUALITY})(?:\/([A-GH])(#|b|s(?!us))?)?(\))?$`, 'i');
+const CHORD_MARKER_REGEX = /^(®:|®|:|\/:|:\/|-|x[0-9]+)$/i;
 
 export function detectUseInternationalNotation(content) {
     return /\bBb/.test(content);
@@ -64,32 +68,36 @@ export function transposeChordToken(token, steps, useInternational) {
     return result + (closeParen || "");
 }
 
+/**
+ * Length of the separator before a chord that started `want` columns after the end of the output so far: the chord
+ * goes back to its column, or as close as the chord before it allows (always one space apart). Commas stay.
+ */
+function separatorBefore(sep, want, first) {
+    const core = sep.replace(/ +$/, "");
+    const trailing = sep.length - core.length;
+    const min = first ? want : core.length + (trailing > 0 ? 1 : 0);
+    return core + " ".repeat(Math.max(min, want) - core.length);
+}
+
 export function transposeChordLine(line, steps, useInternational) {
-    // split while keeping the separators (spaces/commas) so alignment is preserved
+    // every chord keeps the column it had, so it stays over its syllable; a chord that got longer pushes the next one
+    // right only as far as needed, and the one after that is back in its column where the spacing allows
     const parts = line.split(/([\s,]+)/);
-    let pendingAdjust = 0; // chars to trim (>0) or add (<0) to the next separator if the previous chord changed length
-
-    return parts.map(part => {
-        const isSeparator = part.trim() === "";
-
-        if (isSeparator) {
-            if (pendingAdjust > 0 && part.length > 0) {
-                const maxRemovable = Math.max(part.length - 1, 0); // always keep >= 1 char between chords
-                const removed = Math.min(pendingAdjust, maxRemovable);
-                part = part.slice(0, part.length - removed);
-            } else if (pendingAdjust < 0) {
-                part += " ".repeat(-pendingAdjust);
-            }
-            pendingAdjust = 0;
-            return part;
+    let out = "";
+    let orig = 0;
+    let sep = "";
+    for (const part of parts) {
+        if (!part) continue;
+        orig += part.length;
+        if (part.trim() === "" || /^[\s,]+$/.test(part)) {
+            sep += part;
+            continue;
         }
-
-        if (/^(®:|®|:|\/:|:\/|-|x[0-9]+)$/i.test(part)) return part;
-
-        const transposed = transposeChordToken(part, steps, useInternational);
-        pendingAdjust = transposed.length - part.length;
-        return transposed;
-    }).join("");
+        out += separatorBefore(sep, orig - part.length - out.length, out === "");
+        sep = "";
+        out += CHORD_MARKER_REGEX.test(part) ? part : transposeChordToken(part, steps, useInternational);
+    }
+    return out + sep;
 }
 
 export function transposeContent(content, steps) {
@@ -104,7 +112,13 @@ export function transposeContent(content, steps) {
     }).join("\n");
 }
 
+/** A line of only refrain or repeat marks (®:, ®, /:, :/, x2): a chord line for layout, but words for Texty. */
+export function isMarkLine(line) {
+    const tokens = String(line ?? "").split(/[\s,]+/).filter(Boolean);
+    return tokens.length > 0 && tokens.every(token => CHORD_MARKER_REGEX.test(token));
+}
+
 export function isChordLine(line) {
     const tokens = String(line ?? "").split(/[\s,]+/).filter(Boolean);
-    return tokens.length > 0 && tokens.every(token => CHORD_LINE_TOKEN_REGEX.test(token));
+    return tokens.length > 0 && tokens.every(token => CHORD_TOKEN_REGEX.test(token) || CHORD_MARKER_REGEX.test(token));
 }

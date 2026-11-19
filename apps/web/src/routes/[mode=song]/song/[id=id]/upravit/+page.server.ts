@@ -1,0 +1,29 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { canEdit } from '#lib/server/auth.ts';
+import { cleanEdit, ownerOf, saveSong } from '#lib/server/edit.ts';
+import { song } from '#lib/server/songs.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+function allowed(locals: App.Locals, url: URL, id: number) {
+	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
+	if (!canEdit(locals.user, ownerOf(id))) error(403, 'Túto pieseň upraví len ten, kto ju pridal, alebo správca.');
+	return locals.user;
+}
+
+export const load: PageServerLoad = ({ params, locals, url }) => {
+	const s = song(params.id);
+	if (!s) error(404, 'Takú pieseň nemáme.');
+	allowed(locals, url, s.id);
+	return { song: { id: s.id, title: s.title, artist: s.artist, content: s.content, needsReview: s.needsReview } };
+};
+
+export const actions: Actions = {
+	default: async ({ params, locals, url, request }) => {
+		if (!song(params.id)) error(404, 'Takú pieseň nemáme.');
+		const user = allowed(locals, url, params.id);
+		const edit = cleanEdit(await request.formData());
+		if (typeof edit === 'string') return fail(400, { error: edit });
+		saveSong(user, edit, params.id);
+		redirect(303, `/${params.mode}/song/${params.id}`);
+	}
+};
