@@ -12,3 +12,7 @@ test('odd spaces become plain spaces one for one, so chord columns stay', () => 
 test('lyrics drop chord lines and inline chords but keep the refrain mark', () => {
   assert.equal(lyricsOf('G   C\nTichá noc\n\n®: {Am}svätá noc'), 'Tichá noc\n\n®: svätá noc');
 });
+
+test('a line that is only the refrain mark stays in the words', () => {
+  assert.equal(lyricsOf('®:\nD     A\nKam že to idem\n:/'), '®:\nKam že to idem\n:/');
+});

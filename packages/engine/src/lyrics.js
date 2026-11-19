@@ -1,4 +1,4 @@
-import { isChordLine } from './chords.js';
+import { isChordLine, isMarkLine } from './chords.js';
 
 // U+00A0 and friends came in with copy-paste from supermusic. Replacing them one for one keeps every
 // chord above the text in its column (docs/DESIGN.md, data fixes).
@@ -13,7 +13,7 @@ export function normalizeContent(content) {
 export function lyricsOf(content) {
   return normalizeContent(content)
     .split('\n')
-    .filter((line) => !isChordLine(line))
+    .filter((line) => !isChordLine(line) || isMarkLine(line))
     .map((line) => line.replace(/\{[^}]*\}/g, '').replace(/[ \t]+/g, ' ').trim())
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
