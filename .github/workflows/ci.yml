@@ -1,5 +1,7 @@
 # Every pull request and every push to main. Land PRs with scripts/land.sh: on a private repo without
 # GitHub Pro nothing stops a merge while this is red, so the script is what enforces it.
+# Jobs run on Karchi's asus (runner from karchi-skills github/asus-runner.sh), not on GitHub's paid minutes;
+# only a pull request from a fork goes to GitHub's machines.
 name: CI
 on:
   pull_request:
@@ -12,7 +14,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'asus' }}
     timeout-minutes: 15
     env:
       # the sample database (no real accounts) for the build and the smoke test
@@ -21,11 +23,11 @@ jobs:
       ORIGIN: https://partsheet.dvoriste.xyz
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      # node first: asus has none for the runner's user, and pnpm's installer runs on node
       - uses: actions/setup-node@v4
         with:
           node-version: 24 # what the demo runs on dell
-          cache: pnpm
+      - uses: pnpm/action-setup@v4
       - run: pnpm install --frozen-lockfile
       - name: Tests (engine, web, migration)
         run: pnpm test
