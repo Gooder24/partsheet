@@ -56,23 +56,39 @@ async function networkFirst(request: Request) {
 	const cache = await caches.open(PAGES);
 	const key = keyOf(request.url);
 	const kept = await cache.match(key);
-	const fresh = fetch(request).then((res) => {
-		if (res.ok && res.type === 'basic') cache.put(key, res.clone());
+	// a 5xx (the server or its tunnel is down) counts as no signal; a page wins only once all of it has arrived,
+	// a weak signal can send the headers and then stall
+	const fresh = fetch(request).then(async (res) => {
+		if (res.status >= 500) throw new Error(`${res.status}`);
+		if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
 		return res;
 	});
-	if (!kept) return fresh.catch(async () => (await pageFallback(request)) ?? offlinePage(request));
+	const fallback = async () => (await pageFallback(request)) ?? offlinePage(request);
+	if (!kept) {
+		// the app starts at "/", which is never kept (it only redirects), and goes on to a library: a weak signal
+		// must hold neither
+		const path = new URL(request.url).pathname;
+		if (request.mode !== 'navigate' || (path !== '/' && !MODES.includes(path.slice(1)))) return fresh.catch(fallback);
+		const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(fallback()), PATIENCE));
+		return Promise.race([fresh.catch(fallback), slow]);
+	}
 	const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(kept), PATIENCE));
 	return Promise.race([fresh.catch(() => kept), slow]);
 }
 
-// "/" only redirects to the last mode, which the browser does not keep; offline it opens the kept library.
+// "/" only redirects to the last mode, which the browser does not keep; offline it redirects to the kept library.
+// A redirect and not the library page itself: under the address "/" the page has no mode and fails with 500.
+// A library not kept yet goes to the other one.
 // A search or filter never opened before also gets the kept library page, whose load then searches in the phone.
 async function pageFallback(request: Request) {
 	if (request.mode !== 'navigate') return;
 	const path = new URL(request.url).pathname;
 	const cache = await caches.open(PAGES);
-	if (path === '/') return (await cache.match('/chords')) ?? (await cache.match('/lyrics'));
-	if (MODES.includes(path.slice(1))) return cache.match(path);
+	const library = async () => {
+		for (const m of MODES) if (await cache.match(`/${m}`)) return Response.redirect(new URL(`/${m}`, self.location.origin).href, 302);
+	};
+	if (path === '/') return library();
+	if (MODES.includes(path.slice(1))) return (await cache.match(path)) ?? library();
 }
 
 function offlinePage(request: Request) {
