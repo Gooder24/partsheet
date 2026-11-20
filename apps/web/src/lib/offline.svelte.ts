@@ -20,8 +20,10 @@ export async function startOffline() {
 
 /**
  * A worker from an older build can keep a phone on the old app for good: Safari kept one that asked for pages this
- * build no longer has, and the page showed 404. When the worker in charge is not this build's, it is removed with its
- * copies and the page reloads once, so this build's worker installs fresh. Returns true when the page is reloading.
+ * build no longer has, and the page showed 404. When the worker in charge is not this build's, this build's worker is
+ * installed over it and the page reloads once it takes over; it then clears the old copies itself (activate). Until
+ * then, and when it cannot install (no or a weak signal), the old worker and its songbook stay, so the app still
+ * starts. Returns true while a new worker is installing.
  */
 async function replaceStaleWorker() {
 	const worker = navigator.serviceWorker.controller;
@@ -40,8 +42,9 @@ async function replaceStaleWorker() {
 	// a worker of a newer build is fine, the page is merely older; only one reload per tab in case this keeps failing
 	if (answer !== null || sessionStorage.getItem('stale-worker-reset')) return false;
 	sessionStorage.setItem('stale-worker-reset', '1');
-	for (const reg of await navigator.serviceWorker.getRegistrations()) await reg.unregister();
-	for (const key of await caches.keys()) await caches.delete(key);
-	location.reload();
+	const reg = await navigator.serviceWorker.getRegistration();
+	await reg?.update().catch(() => {});
+	if (!reg?.installing && !reg?.waiting) return false;
+	navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
 	return true;
 }
