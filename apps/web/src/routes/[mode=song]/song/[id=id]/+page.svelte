@@ -8,6 +8,8 @@
 	import Tag from '#lib/components/Tag.svelte';
 	import SongNav from '#lib/components/SongNav.svelte';
 	import NotesView from '#lib/components/NotesView.svelte';
+	import AutoScroll from '#lib/components/AutoScroll.svelte';
+	import { tempoBand } from '#lib/notes/tempo.ts';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import { keyOf, normalSteps, stepsTo } from '#lib/key.ts';
 	import { prefs, savePrefs, setTranspose, stepTextScale } from '#lib/prefs.svelte.ts';
@@ -148,6 +150,7 @@
 				<Difficulty level={s.difficulty} label />
 				{#if s.nsfw}<span class="nsfw">18+</span>{/if}
 				{#if s.needsReview}<span class="mk">na kontrolu</span>{/if}
+				{#if !s.public}<span class="mk">súkromná</span>{/if}
 				{#if chords && s.capo}<span>capo {s.capo}</span>{/if}
 				<span class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</span>
 			</div>
@@ -169,6 +172,7 @@
 						{#if saveError}<p class="err" role="alert">{saveError}</p>{/if}
 					</div>
 				{/if}
+				<AutoScroll song={s.id} />
 				{#if data.editable}<a class="btn edit" href="/chords/song/{s.id}/upravit">Upraviť</a>{/if}
 				<button class="btn sq aa" onclick={() => (panel = !panel)} aria-expanded={panel} aria-controls="zobrazenie" title="Zobrazenie">Aa</button>
 			</div>
@@ -212,8 +216,8 @@
 				<div class="no-notes">
 					<p class="big">Noty k tejto piesni zatiaľ nie sú.</p>
 					{#if data.editable}
-						<p class="when">Môžeš ich vypočuť z nahrávky alebo napísať. Akordy pieseň už má.</p>
-						<p class="go"><a class="btn pri" href="/notes/song/{s.id}/noty?z=nahravky">Vytvoriť z nahrávky</a><a class="btn" href="/notes/song/{s.id}/noty">Napísať noty</a></p>
+						<p class="when">Môžeš ich napísať v editore nôt. Akordy pieseň už má.</p>
+						<p class="go"><a class="btn pri" href="/notes/song/{s.id}/noty">Napísať noty</a></p>
 					{:else}
 						<p class="when">Kým ich niekto pridá, prepni na Akordy klávesom 2.</p>
 					{/if}
@@ -226,6 +230,7 @@
 		<dl>
 			<div><dt>Interpret</dt><dd>{s.artist ?? 'bez interpreta'}</dd></div>
 			{#if s.category}<div><dt>Kategória</dt><dd>{s.category}</dd></div>{/if}
+			{#if s.tempo}<div><dt>Tempo</dt><dd><a class="lnk" href="/{params.mode}?tempo={tempoBand(s.tempo).id}" title="Piesne s takým tempom">{tempoBand(s.tempo).label}</a>, <span class="num">{s.tempo}</span> úderov za minútu</dd></div>{/if}
 			{#if s.difficulty}<div><dt>Obtiažnosť</dt><dd><Difficulty level={s.difficulty} label /></dd></div>{/if}
 			{#if instruments.length}
 				<div><dt>Nástroje</dt><dd class="instr">{#each instruments as [label, Icon]}<span>{#if Icon}<Icon width="17" height="17" aria-hidden="true" />{/if}{label}</span>{/each}</dd></div>
@@ -236,7 +241,7 @@
 			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
 			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}
 			<div><dt>Otvorená</dt><dd class="seen"><Eye width="17" height="17" aria-hidden="true" /><b class="num">{s.views}</b> krát</dd></div>
-			<div><dt>Viditeľnosť</dt><dd>{s.public ? 'pre všetkých' : 'len pre skupinu'}</dd></div>
+			<div><dt>Viditeľnosť</dt><dd>{s.public ? 'pre všetkých' : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
 	</aside>

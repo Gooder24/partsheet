@@ -87,6 +87,11 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
   justify-content:space-between;padding:0 12px;color:var(--sivy);font-size:16px}
 .editor .help{font-size:13.5px;color:var(--sivy);line-height:1.35}
 .editor .dseg{display:grid;grid-template-columns:repeat(3,1fr)}
+/* Viditeľnosť: one switch with three stops, the dark thumb under the chosen one */
+.editor .vis{display:grid;grid-template-columns:repeat(3,1fr);position:relative}
+.editor .vis i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:7px;background:var(--toner);transform:translateX(calc(var(--at)*100%));transition:transform .15s}
+.editor .vis button{position:relative}
+.editor .vis button[aria-checked=true]{color:var(--papier);font-weight:700;background:none}
 .editor .seg button{height:36px;border:0;background:none;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:6px;
   font:400 14.5px var(--text);color:var(--toner);cursor:pointer;transition:background var(--pohyb)}
 .editor .seg button:hover{background:var(--stol)}

@@ -11,21 +11,21 @@ import { defaultPart } from '#lib/notes/parts.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, url, locals }) => {
-	const s = song(params.id);
+	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script
-	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik'))) : null;
+	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik')), locals.user) : null;
 	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
 	// a song opened without a list (a link, the app's history) walks the whole library
-	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder() }, s.id) ?? neighbours({ q: '', songs: libraryOrder() }, s.id) };
+	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id) };
 };
 
 export const actions: Actions = {
 	// the songbook's owner (or an admin) keeps the key the song is now shown in as the key it is played in there
 	tonina: async ({ params, request, locals }) => {
 		const form = await request.formData();
-		const s = song(params.id);
-		const book = songbook(Number(form.get('spevnik')));
+		const s = song(params.id, locals.user);
+		const book = songbook(Number(form.get('spevnik')), locals.user);
 		const steps = Number(form.get('steps'));
 		if (!s || !book || !book.chapters.some((c) => c.songs.some((x) => x.id === s.id))) return fail(404, { error: 'Táto pieseň v tom spevníku nie je.' });
 		if (!canEdit(locals.user, book.ownerId)) return fail(403, { error: 'Tóniny ukladá ten, kto spevník spravuje.' });

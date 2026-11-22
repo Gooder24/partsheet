@@ -1,6 +1,6 @@
 import { transposeContent } from '@partsheet/engine';
 import { all, one } from './db.ts';
-import { decorateIds } from './songs.ts';
+import { decorateIds, type Viewer } from './songs.ts';
 import { songbookKeys } from './songbookKeys.ts';
 import { stepsTo } from '#lib/key.ts';
 import { unique } from '#lib/songList.ts';
@@ -20,14 +20,14 @@ export function songbooks() {
 
 /** One songbook with its songs in the songbook's order, grouped by chapter ("1-Name,2-Other" and "1-52,2-60,"),
  *  each with the key it is played in here when one was saved. */
-export function songbook(id: number) {
+export function songbook(id: number, viewer: Viewer) {
 	const b = one<{ id: number; name: string; description: string; categories: string; songs: string; modified: string; owner_id: number | null; username: string | null; owner: string | null }>(
 		`SELECT b.id, b.name, b.description, b.categories, b.songs, b.modified, b.owner_id, u.username, u.name AS owner
 		 FROM songbooks b LEFT JOIN users u ON u.id = b.owner_id WHERE b.id = ? AND b.public = 1`, id);
 	if (!b) return null;
 	const pairs = b.songs.split(/[,;\s]+/).map((x) => x.match(/^(\d+)-(\d+)$/)).filter((m) => !!m).map((m) => [Number(m[1]), Number(m[2])] as const);
 	const keys = songbookKeys(b.id);
-	const songs = new Map(decorateIds(pairs.map(([, s]) => s)).map((s) => [s.id, { ...s, key: keys[s.id] ?? null }]));
+	const songs = new Map(decorateIds(pairs.map(([, s]) => s), viewer).map((s) => [s.id, { ...s, key: keys[s.id] ?? null }]));
 	const names = new Map(b.categories.split(',').map((c) => c.trim().match(/^(\d+)-(.*)$/)).filter((m) => !!m).map((m) => [Number(m[1]), m[2].trim()]));
 	const chapters: { name: string; songs: NonNullable<ReturnType<typeof songs.get>>[] }[] = [];
 	for (const [ch, sid] of pairs) {
@@ -45,8 +45,8 @@ export function songbook(id: number) {
 // zero-width characters from the old site split words in printed PDFs ("neboj\u200d\u200dte")
 const visible = (t = '') => t.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
 
-export function songbookSheets(id: number) {
-	const book = songbook(id);
+export function songbookSheets(id: number, viewer: Viewer) {
+	const book = songbook(id, viewer);
 	if (!book) return null;
 	const order = unique(book.chapters.flatMap((c) => c.songs));
 	const text = new Map(all<{ id: number; content: string; lyrics: string; capo: number; capo_alt: number | null }>(

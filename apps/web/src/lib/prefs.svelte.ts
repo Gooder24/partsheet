@@ -15,10 +15,12 @@ export type Prefs = {
 	transpose: Record<string, number>;
 	/** the part Noty shows (lib/notes/parts.ts); null: the one from Môj part */
 	part: string | null;
+	/** Posun, how fast the song scrolls by itself: 1 to 5 */
+	scrollSpeed: number;
 };
 
 const KEY = 'partsheet.prefs';
-const defaults = (): Prefs => ({ navBar: false, keepAwake: true, textScale: 1, fitWidth: true, transpose: {}, part: null });
+const defaults = (): Prefs => ({ navBar: false, keepAwake: true, textScale: 1, fitWidth: true, transpose: {}, part: null, scrollSpeed: 2 });
 
 export const prefs: Prefs = $state(defaults());
 

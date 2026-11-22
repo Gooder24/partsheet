@@ -1,244 +1,217 @@
 <script lang="ts">
-	// The notes editor: the ABC text is the source and the staff draws it. A click on a note selects its characters,
-	// then the buttons or Alt with the arrows move it by a semitone (Shift: an octave), make it shorter or longer, or a
-	// rest. "Len osnova" hides the text for whoever does not read ABC. A recording fills the text with a draft.
-	import { onMount, tick, untrack } from 'svelte';
+	// The notes editor works on the staff with MuseScore's keys: click a note (or ← →), then ↑ ↓ a semitone, Ctrl ↑ ↓ an
+	// octave, a letter for another pitch, 3 to 7 for its length, 0 or Delete a rest. N starts note input, where letters
+	// add notes after the picked one. The ABC text stays the source; it is hidden unless someone wants to type it.
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Staff from '#lib/notes/Staff.svelte';
-	import { noteAt, restNote, shiftNote, stretchNote, type Edited, type Range } from '#lib/notes/edit.ts';
+	import {
+		DURATIONS, dotLength, durationText, insertAfter, itemsOf, letterNote, neighbour, noteAt, removeItem, restNote, scaleLength,
+		setLength, setTempo, shiftNote, tempoOf, type Edited, type Range
+	} from '#lib/notes/edit.ts';
+	import { tempoBand } from '#lib/notes/tempo.ts';
 
-	let { id, title, youtube, abc: start, saved, savedAt = null, source: startSource = '', fromRecording, error = null }: {
-		id: number; title: string; youtube: string | null; abc: string | null; saved: boolean; savedAt?: string | null; source?: string;
-		fromRecording: boolean; error?: string | null;
+	let { id, title, abc: start, saved, error = null }: {
+		id: number; title: string; abc: string | null; saved: boolean; error?: string | null;
 	} = $props();
 
-	const blank = untrack(() => `X:1\nT:${title}\nM:4/4\nL:1/8\nK:C\n`);
-	let text = $state(untrack(() => start ?? blank));
+	const blank = untrack(() => `X:1\nT:${title}\nM:4/4\nL:1/8\nQ:1/4=90\nK:C\n`);
+	const first = untrack(() => start ?? blank);
+	let text = $state(first);
 	let range = $state<Range | null>(null);
-	let onlyStaff = $state(false);
-	let source = $state(untrack(() => startSource));
+	let showText = $state(false);
+	let typing = $state(false);
+	// the length new notes get in note input, as MuseScore keeps it: a quarter until 3 to 7 picks another
+	let value = $state<keyof typeof DURATIONS>('5');
 	let saving = $state(false);
 	let form: HTMLFormElement;
 	let area = $state<HTMLTextAreaElement>();
+	// undo and redo bring back the text with the note that was picked then, as MuseScore does
+	type Step = { text: string; range: Range | null };
+	let past = $state<Step[]>([]);
+	let future = $state<Step[]>([]);
 
-	const picked = $derived(range ? text.slice(range.start, range.end).replace(/"[^"]*"/g, '').trim() : '');
-	const isNote = $derived(/^[_^=]*[A-Ga-g]/.test(picked));
-	const pick = (r: Range) => {
+	const picked = $derived(range ? itemsOf(text).find((i) => range && i.at >= range.start && i.at < Math.max(range.end, range.start + 1)) : undefined);
+	const tempo = $derived(tempoOf(text));
+	const dirty = $derived(text !== first);
+
+	const remember = () => { past = [...past.slice(-199), { text, range }]; future = []; };
+	const show = (r: Range | null) => {
 		range = r;
-		area?.setSelectionRange(r.start, r.end);
+		if (r && showText) area?.setSelectionRange(r.start, r.end);
 	};
-	const apply = async (edit: (abc: string, r: Range) => Edited | null) => {
-		if (!range) return;
+	const apply = (edit: (abc: string, r: Range | null) => Edited | null, needsPick = true) => {
+		if (needsPick && !range) return;
 		const out = edit(text, range);
 		if (!out) return;
+		remember();
 		text = out.abc;
-		range = out.range;
-		// the caret stays on the edited note only once the textarea holds the new text
-		await tick();
-		area?.setSelectionRange(out.range.start, out.range.end);
+		show(out.range);
 	};
-	const ACTIONS = {
-		up: [(a: string, r: Range) => shiftNote(a, r, 1), 'o poltón ↑', 'Alt ↑'],
-		down: [(a: string, r: Range) => shiftNote(a, r, -1), 'o poltón ↓', 'Alt ↓'],
-		octaveUp: [(a: string, r: Range) => shiftNote(a, r, 12), 'oktáva ↑', 'Alt Shift ↑'],
-		octaveDown: [(a: string, r: Range) => shiftNote(a, r, -12), 'oktáva ↓', 'Alt Shift ↓'],
-		shorter: [(a: string, r: Range) => stretchNote(a, r, -1), 'kratšia', 'Alt ←'],
-		longer: [(a: string, r: Range) => stretchNote(a, r, 1), 'dlhšia', 'Alt →'],
-		rest: [restNote, 'pomlčka', 'Alt Delete']
-	} as const;
-	type Action = keyof typeof ACTIONS;
-	const KEYS: Record<string, Action> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'shorter', ArrowRight: 'longer', Delete: 'rest', Backspace: 'rest' };
+	const undo = () => { const t = past.at(-1); if (!t) return; future = [{ text, range }, ...future]; past = past.slice(0, -1); text = t.text; show(t.range); };
+	const redo = () => { const t = future[0]; if (!t) return; past = [...past, { text, range }]; future = future.slice(1); text = t.text; show(t.range); };
+
+	// R: the picked note once more after it, as it is written
+	function repeat(abc: string, r: Range | null): Edited | null {
+		const t = r && itemsOf(abc).find((i) => i.at >= r.start && i.at < Math.max(r.end, r.start + 1));
+		if (!t) return null;
+		const end = t.at + t.text.length + (abc[t.at + t.text.length] === '-' ? 1 : 0);
+		return { abc: abc.slice(0, end) + ' ' + t.text + abc.slice(end), range: { start: end + 1, end: end + 1 + t.text.length } };
+	}
+
+	// the buttons, each with the key MuseScore has for it
+	const pitch = (key: string) => (typing
+		? apply((a, r) => insertAfter(a, r, key, durationText(a, DURATIONS[value])), false)
+		: apply((a, r) => letterNote(a, r!, key)));
+	const length = (k: keyof typeof DURATIONS) => { value = k; if (!typing) apply((a, r) => setLength(a, r!, DURATIONS[k])); };
+	const rest = () => (typing ? apply((a, r) => insertAfter(a, r, 'z', durationText(a, DURATIONS[value])), false) : apply((a, r) => restNote(a, r!)));
+	const LETTERS = [['C', 'c'], ['D', 'd'], ['E', 'e'], ['F', 'f'], ['G', 'g'], ['A', 'a'], ['H', 'b']] as const;
+	const LENGTHS = [['3', 'šestnástinová'], ['4', 'osminová'], ['5', 'štvrťová'], ['6', 'polová'], ['7', 'celá']] as const;
+	const MOVES = [
+		['o poltón vyššie', '↑', () => apply((a, r) => shiftNote(a, r!, 1))],
+		['o poltón nižšie', '↓', () => apply((a, r) => shiftNote(a, r!, -1))],
+		['o oktávu vyššie', 'Ctrl ↑', () => apply((a, r) => shiftNote(a, r!, 12))],
+		['o oktávu nižšie', 'Ctrl ↓', () => apply((a, r) => shiftNote(a, r!, -12))]
+	] as const;
 
 	const onkeydown = (e: KeyboardEvent) => {
-		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); return; }
-		if (!e.altKey) return;
-		let a = KEYS[e.key];
-		if (!a) return;
-		// from the keyboard: the note at the caret in the text, or none (Alt+← is not the browser's Back here)
-		if (e.target === area && area) {
-			e.preventDefault();
-			range = noteAt(text, area.selectionStart);
+		const ctrl = e.ctrlKey || e.metaKey;
+		if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); return; }
+		// typing in the ABC text, the tempo or anywhere else is left alone
+		if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || e.altKey) return;
+		const k = e.key;
+		const run = (f: () => void) => { e.preventDefault(); f(); };
+		if (ctrl) {
+			if (k.toLowerCase() === 'z' && !e.shiftKey) run(undo);
+			else if (k.toLowerCase() === 'y' || (k.toLowerCase() === 'z' && e.shiftKey)) run(redo);
+			else if (k === 'ArrowUp') run(MOVES[2][2]);
+			else if (k === 'ArrowDown') run(MOVES[3][2]);
+			else if (k === 'Delete' || k === 'Backspace') run(() => apply((a, r) => removeItem(a, r!)));
+			return;
 		}
-		if (!range) return;
-		if (e.shiftKey && a === 'up') a = 'octaveUp';
-		if (e.shiftKey && a === 'down') a = 'octaveDown';
-		e.preventDefault();
-		apply(ACTIONS[a][0]);
+		if (k === 'ArrowLeft') run(() => show(neighbour(text, range, -1)));
+		else if (k === 'ArrowRight') run(() => show(neighbour(text, range, 1)));
+		else if (k === 'ArrowUp' && range) run(MOVES[0][2]);
+		else if (k === 'ArrowDown' && range) run(MOVES[1][2]);
+		else if (k === 'Escape') run(() => { if (typing) typing = false; else range = null; });
+		else if (/^[a-g]$/i.test(k) && !e.shiftKey) run(() => pitch(k.toLowerCase()));
+		else if (k in DURATIONS) run(() => length(k as keyof typeof DURATIONS));
+		else if (k === '0' || k === 'Delete' || k === 'Backspace') run(rest);
+		else if (k === '.') run(() => apply((a, r) => dotLength(a, r!)));
+		else if (k.toLowerCase() === 'q') run(() => apply((a, r) => scaleLength(a, r!, 0.5)));
+		else if (k.toLowerCase() === 'w') run(() => apply((a, r) => scaleLength(a, r!, 2)));
+		else if (k.toLowerCase() === 'r') run(() => apply(repeat));
+		else if (k.toLowerCase() === 'n') run(() => (typing = !typing));
 	};
-
-	// --- a recording: spevnik-audio on asus, 3 to 5 minutes; the job id waits in this browser, so a reload goes on
-	const JOB = `partsheet.notesJob.${untrack(() => id)}`;
-	// a draft that arrived waits here with its fixes until it is saved or thrown away, so a reload does not lose it;
-	// it remembers which saved notes it was made over, and is dropped once someone saved newer ones (another tab)
-	const DRAFT = `partsheet.notesDraft.${untrack(() => id)}`;
-	const madeOver = untrack(() => savedAt ?? '');
-	let restored = $state(false);
-	$effect(() => {
-		if (source !== 'nahravka') return;
-		try { localStorage.setItem(DRAFT, JSON.stringify({ base: madeOver, abc: text })); } catch { /* lasts until reload */ }
-	});
-	const dropDraft = () => {
-		try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
-		text = start ?? blank;
-		source = '';
-		range = null;
-		restored = false;
+	const onTempo = (e: Event) => {
+		const n = Number((e.currentTarget as HTMLInputElement).value);
+		remember();
+		text = setTempo(text, n >= 20 && n <= 300 ? n : null);
 	};
-	let link = $state(untrack(() => youtube ?? ''));
-	let file = $state<FileList>();
-	let job = $state<string | null>(null);
-	let status = $state<{ label: string; step: number; total: number; position: number } | null>(null);
-	let jobError = $state('');
-	let showRecording = $state(untrack(() => fromRecording || !start || startSource === 'nahravka'));
-	const base = $derived(`/notes/song/${id}/noty/nahravka`);
-
-	async function poll() {
-		if (!job) return;
-		const res = await fetch(`${base}?job=${job}`).catch(() => null);
-		const s = res?.ok ? await res.json() : { state: 'error', error: 'Partsheet sa nevie spýtať na stav nahrávky.' };
-		if (s.state === 'done') {
-			text = s.abc;
-			source = 'nahravka';
-			range = null;
-			stop();
-		} else if (s.state === 'error') {
-			jobError = s.error;
-			stop();
-		} else {
-			status = s;
-			setTimeout(poll, 3000);
-		}
-	}
-	function stop() {
-		job = null;
-		status = null;
-		try { localStorage.removeItem(JOB); } catch { /* nothing kept */ }
-	}
-	async function listen() {
-		jobError = '';
-		const body = new FormData();
-		if (file?.[0]) body.set('file', file[0]);
-		else body.set('url', link.trim());
-		const res = await fetch(base, { method: 'POST', body }).catch(() => null);
-		const r = res ? await res.json().catch(() => ({ error: `HTTP ${res.status}` })) : { error: 'Partsheet teraz neodpovedá.' };
-		if (!r.id) { jobError = r.error ?? 'Nahrávku sa nepodarilo poslať.'; return; }
-		job = r.id;
-		status = { label: 'Čakám vo fronte', step: 0, total: 6, position: 0 };
-		try { localStorage.setItem(JOB, r.id); } catch { /* lasts until reload */ }
-		poll();
-	}
-	onMount(() => {
-		try { job = localStorage.getItem(JOB); } catch { job = null; }
-		let draft: { base?: string; abc?: string } | null = null;
-		try { draft = JSON.parse(localStorage.getItem(DRAFT) ?? 'null'); } catch { draft = null; }
-		if (draft && draft.base !== madeOver) { try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ } draft = null; }
-		if (draft?.abc && !job && !error) { text = draft.abc; source = 'nahravka'; restored = showRecording = true; }
-		if (job) { showRecording = true; status = { label: 'Pýtam sa na stav', step: 0, total: 6, position: 0 }; poll(); }
-	});
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onbeforeunload={(e) => { if (dirty && !saving) e.preventDefault(); }} />
 
-<div class="ned" class:only-staff={onlyStaff}>
+<div class="ned" class:with-text={showText}>
 	<div class="opts">
-		<div class="f"><span>Zobrazenie</span>
-			<div class="seg" role="group" aria-label="Zobrazenie editora">
-				<button type="button" aria-pressed={!onlyStaff} onclick={() => (onlyStaff = false)}>Zápis a osnova</button>
-				<button type="button" aria-pressed={onlyStaff} onclick={() => (onlyStaff = true)}>Len osnova</button>
-			</div>
+		<label class="f"><span>Tempo</span>
+			<span class="tempo"><input type="number" min="20" max="300" step="1" inputmode="numeric" value={tempo ?? ''} onchange={onTempo} aria-describedby="tempo-word" />
+				<span class="when" id="tempo-word">{tempo ? `úderov za minútu, ${tempoBand(tempo).label}` : 'bez tempa'}</span></span>
+		</label>
+
+		<div class="f"><span>Písanie nôt <kbd>N</kbd></span>
+			<button type="button" class="btn sm" aria-pressed={typing} onclick={() => (typing = !typing)}>{typing ? 'Zapnuté' : 'Vypnuté'}</button>
+			<p class="help">{typing ? 'Písmeno pridá notu za vybranú, 0 pomlčku, 3 až 7 zvolí dĺžku ďalších nôt.' : 'Písmeno zmení výšku vybranej noty, 3 až 7 jej dĺžku.'}</p>
 		</div>
 
-		<div class="f rec">
-			<span class="row">Z nahrávky {#if !showRecording}<button type="button" class="btn sm" onclick={() => (showRecording = true)}>Otvoriť</button>{/if}</span>
-			{#if showRecording}
-				{#if status}
-					<p class="when">{status.position ? `Vo fronte je pred tebou ${status.position}.` : status.label}{status.step ? ` (krok ${status.step} z ${status.total})` : ''}</p>
-					<div class="bar" aria-hidden="true"><i style:width="{Math.round((100 * status.step) / Math.max(1, status.total))}%"></i></div>
-					<p class="help">Trvá to 3 až 5 minút. Môžeš odísť, návrh tu počká, kým ho uložíš.</p>
-				{:else}
-					<input bind:value={link} placeholder="youtube.com/watch?v=…" aria-label="YouTube odkaz" inputmode="url" disabled={!!file?.length} />
-					<label class="drop">alebo zvukový súbor (mp3, m4a, ogg, opus, wav, do 50 MB)
-						<input type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.flac,.webm,.amr,.3gp" bind:files={file} />
-					</label>
-					<button type="button" class="btn" onclick={listen} disabled={!file?.length && !link.trim()}>Vypočuť melódiu</button>
-					<p class="help">Návrh nahradí zápis vpravo, uloží sa až tlačidlom Uložiť. Býva v ňom dosť chýb, oprav ich klikaním.</p>
-				{/if}
-				{#if jobError}<p class="err" role="alert">{jobError}</p>{/if}
-				{#if source === 'nahravka' && !status}
-					<p class="when">V zápise je {restored ? 'neuložený ' : ''}návrh z nahrávky{saved ? ', uložené noty sú zatiaľ bez zmeny' : ''}.</p>
-					<button type="button" class="btn sm" onclick={dropDraft}>Zahodiť návrh</button>
-				{/if}
-			{/if}
-		</div>
-
-		<div class="f"><span>Klávesy</span>
-			<p class="help">Klikni na notu v osnove alebo daj kurzor na notu v zápise. Alt ↑ ↓ o poltón, Alt Shift ↑ ↓ o oktávu, Alt ← → kratšia a dlhšia, Alt Delete pomlčka, Ctrl S uloží.</p>
+		<div class="f"><span>Zápis ABC</span>
+			<button type="button" class="btn sm" aria-pressed={showText} onclick={() => (showText = !showText)}>{showText ? 'Skryť zápis' : 'Ukázať zápis'}</button>
+			<p class="help">Len pre toho, kto chce noty písať ako text. Klávesy fungujú, keď nepíšeš do textu.</p>
 		</div>
 	</div>
 
-	<form method="POST" action="?/ulozit" class="write" bind:this={form} use:enhance={() => { saving = true; return async ({ result, update }) => {
-		if (result.type === 'redirect') try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
-		await update({ reset: false }); saving = false; }; }}>
-		<div class="f"><span>Zápis</span>
-			<textarea name="abc" bind:this={area} bind:value={text} oninput={() => (range = null)} spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Zápis ABC"></textarea>
+	{#if showText}
+		<div class="write">
+			<div class="f"><span>Zápis</span>
+				<textarea bind:this={area} bind:value={text} onfocus={remember} onclick={() => (range = noteAt(text, area?.selectionStart ?? 0))}
+					spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Zápis ABC"></textarea>
+			</div>
+			<p class="help">ABC: noty písmenami (C je stredné c, c o oktávu vyššie), dĺžka číslom v osminách, akordy v úvodzovkách, | je takt.</p>
 		</div>
-		<input type="hidden" name="source" value={source} />
-		<p class="help">ABC: noty písmenami (C je stredné c, c o oktávu vyššie), dĺžka číslom v osminách, akordy v úvodzovkách, | je takt.</p>
-		{#if error}<p class="err" role="alert">{error}</p>{/if}
-		<div class="act">
-			<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
-			<a class="btn" href="/notes/song/{id}">Zrušiť</a>
-			{#if saved}<button class="btn" formaction="?/zmazat" formnovalidate
-				onclick={(e) => { if (!confirm('Zmazať noty tejto piesne? Vrátiť sa to nedá.')) e.preventDefault(); }}>Zmazať noty</button>{/if}
-		</div>
-	</form>
+	{/if}
 
-	<section class="look" aria-label="Náhľad">
-		<div class="sel">
-			{#if range && isNote}
-				<b>Nota {picked}</b>
-				{#each Object.entries(ACTIONS) as [a, [edit, word, keys]] (a)}
-					<button type="button" class="btn sm" onclick={() => apply(edit)} title={keys}>{word}</button>
+	<section class="look" aria-label="Noty">
+		<div class="pad" role="toolbar" aria-label="Úpravy noty">
+			<div class="grp" role="group" aria-label="Výber">
+				<button type="button" class="btn sm" onclick={() => show(neighbour(text, range, -1))}>predošlá <kbd>←</kbd></button>
+				<button type="button" class="btn sm" onclick={() => show(neighbour(text, range, 1))}>ďalšia <kbd>→</kbd></button>
+			</div>
+			<div class="grp" role="group" aria-label="Výška">
+				{#each LETTERS as [name, key] (key)}
+					<button type="button" class="btn sm" onclick={() => pitch(key)} disabled={!typing && !picked} title="Kláves {key.toUpperCase()}">{name} <kbd>{key.toUpperCase()}</kbd></button>
 				{/each}
-			{:else if range}
-				<span class="when">Toto nie je nota. Klikni na notu.</span>
-			{:else}
-				<span class="when">Klikni na notu v osnove.</span>
-			{/if}
+				{#each MOVES as [word, keys, run] (keys)}
+					<button type="button" class="btn sm" onclick={run} disabled={!picked || picked.rest}>{word} <kbd>{keys}</kbd></button>
+				{/each}
+			</div>
+			<div class="grp" role="group" aria-label="Dĺžka">
+				{#each LENGTHS as [key, word] (key)}
+					<button type="button" class="btn sm" aria-pressed={typing ? value === key : undefined} onclick={() => length(key)} disabled={!typing && !picked}>{word} <kbd>{key}</kbd></button>
+				{/each}
+				<button type="button" class="btn sm" onclick={() => apply((a, r) => dotLength(a, r!))} disabled={!picked}>bodka <kbd>.</kbd></button>
+				<button type="button" class="btn sm" onclick={() => apply((a, r) => scaleLength(a, r!, 0.5))} disabled={!picked}>polovičná <kbd>Q</kbd></button>
+				<button type="button" class="btn sm" onclick={() => apply((a, r) => scaleLength(a, r!, 2))} disabled={!picked}>dvojnásobná <kbd>W</kbd></button>
+			</div>
+			<div class="grp" role="group" aria-label="Noty">
+				<button type="button" class="btn sm" onclick={rest} disabled={!typing && !picked}>pomlčka <kbd>0</kbd></button>
+				<button type="button" class="btn sm" onclick={() => apply(repeat)} disabled={!picked}>zopakovať <kbd>R</kbd></button>
+				<button type="button" class="btn sm" onclick={() => apply((a, r) => removeItem(a, r!))} disabled={!picked}>odstrániť <kbd>Ctrl Del</kbd></button>
+				<button type="button" class="btn sm" onclick={undo} disabled={!past.length}>späť <kbd>Ctrl Z</kbd></button>
+				<button type="button" class="btn sm" onclick={redo} disabled={!future.length}>znova <kbd>Ctrl Y</kbd></button>
+			</div>
 		</div>
-		<Staff abc={text} label="Náhľad nôt" onpick={pick} selected={range} />
+		<p class="when now" aria-live="polite">
+			{#if typing}Písanie nôt: nová nota príde {picked ? 'za vybranú' : 'na koniec'}, {LENGTHS.find(([k]) => k === value)?.[1]}.
+			{:else if picked}{picked.rest ? 'Vybraná pomlčka' : 'Vybraná nota'}. Esc výber zruší.
+			{:else}Klikni na notu v osnove alebo stlač →.{/if}
+		</p>
+		<Staff abc={text} label="Noty, kliknutím vyberieš notu" onpick={(r) => show(r)} selected={range} />
 	</section>
 </div>
 
+<form method="POST" action="?/ulozit" class="act" bind:this={form} use:enhance={() => { saving = true; return async ({ update }) => { await update({ reset: false }); saving = false; }; }}>
+	<input type="hidden" name="abc" value={text} />
+	{#if error}<p class="err" role="alert">{error}</p>{/if}
+	<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
+	<a class="btn" href="/notes/song/{id}">Zrušiť</a>
+	{#if saved}<button class="btn" formaction="?/zmazat" formnovalidate
+		onclick={(e) => { if (!confirm('Zmazať noty tejto piesne? Vrátiť sa to nedá.')) e.preventDefault(); }}>Zmazať noty</button>{/if}
+</form>
+
 <style>
-	.ned { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.25fr); border: 1px solid var(--linka); background: var(--papier); }
+	.ned { display: grid; grid-template-columns: 260px minmax(0, 1fr); border: 1px solid var(--linka); background: var(--papier); }
+	.ned.with-text { grid-template-columns: 260px minmax(0, 0.8fr) minmax(0, 1.25fr); }
 	.ned > * { padding: 18px 20px; border-left: 1px solid var(--linka); min-width: 0; }
 	.ned > .opts { border-left: 0; background: var(--stol); display: flex; flex-direction: column; gap: 18px; }
-	.ned.only-staff { grid-template-columns: 300px 0 minmax(0, 1fr); }
-	.ned.only-staff .write { padding: 0; border: 0; overflow: hidden; }
-	.ned.only-staff .write > :not(.act) { display: none; }
-	.ned.only-staff .write .act { position: fixed; left: 24px; bottom: 16px; }
-	.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-	.seg { display: inline-flex; border: 1.5px solid var(--linka); border-radius: 10px; padding: 3px; gap: 2px; background: var(--papier); }
-	.seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: none; font: 400 14.5px var(--text); color: var(--toner); cursor: pointer; }
-	.seg button[aria-pressed='true'] { background: var(--toner); color: var(--papier); font-weight: 700; }
-	.help { font-size: 13.5px; color: var(--sivy); line-height: 1.4; }
-	.rec input:not([type='file']) { min-height: 42px; }
-	.drop { display: block; border: 1.5px dashed var(--sivy); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--sivy); cursor: pointer; }
-	.drop input { display: block; margin-top: 6px; font-size: 13.5px; max-width: 100%; }
-	.bar { height: 6px; background: var(--papier); border-radius: 3px; overflow: hidden; }
-	.bar i { display: block; height: 100%; background: var(--noty); }
-	/* beats the shared .ps .f textarea, which is sized for one line */
+	.opts .f { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+	.tempo { display: flex; align-items: center; gap: 8px; }
+	.tempo input { width: 84px; min-height: 40px; }
+	.help { font-size: 13.5px; color: var(--sivy); line-height: 1.4; margin: 0; }
 	.ned .write textarea { font: 400 14px/1.6 var(--mono); white-space: pre; min-height: 460px; resize: vertical; tab-size: 4; overflow-x: auto; }
-	.act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-	.sel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; margin-bottom: 12px; }
-	.sel b { font: 700 16px/1 var(--display); margin-right: 4px; }
+	.pad { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+	.grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+	.pad .btn { gap: 6px; }
+	.pad kbd { padding: 2px 5px; font-size: 11.5px; }
+	.pad .btn[aria-pressed='true'] { background: var(--toner); color: var(--papier); }
+	.now { min-height: 22px; margin: 0 0 8px; }
+	.act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+	.act .err { flex-basis: 100%; }
 	@media (max-width: 1100px) {
-		.ned, .ned.only-staff { grid-template-columns: minmax(0, 1fr); }
+		.ned, .ned.with-text { grid-template-columns: minmax(0, 1fr); }
 		.ned > * { border-left: 0; border-top: 1px solid var(--linka); }
-		.ned.only-staff .write .act { position: static; }
+		.ned > .opts { border-top: 0; flex-direction: row; flex-wrap: wrap; }
 	}
 </style>
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
-<!-- avoid-ai-design-ignore-file: CP3 — the arrows are the keys Alt ← and Alt →, not a flourish -->
+<!-- avoid-ai-design-ignore-file: CP3 — the arrows are MuseScore's keys ← → ↑ ↓, not a flourish -->

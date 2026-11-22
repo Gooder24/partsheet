@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dbFile, one } from './db.ts';
 import type { Notes } from '#lib/notes/parts.ts';
+import { tempoOf } from '#lib/notes/edit.ts';
 
 export type { Notes };
 
@@ -16,6 +17,10 @@ const read = (): All => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 
 const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
 
 export const notesOf = (songId: number): Notes | null => read()[songId] ?? null;
+
+/** Each song whose notes give a tempo, with its beats a minute: what the library's Tempo filter sorts by. */
+export const tempos = (): Map<number, number> =>
+	new Map(Object.entries(read()).flatMap(([id, n]) => { const t = tempoOf(n.abc); return t ? [[Number(id), t] as const] : []; }));
 
 /** An ABC tune Noty can keep: a header with K: and at least one note, of a size a song has. */
 export function cleanAbc(text: string): string | null {

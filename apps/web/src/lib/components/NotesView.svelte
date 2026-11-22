@@ -5,6 +5,8 @@
 	import { PARTS, keyName, partOf, type Notes, type PartId } from '#lib/notes/parts.ts';
 	import { PART_ICONS } from '#lib/notes/partIcons.ts';
 	import { partAbc } from '#lib/notes/transpose.ts';
+	import { tempoOf } from '#lib/notes/edit.ts';
+	import { tempoBand } from '#lib/notes/tempo.ts';
 	import { prefs, savePrefs } from '#lib/prefs.svelte.ts';
 	import Pencil from '~icons/iconoven/pencil';
 
@@ -14,6 +16,7 @@
 	const shown = $derived(partAbc(notes.abc, part.written, part.clef));
 	const key = $derived(/^K:\s*(\S+)/m.exec(notes.abc)?.[1] ?? 'C');
 	const INTERVAL: Record<number, string> = { 2: 'o celý tón vyššie', 7: 'o kvintu vyššie', 9: 'o veľkú sextu vyššie', [-12]: 'o oktávu nižšie, v basovom kľúči' };
+	const tempo = $derived(tempoOf(notes.abc));
 	const bars = $derived((notes.abc.match(/\|/g) ?? []).length);
 	const pick = (id: string) => { prefs.part = id; savePrefs(); };
 	// "2026-11-22 12:30:00" as "22. 11. 2026"
@@ -29,7 +32,7 @@
 	{/each}
 </div>
 <p class="say">
-	Pieseň znie v <b>{keyName(key)}</b>.
+	Pieseň znie v <b>{keyName(key)}</b>{#if tempo}, tempo <a class="lnk" href="/notes?tempo={tempoBand(tempo).id}">{tempoBand(tempo).label}</a> ({tempo} úderov za minútu){/if}.
 	{#if part.written}
 		{part.label[0].toUpperCase() + part.label.slice(1)}{part.tuning ? ` ${part.tuning}` : ''} má part v <b>{keyName(key, part.written)}</b>, {INTERVAL[part.written] ?? ''}.
 		Akordy nad osnovou ostávajú ako v Akordoch.
