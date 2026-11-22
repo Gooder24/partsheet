@@ -1,19 +1,51 @@
+<script lang="ts" module>
+	export type EditedSong = {
+		title: string; artist: string | null; content: string; needsReview: boolean;
+		difficulty: 'easy' | 'normal' | 'hard' | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
+	};
+	export const NEW_SONG: EditedSong = { title: '', artist: null, content: '', needsReview: false, difficulty: null, instruments: [], tags: [], youtube: null, nsfw: false, capo: 0 };
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { isChordLine } from '@partsheet/engine';
+	import Difficulty from '#lib/components/Difficulty.svelte';
+	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
+	import Lock from '~icons/iconoven/lock';
 
-	type Song = { title: string; artist: string | null; content: string; needsReview: boolean };
-	let { song, error = null, cancel }: { song: Song; error?: string | null; cancel: string } = $props();
+	type Choices = { instruments: string[]; tags: { name: string; color: string | null }[] };
+	let { song, choices, category = 'Duchovné', error = null, cancel }:
+		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string } = $props();
 
 	// what is typed, kept when the server sends the form back with an error
-	let title = $state(untrack(() => song.title));
-	let artist = $state(untrack(() => song.artist ?? ''));
-	let content = $state(untrack(() => song.content));
-	let needsReview = $state(untrack(() => song.needsReview));
+	const start = untrack(() => song);
+	let title = $state(start.title);
+	let noArtist = $state(!start.artist);
+	let artist = $state(start.artist ?? '');
+	let content = $state(start.content);
+	let needsReview = $state(start.needsReview);
+	let difficulty = $state(start.difficulty);
+	let instruments = $state([...start.instruments]);
+	let tags = $state([...start.tags]);
+	let youtube = $state(start.youtube ?? '');
+	let nsfw = $state(start.nsfw);
+	let capo = $state(start.capo);
+	let tagText = $state('');
 	let saving = $state(false);
 	let form: HTMLFormElement;
 	const lines = $derived(content.replace(/\r\n?/g, '\n').split('\n'));
+	const colorOf = (t: string) => choices.tags.find((x) => x.name === t)?.color ?? null;
+	const free = $derived(choices.tags.filter((t) => !tags.includes(t.name)));
+
+	const LEVELS = [['easy', 'ľahká'], ['normal', 'stredná'], ['hard', 'ťažká']] as const;
+	const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+	// a tag is picked from the ones that exist: typed and Enter, or chosen from the list the field offers
+	const addTag = () => {
+		const name = tagText.trim().toLowerCase();
+		if (choices.tags.some((t) => t.name === name) && !tags.includes(name)) tags = [...tags, name];
+		tagText = '';
+	};
 
 	// Ctrl+S or Cmd+S saves, as in any editor
 	const onkeydown = (e: KeyboardEvent) => {
@@ -26,14 +58,74 @@
 <form class="editor" method="POST" bind:this={form} use:enhance={() => { saving = true; return async ({ update }) => { await update({ reset: false }); saving = false; }; }}>
 	<div class="fields">
 		<label class="f"><span>Názov</span><input name="title" bind:value={title} required maxlength="200" autocomplete="off" /></label>
-		<label class="f"><span>Interpret</span><input name="artist" bind:value={artist} maxlength="200" placeholder="bez interpreta" autocomplete="off" /></label>
-		<label class="tick"><input type="checkbox" name="needsReview" bind:checked={needsReview} /> Na kontrolu (ešte nie je dokončená)</label>
+		<div class="f">
+			<span class="row">Interpret <label class="tick sm"><input type="checkbox" bind:checked={noArtist} /> bez interpreta</label></span>
+			{#if noArtist}
+				<input disabled value="" placeholder="ľudová, koleda alebo neznámy autor" aria-label="Interpret" />
+			{:else}
+				<input name="artist" bind:value={artist} maxlength="200" autocomplete="off" aria-label="Interpret" />
+			{/if}
+		</div>
+		<div class="f">
+			<span>Kategória*</span>
+			<span class="locked">{category ?? 'bez kategórie'}<Lock width="18" height="18" aria-hidden="true" /></span>
+			<small class="help">*Partsheet má zatiaľ len jednu kategóriu, synchronizácia s main inú nepozná.</small>
+		</div>
+		<div class="f">
+			<span>Obtiažnosť</span>
+			<div class="seg dseg" role="radiogroup" aria-label="Obtiažnosť">
+				{#each LEVELS as [level, word]}
+					<button type="button" role="radio" aria-checked={difficulty === level} class="d-{level}"
+						onclick={() => (difficulty = difficulty === level ? null : level)}><Difficulty {level} />{word}</button>
+				{/each}
+			</div>
+			{#if difficulty}<input type="hidden" name="difficulty" value={difficulty} />{/if}
+		</div>
+		<div class="f">
+			<span>Nástroje</span>
+			<div class="chips">
+				{#each choices.instruments as name}
+					{@const known = INSTRUMENTS[name as InstrumentName]}
+					{@const Icon = known?.[1]}
+					<button type="button" class="chip instr" aria-pressed={instruments.includes(name)} onclick={() => (instruments = toggle(instruments, name))}>
+						{#if Icon}<Icon width="18" height="18" aria-hidden="true" />{/if}{known?.[0] ?? name}
+					</button>
+				{/each}
+			</div>
+			{#each instruments as name}<input type="hidden" name="instruments" value={name} />{/each}
+		</div>
+		<div class="f">
+			<span>Tagy</span>
+			<div class="tagbox">
+				{#each tags as t}
+					<button type="button" class="tg" style:--tg={colorOf(t)} onclick={() => (tags = tags.filter((x) => x !== t))} aria-label="Odobrať tag {t}">{t} ×</button>
+					<input type="hidden" name="tags" value={t} />
+				{/each}
+				<input list="song-tags" bind:value={tagText} placeholder="pridaj tag" aria-label="Pridaj tag" autocomplete="off"
+					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} onchange={addTag} />
+				<datalist id="song-tags">{#each free as t}<option value={t.name}></option>{/each}</datalist>
+			</div>
+		</div>
+		<label class="f"><span>YouTube</span><input name="youtube" bind:value={youtube} maxlength="300" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url" /></label>
+		<div class="ticks">
+			<label class="chk off"><input type="checkbox" checked disabled /><span>Verejná*<small>Partsheet ukazuje každú pieseň všetkým</small></span></label>
+			<label class="chk"><input type="checkbox" name="nsfw" bind:checked={nsfw} /><span>Obsah 18+<small>čierna značka</small></span></label>
+			<label class="chk"><input type="checkbox" name="needsReview" bind:checked={needsReview} /><span>Na kontrolu<small>ešte nie je hotová</small></span></label>
+		</div>
 	</div>
 	<div class="write">
-		<label class="f"><span>Text s akordmi</span>
-			<textarea name="content" bind:value={content} required spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24"></textarea>
-		</label>
-		<p class="when">Akordy píš do riadku nad slovo, na ktoré patria. Riadok len s akordmi Partsheet sám zafarbí. Refrén ®:, opakovanie /: … :/.</p>
+		<div class="f">
+			<span class="row">Text s akordmi
+				<span class="capo" role="group" aria-label="Capo">Capo
+					<button type="button" class="btn sm" onclick={() => (capo = Math.max(0, capo - 1))} aria-label="Capo o pražec nižšie">−</button>
+					<b class="num">{capo}</b>
+					<button type="button" class="btn sm" onclick={() => (capo = Math.min(11, capo + 1))} aria-label="Capo o pražec vyššie">+</button>
+				</span>
+			</span>
+			<input type="hidden" name="capo" value={capo} />
+			<textarea name="content" bind:value={content} required spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24" aria-label="Text s akordmi"></textarea>
+		</div>
+		<p class="when">Akordy píš do riadku nad slovo, na ktoré patria, v slovenskej notácii: H je anglické B, B je B♭. Refrén ®:, opakovanie /: … :/.</p>
 	</div>
 	<section class="look" aria-label="Náhľad">
 		<span class="f"><span>Náhľad</span></span>

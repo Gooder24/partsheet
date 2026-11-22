@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
-import { cleanEdit, ownerOf, saveSong } from '#lib/server/edit.ts';
+import { cleanEdit, editChoices, ownerOf, saveSong } from '#lib/server/edit.ts';
 import { song } from '#lib/server/songs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -14,7 +14,11 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 	const s = song(params.id);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	allowed(locals, url, s.id);
-	return { song: { id: s.id, title: s.title, artist: s.artist, content: s.content, needsReview: s.needsReview } };
+	return {
+		id: s.id, category: s.category, choices: editChoices(),
+		song: { title: s.title, artist: s.artist, content: s.content, needsReview: s.needsReview, difficulty: s.difficulty, instruments: s.instruments,
+			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
+	};
 };
 
 export const actions: Actions = {

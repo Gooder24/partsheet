@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { lyricsOf, normalizeContent } from '@partsheet/engine';
-import { dbFile, one } from './db.ts';
+import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
+import type { Difficulty } from './songs.ts';
 
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
@@ -11,9 +12,27 @@ import type { User } from './auth.ts';
 const overlayFile = path.join(path.dirname(dbFile), 'local-songs.json');
 const FIRST_NEW = 900_001;
 
-export type SongEdit = { title: string; artist: string | null; content: string; needsReview: boolean };
+export type SongEdit = {
+	title: string; artist: string | null; content: string; needsReview: boolean;
+	difficulty: Difficulty | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
+};
+// the fields as the old site's songs are written, which scripts/sync-live.mjs lays over them
 type Entry = { id: number; title?: string; artist?: string | null; content?: string; owner?: string; fixed?: boolean;
+	tags?: string; difficulty?: Difficulty | null; instruments?: string; youtube_link?: string | null; is_nsfw?: number; capo?: number;
 	create_date?: string; modified_date?: string; source?: string };
+
+const DIFFICULTIES = new Set<string>(['easy', 'normal', 'hard']);
+// youtube.com/watch?v=…, youtu.be/…, music.youtube.com, with or without https://
+const YOUTUBE = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\/)\S+$/i;
+
+/** What a song can carry: every instrument and tag the database knows, tags with their group's colour. */
+export function editChoices() {
+	return {
+		instruments: all<{ name: string }>('SELECT name FROM instruments ORDER BY is_primary DESC, id').map((i) => i.name),
+		tags: all<{ name: string; color: string | null }>(
+			'SELECT t.name, g.color FROM tags t LEFT JOIN tag_groups g ON g.id = t.group_id ORDER BY t.name')
+	};
+}
 
 // the old site and the sync write local time
 const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
@@ -26,7 +45,20 @@ export function cleanEdit(form: FormData): SongEdit | string {
 	if (!title) return 'Pieseň potrebuje názov.';
 	if (!content) return 'Pieseň potrebuje text.';
 	if (title.length > 200 || (artist?.length ?? 0) > 200 || content.length > 20_000) return 'Toto je na pieseň priveľa textu.';
-	return { title, artist, content, needsReview: form.get('needsReview') === 'on' };
+	const difficulty = String(form.get('difficulty') ?? '');
+	const youtube = String(form.get('youtube') ?? '').trim() || null;
+	if (youtube && (!YOUTUBE.test(youtube) || youtube.length > 300)) return 'YouTube odkaz nevyzerá ako odkaz na video z YouTube.';
+	const capo = Number(form.get('capo') ?? 0);
+	if (!Number.isInteger(capo) || capo < 0 || capo > 11) return 'Capo je od 0 do 11.';
+	// only what the database knows: a stray name from an old form is left out, not made up
+	const known = editChoices();
+	const pick = (name: string, from: string[]) => [...new Set(form.getAll(name).map(String))].filter((x) => from.includes(x));
+	return {
+		title, artist, content, needsReview: form.get('needsReview') === 'on',
+		difficulty: DIFFICULTIES.has(difficulty) ? (difficulty as Difficulty) : null,
+		instruments: pick('instruments', known.instruments), tags: pick('tags', known.tags.map((t) => t.name)),
+		youtube: youtube && !/^https?:/i.test(youtube) ? `https://${youtube}` : youtube, nsfw: form.get('nsfw') === 'on', capo
+	};
 }
 
 function readOverlay(): Entry[] {
@@ -50,15 +82,22 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
 			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
-			db.prepare('UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, modified = ? WHERE id = ?')
-				.run(edit.title, edit.artist, edit.content, lyrics, edit.needsReview ? 1 : 0, at, id);
+			db.prepare(`UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, difficulty = ?, youtube = ?, nsfw = ?,
+				capo = ?, modified = ? WHERE id = ?`)
+				.run(edit.title, edit.artist, edit.content, lyrics, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
 			id = Math.max(FIRST_NEW, taken + 1);
 			const category = (db.prepare("SELECT id FROM categories WHERE name = ?").get(process.env.SPEVNIK_CATEGORY ?? 'Duchovné') as { id: number } | undefined)?.id ?? null;
-			db.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics)
-				VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`).run(id, edit.title, edit.artist, category, user.id, edit.needsReview ? 1 : 0, at, at, edit.content, lyrics);
+			db.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, difficulty, youtube, nsfw, capo,
+				created, modified, content, lyrics) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+				.run(id, edit.title, edit.artist, category, user.id, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0,
+					edit.capo, at, at, edit.content, lyrics);
 		}
+		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
+		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
+		for (const t of edit.tags) db.prepare('INSERT INTO song_tags (song_id, tag_id) SELECT ?, id FROM tags WHERE name = ?').run(id, t);
+		for (const i of edit.instruments) db.prepare('INSERT INTO song_instruments (song_id, instrument_id) SELECT ?, id FROM instruments WHERE name = ?').run(id, i);
 		db.prepare('INSERT INTO songs_fts(rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, edit.title, edit.artist, lyrics);
 
 		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
@@ -67,6 +106,8 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			if (id >= FIRST_NEW) Object.assign(entry, { owner: user.username, create_date: at });
 		}
 		Object.assign(entry, { title: edit.title, artist: edit.artist, content: edit.content, fixed: !edit.needsReview, modified_date: at,
+			tags: edit.tags.join(','), difficulty: edit.difficulty, instruments: edit.instruments.join(','), youtube_link: edit.youtube,
+			is_nsfw: edit.nsfw ? 1 : 0, capo: edit.capo,
 			source: `upravené v Partsheete: ${user.username}, ${at}` });
 		writeOverlay(entries);
 		db.exec('COMMIT');
