@@ -7,8 +7,8 @@
 	import Staff from '#lib/notes/Staff.svelte';
 	import { noteAt, restNote, shiftNote, stretchNote, type Edited, type Range } from '#lib/notes/edit.ts';
 
-	let { id, title, youtube, abc: start, saved, source: startSource = '', fromRecording, error = null }: {
-		id: number; title: string; youtube: string | null; abc: string | null; saved: boolean; source?: string;
+	let { id, title, youtube, abc: start, saved, savedAt = null, source: startSource = '', fromRecording, error = null }: {
+		id: number; title: string; youtube: string | null; abc: string | null; saved: boolean; savedAt?: string | null; source?: string;
 		fromRecording: boolean; error?: string | null;
 	} = $props();
 
@@ -68,12 +68,14 @@
 
 	// --- a recording: spevnik-audio on asus, 3 to 5 minutes; the job id waits in this browser, so a reload goes on
 	const JOB = `partsheet.notesJob.${untrack(() => id)}`;
-	// a draft that arrived waits here with its fixes until it is saved or thrown away, so a reload does not lose it
+	// a draft that arrived waits here with its fixes until it is saved or thrown away, so a reload does not lose it;
+	// it remembers which saved notes it was made over, and is dropped once someone saved newer ones (another tab)
 	const DRAFT = `partsheet.notesDraft.${untrack(() => id)}`;
+	const madeOver = untrack(() => savedAt ?? '');
 	let restored = $state(false);
 	$effect(() => {
 		if (source !== 'nahravka') return;
-		try { localStorage.setItem(DRAFT, text); } catch { /* lasts until reload */ }
+		try { localStorage.setItem(DRAFT, JSON.stringify({ base: madeOver, abc: text })); } catch { /* lasts until reload */ }
 	});
 	const dropDraft = () => {
 		try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
@@ -87,7 +89,7 @@
 	let job = $state<string | null>(null);
 	let status = $state<{ label: string; step: number; total: number; position: number } | null>(null);
 	let jobError = $state('');
-	let showRecording = $state(untrack(() => fromRecording || !start));
+	let showRecording = $state(untrack(() => fromRecording || !start || startSource === 'nahravka'));
 	const base = $derived(`/notes/song/${id}/noty/nahravka`);
 
 	async function poll() {
@@ -127,9 +129,10 @@
 	}
 	onMount(() => {
 		try { job = localStorage.getItem(JOB); } catch { job = null; }
-		let draft: string | null = null;
-		try { draft = localStorage.getItem(DRAFT); } catch { /* none kept */ }
-		if (draft && !job && !error) { text = draft; source = 'nahravka'; restored = showRecording = true; }
+		let draft: { base?: string; abc?: string } | null = null;
+		try { draft = JSON.parse(localStorage.getItem(DRAFT) ?? 'null'); } catch { draft = null; }
+		if (draft && draft.base !== madeOver) { try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ } draft = null; }
+		if (draft?.abc && !job && !error) { text = draft.abc; source = 'nahravka'; restored = showRecording = true; }
 		if (job) { showRecording = true; status = { label: 'Pýtam sa na stav', step: 0, total: 6, position: 0 }; poll(); }
 	});
 </script>
@@ -161,8 +164,8 @@
 					<p class="help">Návrh nahradí zápis vpravo, uloží sa až tlačidlom Uložiť. Býva v ňom dosť chýb, oprav ich klikaním.</p>
 				{/if}
 				{#if jobError}<p class="err" role="alert">{jobError}</p>{/if}
-				{#if restored}
-					<p class="when">V zápise je neuložený návrh z nahrávky{saved ? ', uložené noty sú zatiaľ bez zmeny' : ''}.</p>
+				{#if source === 'nahravka' && !status}
+					<p class="when">V zápise je {restored ? 'neuložený ' : ''}návrh z nahrávky{saved ? ', uložené noty sú zatiaľ bez zmeny' : ''}.</p>
 					<button type="button" class="btn sm" onclick={dropDraft}>Zahodiť návrh</button>
 				{/if}
 			{/if}
