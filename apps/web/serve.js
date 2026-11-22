@@ -2,7 +2,9 @@
 // Only the hashed files under /_app/immutable/ may be kept by a proxy. Everything else changes with a build, and
 // Cloudflare would otherwise keep service-worker.js for hours, so phones ran the old app against the new server.
 // Failed requests go to the journal (journalctl --user -u partsheet-demo): a phone's 404 is otherwise invisible here.
-import { server } from './build/index.js';
+// a recording for Noty (lib/server/audio.ts) is up to 50 MB; adapter-node takes 512 kB unless told otherwise
+process.env.BODY_SIZE_LIMIT ??= '55M';
+const { server } = await import('./build/index.js');
 
 server.prependListener('request', (req, res) => {
 	if (!req.url?.startsWith('/_app/immutable/')) res.setHeader('cache-control', 'no-cache');

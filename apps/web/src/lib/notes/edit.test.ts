@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { restNote, shiftNote, stretchNote } from './edit';
+
+const tune = (body: string, key = 'C') => `X:1\nM:4/4\nL:1/8\nK:${key}\n${body}\n`;
+const at = (abc: string, token: string, nth = 0) => {
+	let start = -1;
+	for (let k = 0; k <= nth; k++) start = abc.indexOf(token, start + 1);
+	return { start, end: start + token.length };
+};
+
+describe('shiftNote', () => {
+	it('moves a note a semitone up with the key leaning to sharps or flats', () => {
+		const c = tune('C2 D2 E2 F2 |');
+		expect(shiftNote(c, at(c, 'C2'), 1)?.abc).toContain('^C2 D2');
+		const f = tune('A2 G2 F2 E2 |', 'F');
+		expect(shiftNote(f, at(f, 'A2'), 1)?.abc).toContain('\nB2 G2');
+		const d = tune('A2 G2 F2 E2 |', 'Dm');
+		expect(shiftNote(d, at(d, 'E2'), -1)?.abc).toContain('_E2 |');
+	});
+
+	it('uses the key signature: in F major a step down from C is B flat, written without a mark', () => {
+		const f = tune('c2 A2 |', 'F');
+		expect(shiftNote(f, at(f, 'c2'), -2)?.abc).toContain('\nB2 A2');
+	});
+
+	it('crosses the octave and keeps the length', () => {
+		const c = tune('B3 c |');
+		expect(shiftNote(c, at(c, 'B3'), 1)?.abc).toContain('\nc3 c |');
+		expect(shiftNote(c, at(c, 'B3'), 12)?.abc).toContain("\nb3 c |");
+		const low = tune('C,2 |');
+		expect(shiftNote(low, at(low, 'C,2'), -1)?.abc).toContain('\nB,,2 |');
+	});
+
+	it('keeps later notes in the bar sounding the same when the accidental they carried goes away', () => {
+		const c = tune('^F2 F2 G2 F2 | F2');
+		const out = shiftNote(c, at(c, '^F2'), 1)!;
+		expect(out.abc).toContain('\nG2 ^F2 G2 ^F2 | F2');
+		expect(out.range).toEqual(at(out.abc, 'G2'));
+	});
+
+	it('finds the note when the range includes its chord name', () => {
+		const c = tune('"Dm"D2 E2 |');
+		expect(shiftNote(c, { start: c.indexOf('"Dm"'), end: c.indexOf('D2') + 2 }, 2)?.abc).toContain('"Dm"E2 E2 |');
+	});
+});
+
+describe('stretchNote and restNote', () => {
+	it('steps the length along 1, 2, 3, 4, 6, 8 eighths', () => {
+		const c = tune('C3 D |');
+		expect(stretchNote(c, at(c, 'C3'), 1)?.abc).toContain('\nC4 D |');
+		expect(stretchNote(c, at(c, 'D'), -1)?.abc).toContain('C3 D |');
+		expect(stretchNote(c, at(c, 'C3'), -1)?.abc).toContain('\nC2 D |');
+	});
+	it('turns a note into a rest and drops its tie', () => {
+		const c = tune('C2- C2 D4 |');
+		expect(restNote(c, at(c, 'C2'))?.abc).toContain('\nz2 C2 D4 |');
+	});
+});
