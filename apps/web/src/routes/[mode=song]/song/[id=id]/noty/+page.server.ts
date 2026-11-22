@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	// not kept in the phone, as the song page (service-worker/index.ts)
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	allowed(locals, url, s.id);
-	return { id: s.id, title: s.title, notes: notesOf(s.id) };
+	return { id: s.id, title: s.title, public: s.public, notes: notesOf(s.id) };
 };
 
 export const actions: Actions = {

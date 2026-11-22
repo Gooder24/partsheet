@@ -18,7 +18,7 @@ db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 db.close();
 process.env.PARTSHEET_DB = path.join(dir, 'test.sqlite');
 fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 1: { abc: 'X:1\nQ:1/4=144\nK:C\nC|', by: 'b', at: '', source: '' }, 3: { abc: 'X:1\nQ:60\nK:C\nC|', by: 'a', at: '', source: '' } }));
-const { library, libraryOrder, offlineList, searchIndex, song, facets } = await import('./songs.ts');
+const { library, libraryOrder, offlineList, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const anna = { id: 2, admin: false };
@@ -35,6 +35,8 @@ describe('Viditeľnosť', () => {
 			expect(!!song(3, who)).toBe(sees.includes(3 as never));
 		}
 		expect(library(boris, 'la').total).toBe(2);
+		// their lists are then not kept in the phone (hooks.server.ts)
+		expect([null, boris, anna, admin].map(seesPrivate)).toEqual([false, false, true, true]);
 	});
 
 	it('a song on review is seen by everyone and says so', () => {

@@ -2,6 +2,10 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { isMode } from '#lib/modes.ts';
 import { parseHide } from '#lib/listParts.ts';
 import { COOKIE, userOf } from '#lib/server/auth.ts';
+import { seesPrivate } from '#lib/server/songs.ts';
+
+// the lists of songs: someone who sees a private song gets them with it
+const LISTS = /^\/(chords|lyrics|notes)(\/__data\.json)?$|^\/(library|search)\.json$/;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	// behind a proxy (Cloudflare Tunnel, Caddy) plain http still gets through, and it would drop the Secure cookie
@@ -20,5 +24,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	// the parts someone hid on the song cards, on <html> before the first paint (lib/listParts.ts)
 	const hide = parseHide(event.cookies.get('hide')).join(' ');
-	return resolve(event, { transformPageChunk: ({ html }) => html.replace('%partsheet.hide%', hide) });
+	// someone who sees a private song never gets a 304: the browser would hand the phone its stored copy from before
+	// the song went private, without the x-partsheet-private below
+	const sees = seesPrivate(event.locals.user);
+	if (sees) event.request.headers.delete('if-none-match');
+	const res = await resolve(event, { transformPageChunk: ({ html }) => html.replace('%partsheet.hide%', hide) });
+	// a page with a private song says x-partsheet-private (the song's own pages set it): the phone keeps no copy of it
+	// (service-worker/index.ts) and the browser does not store it either, so it cannot come back as a 304 later
+	if (!res.headers.has('x-partsheet-private') && LISTS.test(event.url.pathname) && sees) res.headers.set('x-partsheet-private', '1');
+	if (res.headers.has('x-partsheet-private')) res.headers.set('cache-control', 'private, no-store');
+	return res;
 };
