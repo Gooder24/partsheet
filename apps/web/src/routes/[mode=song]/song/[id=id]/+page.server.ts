@@ -10,9 +10,11 @@ import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
 import { defaultPart } from '#lib/notes/parts.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, url, locals }) => {
+export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
+	// a private song is not kept in the phone (service-worker/index.ts), so it does not outlast a sign-out there
+	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script
 	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik')), locals.user) : null;
 	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
