@@ -112,6 +112,8 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
   border-radius:10px;padding:12px;min-height:420px;margin-top:6px}
 .editor .look pre b{color:var(--akordy-tlac)}
 .editor .err,.editor .act{grid-column:1/-1}
+/* a field reached with Tab stops above the sticky save bar, not under it */
+.editor input,.editor textarea{scroll-margin-bottom:84px}
 .editor .act{display:flex;gap:10px;position:sticky;bottom:0;z-index:2;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0}
 .chip{height:42px;padding:0 16px;border-radius:21px;border:1.5px solid var(--linka);background:var(--papier);font-size:15.5px;
   transition:background var(--pohyb),border-color var(--pohyb),color var(--pohyb)}

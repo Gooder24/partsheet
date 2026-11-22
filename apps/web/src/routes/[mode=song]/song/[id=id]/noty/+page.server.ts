@@ -25,7 +25,7 @@ export const actions: Actions = {
 		const user = allowed(locals, url, params.id);
 		const form = await request.formData();
 		const abc = cleanAbc(String(form.get('abc') ?? ''));
-		if (!abc) return fail(400, { error: 'Zápis potrebuje riadok K: s tóninou a pod ním aspoň jednu notu.', abc: String(form.get('abc') ?? '') });
+		if (!abc) return fail(400, { error: 'Zápis potrebuje riadok K: s tóninou a pod ním aspoň jednu notu.', abc: String(form.get('abc') ?? ''), source: String(form.get('source') ?? '') });
 		const source = String(form.get('source') ?? '') === 'nahravka' ? 'Z nahrávky' : 'Zápis v ABC';
 		saveNotes(params.id, abc, user.name, notesOf(params.id)?.source === 'Z nahrávky' && source !== 'Z nahrávky' ? 'Z nahrávky, opravené' : source);
 		redirect(303, `/notes/song/${params.id}`);
