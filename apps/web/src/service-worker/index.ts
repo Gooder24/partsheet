@@ -52,6 +52,13 @@ async function fromShell(request: Request) {
 	return res;
 }
 
+/** Drops every kept page of the song a path belongs to: its modes, their data, its editors. */
+async function forget(cache: Cache, path: string) {
+	const id = /\/song\/(\d+)/.exec(path)?.[1];
+	if (!id) return;
+	for (const r of await cache.keys()) if (new RegExp(`/song/${id}(/|$)`).test(new URL(r.url).pathname)) await cache.delete(r);
+}
+
 async function networkFirst(request: Request) {
 	const cache = await caches.open(PAGES);
 	const key = keyOf(request.url);
@@ -60,7 +67,9 @@ async function networkFirst(request: Request) {
 	// a weak signal can send the headers and then stall
 	const fresh = fetch(request).then(async (res) => {
 		if (res.status >= 500) throw new Error(`${res.status}`);
-		if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
+		// a private song (its pages say x-partsheet-private) is not kept, and every copy from when it was public goes away
+		if (res.headers.has('x-partsheet-private')) await forget(cache, new URL(request.url).pathname);
+		else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
 		return res;
 	});
 	const fallback = async () => (await pageFallback(request)) ?? offlinePage(request);
