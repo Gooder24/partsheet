@@ -161,6 +161,11 @@ export function song(id: number, viewer: Viewer) {
 }
 
 /** Every song id with its last change, for the phone's offline copy. */
+/** Whether someone sees a song others do not: then their library and search are not kept in the phone. */
+export function seesPrivate(viewer: Viewer) {
+	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE s.public = 0 AND ${seenBy(viewer)} LIMIT 1`);
+}
+
 export function offlineList(viewer: Viewer) {
 	return all<{ id: number; modified: string }>(`SELECT s.id, s.modified FROM songs s WHERE ${seenBy(viewer)} ORDER BY s.id`).map((r) => [r.id, r.modified] as const);
 }

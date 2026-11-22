@@ -11,7 +11,10 @@
 <Header mode={params.mode} />
 <main class="edit">
 	<h2>Noty: {data.title}</h2>
-	<p class="when">Uložené noty uvidí každý v režime Noty, každý vo svojom ladení nástroja.</p>
+	<!-- the page differs with the song's visibility, so a copy from when it was public is never reused (service-worker/index.ts) -->
+	<p class="when">{data.public
+		? 'Uložené noty uvidí každý v režime Noty, každý vo svojom ladení nástroja.'
+		: 'Pieseň je súkromná: noty uvidí len ten, kto ju pridal, a správca.'}</p>
 	{#key form?.abc}
 		<NotesEditor id={data.id} title={data.title} abc={form?.abc ?? data.notes?.abc ?? null} saved={!!data.notes} error={form?.error} />
 	{/key}

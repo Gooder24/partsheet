@@ -3,9 +3,11 @@ import { songbook } from '#lib/server/manager.ts';
 import { canEdit } from '#lib/server/auth.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, locals }) => {
+export const load: PageServerLoad = ({ params, locals, setHeaders }) => {
 	const book = songbook(params.id, locals.user);
 	if (!book) error(404, 'Taký spevník nemáme.');
+	// with a private song in it the phone keeps no copy (service-worker/index.ts)
+	if (book.chapters.some((c) => c.songs.some((s) => !s.public))) setHeaders({ 'x-partsheet-private': '1' });
 	// its owner and the admins save the keys its songs are played in
 	return { book, editable: canEdit(locals.user, book.ownerId) };
 };

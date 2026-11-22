@@ -51,7 +51,7 @@ export function songbookSheets(id: number, viewer: Viewer) {
 	const order = unique(book.chapters.flatMap((c) => c.songs));
 	const text = new Map(all<{ id: number; content: string; lyrics: string; capo: number; capo_alt: number | null }>(
 		`SELECT id, content, lyrics, capo, capo_alt FROM songs WHERE id IN (${order.map(() => '?').join(',') || 'NULL'})`, ...order.map((s) => s.id)).map((r) => [r.id, r]));
-	return { id: book.id, name: book.name, description: book.description,
+	return { id: book.id, name: book.name, description: book.description, private: order.some((s) => !s.public),
 		songs: order.map((s) => {
 			// the steps as the song page reads them, from the text as it is stored
 			const raw = text.get(s.id)?.content ?? '';

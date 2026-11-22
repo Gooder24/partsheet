@@ -52,11 +52,15 @@ async function fromShell(request: Request) {
 	return res;
 }
 
-/** Drops every kept page of the song a path belongs to: its modes, their data, its editors. */
-async function forget(cache: Cache, path: string) {
-	const id = /\/song\/(\d+)/.exec(path)?.[1];
-	if (!id) return;
-	for (const r of await cache.keys()) if (new RegExp(`/song/${id}(/|$)`).test(new URL(r.url).pathname)) await cache.delete(r);
+const songOf = (path: string) => /\/song\/(\d+)(\/|$)/.exec(path)?.[1];
+
+/** Drops every kept page of these songs: their modes, their data, their notes editors. */
+async function forget(cache: Cache, ids: Set<string>) {
+	if (!ids.size) return;
+	for (const r of await cache.keys()) {
+		const id = songOf(new URL(r.url).pathname);
+		if (id && ids.has(id)) await cache.delete(r);
+	}
 }
 
 async function networkFirst(request: Request) {
@@ -67,8 +71,14 @@ async function networkFirst(request: Request) {
 	// a weak signal can send the headers and then stall
 	const fresh = fetch(request).then(async (res) => {
 		if (res.status >= 500) throw new Error(`${res.status}`);
-		// a private song (its pages say x-partsheet-private) is not kept, and every copy from when it was public goes away
-		if (res.headers.has('x-partsheet-private')) await forget(cache, new URL(request.url).pathname);
+		// a page with a private song (it says x-partsheet-private) is not kept, and every copy of the song from when it
+		// was public goes away
+		if (res.headers.has('x-partsheet-private')) {
+			const id = songOf(new URL(request.url).pathname);
+			// a list someone gets with their private songs: the kept one, as everyone sees it, is brought up to date
+			if (id) await forget(cache, new Set([id]));
+			else sync(true);
+		}
 		else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
 		return res;
 	});
@@ -151,7 +161,9 @@ async function download() {
 	for (const [id, modified] of list.songs) {
 		if (known.get(id) !== modified || !(await cache.match(`/chords/song/${id}/__data.json`))) todo.push(id);
 	}
-	for (const [id] of known) if (!ids.has(id)) for (const p of songPaths(id)) await cache.delete(p);
+	// a song no longer in the list (deleted, or made private) goes with all its pages, also the ones opened by hand
+	const gone = [...known.keys()].filter((id) => !ids.has(id));
+	await forget(cache, new Set(gone.map(String)));
 
 	status.total = list.songs.length;
 	status.saved = status.total - todo.length;
@@ -160,7 +172,7 @@ async function download() {
 	await report();
 
 	// the libraries and the search index list every song, so they are fetched whenever anything changed or they are missing
-	if (todo.length || !(await cache.match(INDEX))) {
+	if (todo.length || gone.length || !(await cache.match(INDEX))) {
 		for (const m of MODES) await get(`/${m}`);
 		await get('/library.json');
 		await get(INDEX);
@@ -178,13 +190,27 @@ async function download() {
 	await cache.put(LIST, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } }));
 }
 
-function sync(force = false) {
-	if (running) return running;
+let again = false;
+
+/** force: download now, also when the last one was a moment ago; a download already running is followed by one more. */
+function sync(force = false): Promise<void> {
+	if (running) {
+		again ||= force;
+		return running;
+	}
 	if (!force && Date.now() - lastSync < RESYNC) return report();
 	running = download()
 		.then(() => { lastSync = Date.now(); })
 		.catch(() => { status.failed = true; })
-		.finally(() => { status.running = false; running = null; return report(); });
+		.finally(async () => {
+			status.running = false;
+			running = null;
+			await report();
+			if (again) {
+				again = false;
+				await sync(true);
+			}
+		});
 	return running;
 }
 
