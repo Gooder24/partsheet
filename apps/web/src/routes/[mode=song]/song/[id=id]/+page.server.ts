@@ -6,6 +6,8 @@ import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
 import { canEdit } from '#lib/server/auth.ts';
 import { ownerOf } from '#lib/server/edit.ts';
 import { keyOf, normalSteps } from '#lib/key.ts';
+import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
+import { defaultPart } from '#lib/notes/parts.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, url, locals }) => {
@@ -15,7 +17,7 @@ export const load: PageServerLoad = ({ params, url, locals }) => {
 	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik'))) : null;
 	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
 	// a song opened without a list (a link, the app's history) walks the whole library
-	return { song: s, editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder() }, s.id) ?? neighbours({ q: '', songs: libraryOrder() }, s.id) };
+	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder() }, s.id) ?? neighbours({ q: '', songs: libraryOrder() }, s.id) };
 };
 
 export const actions: Actions = {

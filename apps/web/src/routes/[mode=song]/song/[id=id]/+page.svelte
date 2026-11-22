@@ -7,6 +7,7 @@
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import Tag from '#lib/components/Tag.svelte';
 	import SongNav from '#lib/components/SongNav.svelte';
+	import NotesView from '#lib/components/NotesView.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import { keyOf, normalSteps, stepsTo } from '#lib/key.ts';
 	import { prefs, savePrefs, setTranspose, stepTextScale } from '#lib/prefs.svelte.ts';
@@ -205,8 +206,18 @@
 				</div>
 			{:else if params.mode === 'lyrics'}
 				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{l}{/each}</p>{/each}</div>
+			{:else if data.notes}
+				<NotesView notes={data.notes} myPart={data.myPart} editHref={data.editable ? `/notes/song/${s.id}/noty` : null} />
 			{:else}
-				<p class="when">Noty k tejto piesni zatiaľ nie sú. Pribudnú v E4, dovtedy prepni na Akordy klávesom 2.</p>
+				<div class="no-notes">
+					<p class="big">Noty k tejto piesni zatiaľ nie sú.</p>
+					{#if data.editable}
+						<p class="when">Môžeš ich vypočuť z nahrávky alebo napísať. Akordy pieseň už má.</p>
+						<p class="go"><a class="btn pri" href="/notes/song/{s.id}/noty?z=nahravky">Vytvoriť z nahrávky</a><a class="btn" href="/notes/song/{s.id}/noty">Napísať noty</a></p>
+					{:else}
+						<p class="when">Kým ich niekto pridá, prepni na Akordy klávesom 2.</p>
+					{/if}
+				</div>
 			{/if}
 		</article>
 	</main>
