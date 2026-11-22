@@ -7,6 +7,7 @@
 	import { rememberList } from '#lib/songList.ts';
 	import { page } from '$app/state';
 	import { modeOf } from '#lib/modes.ts';
+	import { tempoById } from '#lib/notes/tempo.ts';
 	import type { Filter } from '#lib/server/songs.ts';
 	import type { PageProps } from './$types';
 
@@ -16,7 +17,7 @@
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
 	// one value per filter; choosing the chosen one again takes it off
-	const PARAM = { tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj' } as const;
+	const PARAM = { tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj', tempo: 'tempo' } as const;
 	const WORD = { easy: 'ľahká', normal: 'stredná', hard: 'ťažká' } as const;
 	function link(key: keyof Filter, value: string) {
 		const p = new URLSearchParams();
@@ -34,7 +35,8 @@
 		[
 			data.filter.tag && { key: 'tag' as const, value: data.filter.tag, label: data.filter.tag },
 			data.filter.difficulty && { key: 'difficulty' as const, value: data.filter.difficulty, label: WORD[data.filter.difficulty as keyof typeof WORD] ?? data.filter.difficulty },
-			data.filter.instrument && { key: 'instrument' as const, value: data.filter.instrument, label: instrument(data.filter.instrument)?.[0] ?? data.filter.instrument }
+			data.filter.instrument && { key: 'instrument' as const, value: data.filter.instrument, label: instrument(data.filter.instrument)?.[0] ?? data.filter.instrument },
+			data.filter.tempo && { key: 'tempo' as const, value: data.filter.tempo, label: `tempo ${tempoById(data.filter.tempo)?.label ?? data.filter.tempo}` }
 		].filter((x) => !!x)
 	);
 </script>
@@ -59,6 +61,18 @@
 				{/each}
 			</ul>
 		</section>
+		{#if data.facets.tempos.length}
+			<section class="facet">
+				<h3>Tempo</h3>
+				<ul class="list flat">
+					{#each data.facets.tempos as t}
+						<li aria-current={data.filter.tempo === t.name || undefined}>
+							<a href={link('tempo', t.name)} title="{t.range} úderov za minútu">{t.label}, {t.range}</a><span class="c">{t.n}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		<section class="facet">
 			<h3>Nástroje</h3>
 			<ul class="list flat">

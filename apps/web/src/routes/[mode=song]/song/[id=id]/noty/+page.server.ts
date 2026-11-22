@@ -13,25 +13,26 @@ function allowed(locals: App.Locals, url: URL, id: number) {
 }
 
 export const load: PageServerLoad = ({ params, locals, url }) => {
-	const s = song(params.id);
+	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	allowed(locals, url, s.id);
-	return { id: s.id, title: s.title, youtube: s.youtube, notes: notesOf(s.id), fromRecording: url.searchParams.get('z') === 'nahravky' };
+	return { id: s.id, title: s.title, notes: notesOf(s.id) };
 };
 
 export const actions: Actions = {
 	ulozit: async ({ params, locals, url, request }) => {
-		if (!song(params.id)) error(404, 'Takú pieseň nemáme.');
+		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
 		const form = await request.formData();
 		const abc = cleanAbc(String(form.get('abc') ?? ''));
-		if (!abc) return fail(400, { error: 'Zápis potrebuje riadok K: s tóninou a pod ním aspoň jednu notu.', abc: String(form.get('abc') ?? ''), source: String(form.get('source') ?? '') });
-		const source = String(form.get('source') ?? '') === 'nahravka' ? 'Z nahrávky' : 'Zápis v ABC';
-		saveNotes(params.id, abc, user.name, notesOf(params.id)?.source === 'Z nahrávky' && source !== 'Z nahrávky' ? 'Z nahrávky, opravené' : source);
+		if (!abc) return fail(400, { error: 'Noty potrebujú aspoň jednu notu a v zápise ABC riadok K: s tóninou.', abc: String(form.get('abc') ?? '') });
+		// notes from a recording (the import tool) say so until someone saves them here
+		const was = notesOf(params.id)?.source;
+		saveNotes(params.id, abc, user.name, was?.startsWith('Z nahrávky') ? 'Z nahrávky, opravené' : 'Napísané v editore');
 		redirect(303, `/notes/song/${params.id}`);
 	},
 	zmazat: async ({ params, locals, url }) => {
-		if (!song(params.id)) error(404, 'Takú pieseň nemáme.');
+		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
 		saveNotes(params.id, null, user.name, '');
 		redirect(303, `/notes/song/${params.id}`);

@@ -13,12 +13,12 @@ const overlayFile = path.join(path.dirname(dbFile), 'local-songs.json');
 const FIRST_NEW = 900_001;
 
 export type SongEdit = {
-	title: string; artist: string | null; content: string; needsReview: boolean;
+	title: string; artist: string | null; content: string; needsReview: boolean; public: boolean;
 	difficulty: Difficulty | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
 };
 // the fields as the old site's songs are written, which scripts/sync-live.mjs lays over them
 type Entry = { id: number; title?: string; artist?: string | null; content?: string; owner?: string; fixed?: boolean;
-	tags?: string; difficulty?: Difficulty | null; instruments?: string; youtube_link?: string | null; is_nsfw?: number; capo?: number;
+	tags?: string; difficulty?: Difficulty | null; instruments?: string; youtube_link?: string | null; is_nsfw?: number; is_public?: number; capo?: number;
 	create_date?: string; modified_date?: string; source?: string };
 
 const DIFFICULTIES = new Set<string>(['easy', 'normal', 'hard']);
@@ -54,7 +54,8 @@ export function cleanEdit(form: FormData): SongEdit | string {
 	const known = editChoices();
 	const pick = (name: string, from: string[]) => [...new Set(form.getAll(name).map(String))].filter((x) => from.includes(x));
 	return {
-		title, artist, content, needsReview: form.get('needsReview') === 'on',
+		// Viditeľnosť as the old site has it: public, review (seen, not finished) or private
+		title, artist, content, needsReview: form.get('visibility') === 'review', public: form.get('visibility') !== 'private',
 		difficulty: DIFFICULTIES.has(difficulty) ? (difficulty as Difficulty) : null,
 		instruments: pick('instruments', known.instruments), tags: pick('tags', known.tags.map((t) => t.name)),
 		youtube: youtube && !/^https?:/i.test(youtube) ? `https://${youtube}` : youtube, nsfw: form.get('nsfw') === 'on', capo
@@ -82,16 +83,16 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
 			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
-			db.prepare(`UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, difficulty = ?, youtube = ?, nsfw = ?,
+			db.prepare(`UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
 				capo = ?, modified = ? WHERE id = ?`)
-				.run(edit.title, edit.artist, edit.content, lyrics, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
+				.run(edit.title, edit.artist, edit.content, lyrics, edit.needsReview ? 1 : 0, edit.public ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
 			id = Math.max(FIRST_NEW, taken + 1);
 			const category = (db.prepare("SELECT id FROM categories WHERE name = ?").get(process.env.SPEVNIK_CATEGORY ?? 'Duchovné') as { id: number } | undefined)?.id ?? null;
 			db.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, difficulty, youtube, nsfw, capo,
-				created, modified, content, lyrics) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-				.run(id, edit.title, edit.artist, category, user.id, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0,
+				created, modified, content, lyrics) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+				.run(id, edit.title, edit.artist, category, user.id, edit.public ? 1 : 0, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0,
 					edit.capo, at, at, edit.content, lyrics);
 		}
 		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
@@ -107,7 +108,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		}
 		Object.assign(entry, { title: edit.title, artist: edit.artist, content: edit.content, fixed: !edit.needsReview, modified_date: at,
 			tags: edit.tags.join(','), difficulty: edit.difficulty, instruments: edit.instruments.join(','), youtube_link: edit.youtube,
-			is_nsfw: edit.nsfw ? 1 : 0, capo: edit.capo,
+			is_nsfw: edit.nsfw ? 1 : 0, is_public: edit.public ? 1 : 0, capo: edit.capo,
 			source: `upravené v Partsheete: ${user.username}, ${at}` });
 		writeOverlay(entries);
 		db.exec('COMMIT');

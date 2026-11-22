@@ -1,9 +1,11 @@
 <script lang="ts" module>
 	export type EditedSong = {
-		title: string; artist: string | null; content: string; needsReview: boolean;
+		title: string; artist: string | null; content: string; visibility: Visibility;
 		difficulty: 'easy' | 'normal' | 'hard' | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
 	};
-	export const NEW_SONG: EditedSong = { title: '', artist: null, content: '', needsReview: false, difficulty: null, instruments: [], tags: [], youtube: null, nsfw: false, capo: 0 };
+	// the old site's three: seen by everyone, seen but not finished yet, seen only by whoever added it (and an admin)
+	export type Visibility = 'public' | 'review' | 'private';
+	export const NEW_SONG: EditedSong = { title: '', artist: null, content: '', visibility: 'public', difficulty: null, instruments: [], tags: [], youtube: null, nsfw: false, capo: 0 };
 </script>
 
 <script lang="ts">
@@ -24,7 +26,7 @@
 	let noArtist = $state(!start.artist);
 	let artist = $state(start.artist ?? '');
 	let content = $state(start.content);
-	let needsReview = $state(start.needsReview);
+	let visibility = $state(start.visibility);
 	let difficulty = $state(start.difficulty);
 	let instruments = $state([...start.instruments]);
 	let tags = $state([...start.tags]);
@@ -39,6 +41,9 @@
 	const free = $derived(choices.tags.filter((t) => !tags.includes(t.name)));
 
 	const LEVELS = [['easy', 'ľahká'], ['normal', 'stredná'], ['hard', 'ťažká']] as const;
+	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Na kontrolu', 'vidí ju každý, ešte nie je hotová'],
+		['private', 'Súkromná', 'vidíš ju len ty a správca']] as const;
+	const seenAt = $derived(SEEN.findIndex(([v]) => v === visibility));
 	const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 	// a tag is picked from the ones that exist: typed and Enter, or chosen from the list the field offers
 	const addTag = () => {
@@ -107,10 +112,19 @@
 			</div>
 		</div>
 		<label class="f"><span>YouTube</span><input name="youtube" bind:value={youtube} maxlength="300" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url" /></label>
+		<div class="f">
+			<span>Viditeľnosť</span>
+			<div class="seg vis" role="radiogroup" aria-label="Viditeľnosť" style:--at={seenAt}>
+				<i aria-hidden="true"></i>
+				{#each SEEN as [v, word]}
+					<button type="button" role="radio" aria-checked={visibility === v} onclick={() => (visibility = v)}>{word}</button>
+				{/each}
+			</div>
+			<input type="hidden" name="visibility" value={visibility} />
+			<small class="help">{SEEN[seenAt][2]}</small>
+		</div>
 		<div class="ticks">
-			<label class="chk off"><input type="checkbox" checked disabled /><span>Verejná*<small>Partsheet ukazuje každú pieseň všetkým</small></span></label>
 			<label class="chk"><input type="checkbox" name="nsfw" bind:checked={nsfw} /><span>Obsah 18+<small>čierna značka</small></span></label>
-			<label class="chk"><input type="checkbox" name="needsReview" bind:checked={needsReview} /><span>Na kontrolu<small>ešte nie je hotová</small></span></label>
 		</div>
 	</div>
 	<div class="write">

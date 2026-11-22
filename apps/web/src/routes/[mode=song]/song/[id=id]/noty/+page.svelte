@@ -13,6 +13,6 @@
 	<h2>Noty: {data.title}</h2>
 	<p class="when">Uložené noty uvidí každý v režime Noty, každý vo svojom ladení nástroja.</p>
 	{#key form?.abc}
-		<NotesEditor id={data.id} title={data.title} youtube={data.youtube} abc={form?.abc ?? data.notes?.abc ?? null} saved={!!data.notes} savedAt={data.notes?.at ?? null} source={form?.source} fromRecording={data.fromRecording} error={form?.error} />
+		<NotesEditor id={data.id} title={data.title} abc={form?.abc ?? data.notes?.abc ?? null} saved={!!data.notes} error={form?.error} />
 	{/key}
 </main>

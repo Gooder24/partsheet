@@ -150,3 +150,203 @@ export function restNote(abc: string, range: Range): Edited | null {
 	const end = abc[t.at + t.text.length] === '-' ? t.at + t.text.length + 1 : t.at + t.text.length;
 	return { abc: abc.slice(0, t.at) + text + abc.slice(end), range: { start: t.at, end: t.at + text.length } };
 }
+
+// --- the editor without the text: MuseScore's keys on the notes and rests of the tune
+
+type Item = { at: number; text: string; rest: boolean; letter: string; len: string };
+// a note or a rest (z, x) with its length; chord names, decorations, inline fields and comments are masked first
+const ITEM = /(\^\^|\^|__|_|=)?([A-Ga-gzx])([,']*)(\d*(?:\/+\d*)?)/g;
+
+/** Every note and rest of the tune's body in order, header and lyrics lines left out. */
+export function itemsOf(abc: string): Item[] {
+	const items: Item[] = [];
+	const k = /^K:.*$/m.exec(abc);
+	let pos = k ? k.index + k[0].length + 1 : 0;
+	for (const line of abc.slice(pos).split('\n')) {
+		if (!/^[A-Za-z]:/.test(line)) {
+			const text = line.replace(/"[^"]*"|![^!]*!|\[[A-Za-z]:[^\]]*\]|%.*$/g, (m) => ' '.repeat(m.length));
+			for (const m of text.matchAll(ITEM)) {
+				items.push({ at: pos + m.index, text: m[0], rest: m[2] === 'z' || m[2] === 'x', letter: m[2], len: m[4] });
+			}
+		}
+		pos += line.length + 1;
+	}
+	return items;
+}
+
+const rangeOf = (i: Item): Range => ({ start: i.at, end: i.at + i.text.length });
+// the item a range points at (abcjs's range can start at the chord name in quotes before it)
+const itemIn = (items: Item[], r: Range) => items.findIndex((t) => t.at >= r.start && t.at < Math.max(r.end, r.start + 1));
+
+/** The note or rest before or after the picked one (← →); with none picked, the first or the last. */
+export function neighbour(abc: string, range: Range | null, by: 1 | -1): Range | null {
+	const items = itemsOf(abc);
+	if (!items.length) return null;
+	const i = range ? itemIn(items, range) : -1;
+	if (i < 0) return rangeOf(by > 0 ? items[0] : items[items.length - 1]);
+	return rangeOf(items[Math.min(items.length - 1, Math.max(0, i + by))]);
+}
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** An ABC length ("", "2", "3/2", "/2", "/", "//") as a fraction of the L: unit. */
+export function lengthOf(len: string): [number, number] {
+	const m = /^(\d*)(\/*)(\d*)$/.exec(len);
+	if (!m) return [1, 1];
+	const n = m[1] ? Number(m[1]) : 1;
+	const d = m[3] ? Number(m[3]) : 2 ** m[2].length;
+	return [n, m[2] ? d : 1];
+}
+export function lengthText(n: number, d: number): string {
+	const g = gcd(n, d);
+	[n, d] = [n / g, d / g];
+	if (d === 1) return n === 1 ? '' : String(n);
+	return n === 1 ? (d === 2 ? '/' : `/${d}`) : `${n}/${d}`;
+}
+const fraction = (field: string | undefined, fallback: [number, number]): [number, number] => {
+	const m = /^\s*(\d+)\/(\d+)/.exec(field ?? '');
+	return m ? [Number(m[1]), Number(m[2])] : fallback;
+};
+const header = (abc: string, f: string) => new RegExp(`^${f}:(.*)$`, 'm').exec(abc)?.[1];
+/** The L: unit, 1/8 when the tune does not say. */
+const unitOf = (abc: string) => fraction(header(abc, 'L'), [1, 8]);
+/** One bar in L: units: M:4/4 with L:1/8 is 8; C is 4/4 and C| 2/2. */
+export function barUnits(abc: string): number {
+	const m = header(abc, 'M')?.trim();
+	const [n, d] = m === 'C' ? [4, 4] : m === 'C|' ? [2, 2] : fraction(m, [4, 4]);
+	const [un, ud] = unitOf(abc);
+	return (n * ud) / (d * un);
+}
+
+function withLength(abc: string, range: Range, make: (n: number, d: number) => [number, number] | null): Edited | null {
+	const items = itemsOf(abc);
+	const t = items[itemIn(items, range)];
+	if (!t) return null;
+	const next = make(...lengthOf(t.len));
+	if (!next) return null;
+	const text = t.text.slice(0, t.text.length - t.len.length) + lengthText(...next);
+	return { abc: abc.slice(0, t.at) + text + abc.slice(t.at + t.text.length), range: { start: t.at, end: t.at + text.length } };
+}
+
+/** MuseScore's duration keys: 3 sixteenth, 4 eighth, 5 quarter, 6 half, 7 whole. */
+export const DURATIONS = { '3': [1, 16], '4': [1, 8], '5': [1, 4], '6': [1, 2], '7': [1, 1] } as const satisfies Record<string, [number, number]>;
+/** A written length for a note value (1/4 a quarter) in the tune's L: unit. */
+export function durationText(abc: string, [vn, vd]: readonly [number, number]): string {
+	const [un, ud] = unitOf(abc);
+	return lengthText(vn * ud, vd * un);
+}
+export const setLength = (abc: string, range: Range, value: readonly [number, number]): Edited | null => {
+	const [un, ud] = unitOf(abc);
+	return withLength(abc, range, () => [value[0] * ud, value[1] * un]);
+};
+/** Q halves and W doubles the length, from a thirty-second to a whole bar and a half. */
+export const scaleLength = (abc: string, range: Range, by: 2 | 0.5): Edited | null => {
+	const [un, ud] = unitOf(abc);
+	return withLength(abc, range, (n, d) => {
+		const [nn, nd] = by === 2 ? [n * 2, d] : [n, d * 2];
+		const whole = (nn * un) / (nd * ud);
+		return whole < 1 / 32 || whole > 1.5 ? null : [nn, nd];
+	});
+};
+/** "." puts a dot on the length or takes it away (3/2 of it). */
+export const dotLength = (abc: string, range: Range): Edited | null =>
+	withLength(abc, range, (n, d) => (n % 3 === 0 ? [(n / 3) * 2, d] : [n * 3, d * 2]));
+
+/** The sounding pitch of a note item (its accidental, one carried in the bar, or the key's). */
+function midiOf(abc: string, t: Item): number | null {
+	if (t.rest) return null;
+	const bar = barNotes(abc, t.at);
+	const k = bar.notes.findIndex((n) => n.at === t.at);
+	if (k < 0) return null;
+	const n = bar.notes[k];
+	return (octaveOf(n) + 1) * 12 + PC[n.letter.toUpperCase()] + sounding(bar.notes, signatureAt(abc, t.at))[k];
+}
+/** The pitch the last note before a position sounds, or the c above middle C. */
+function pitchBefore(abc: string, items: Item[], pos: number): number {
+	for (let k = items.length - 1; k >= 0; k--) {
+		if (items[k].at >= pos) continue;
+		const m = midiOf(abc, items[k]);
+		if (m !== null) return m;
+	}
+	return 72;
+}
+
+/** A letter key: the picked note or rest becomes that letter in the key, the octave nearest to where the tune was. */
+export function letterNote(abc: string, range: Range, letter: string): Edited | null {
+	const items = itemsOf(abc);
+	const t = items[itemIn(items, range)];
+	const L = letter.toUpperCase();
+	if (!t || !(L in PC)) return null;
+	const near = midiOf(abc, t) ?? pitchBefore(abc, items, t.at);
+	const pc = (PC[L] + (signatureAt(abc, t.at)[L] ?? 0) + 12) % 12;
+	const target = near + ((((pc - near) % 12) + 18) % 12) - 6;
+	// a rest is first written as the letter, then moved to the pitch: shiftNote spells it and keeps the bar right
+	let out = abc;
+	let at = rangeOf(t);
+	if (t.rest) {
+		const plain = pitchText(L, Math.floor(target / 12) - 1) + t.len;
+		out = abc.slice(0, t.at) + plain + abc.slice(t.at + t.text.length);
+		at = { start: t.at, end: t.at + plain.length };
+	}
+	const now = midiOf(out, itemsOf(out).find((i) => i.at === at.start)!)!;
+	if (now === target) return { abc: out, range: at };
+	return shiftNote(out, at, target - now);
+}
+
+/** R and the letters in note input: a new note or rest after the picked one (at the end with none), after a bar line
+ * when its bar is full. */
+export function insertAfter(abc: string, range: Range | null, what: string, len: string): Edited | null {
+	const items = itemsOf(abc);
+	const i = range ? itemIn(items, range) : -1;
+	let pos: number;
+	if (i >= 0) {
+		const t = items[i];
+		pos = t.at + t.text.length + (abc[t.at + t.text.length] === '-' ? 1 : 0);
+	} else {
+		const body = abc.trimEnd();
+		pos = body.endsWith('|]') ? body.length - 2 : body.length;
+		while (pos > 0 && abc[pos - 1] === ' ') pos--;
+	}
+	// how much of the bar is filled up to here
+	const lineStart = abc.lastIndexOf('\n', pos - 1) + 1;
+	const barStart = Math.max(lineStart, abc.lastIndexOf('|', pos - 1) + 1);
+	const filled = items.filter((t) => t.at >= barStart && t.at < pos)
+		.reduce((sum, t) => { const [n, d] = lengthOf(t.len); return sum + n / d; }, 0);
+	const startsLine = /^[A-Za-z]:/.test(abc.slice(lineStart, pos)) || pos === lineStart;
+	const bar = filled >= barUnits(abc) - 1e-9 && !/\|\s*$/.test(abc.slice(barStart - 1, pos)) ? ' |' : '';
+	const lead = startsLine && !bar ? (abc[pos - 1] === '\n' || pos === 0 ? '' : '\n') : `${bar} `;
+	const token = (what === 'z' ? 'z' : pitchText(what.toUpperCase(), 5)) + len;
+	const out = abc.slice(0, pos) + lead + token + abc.slice(pos);
+	const at = { start: pos + lead.length, end: pos + lead.length + token.length };
+	if (what === 'z') return { abc: out, range: at };
+	// written as a rest of the same length first, so letterNote picks the octave nearest to the note before
+	const asRest = out.slice(0, at.start) + 'z' + len + out.slice(at.end);
+	return letterNote(asRest, { start: at.start, end: at.start + 1 + len.length }, what);
+}
+
+/** Ctrl Delete: the note or rest goes away with its tie; the one after it (or before) is picked. */
+export function removeItem(abc: string, range: Range): Edited | null {
+	const items = itemsOf(abc);
+	const i = itemIn(items, range);
+	if (i < 0) return null;
+	const t = items[i];
+	let end = t.at + t.text.length + (abc[t.at + t.text.length] === '-' ? 1 : 0);
+	if (abc[end] === ' ') end++;
+	const out = abc.slice(0, t.at) + abc.slice(end);
+	const left = itemsOf(out);
+	const next = left.find((x) => x.at >= t.at) ?? left.at(-1);
+	return { abc: out, range: next ? rangeOf(next) : { start: t.at, end: t.at } };
+}
+
+/** The tempo in beats a minute from Q: ("1/4=144" or "144"), null without one. */
+export function tempoOf(abc: string): number | null {
+	const q = /^Q:\s*(?:\d+\/\d+\s*=\s*)?(\d+)/m.exec(abc);
+	return q ? Number(q[1]) : null;
+}
+/** Writes the tempo as Q:1/4=bpm above K:, or takes it away. */
+export function setTempo(abc: string, bpm: number | null): string {
+	const without = abc.replace(/^Q:.*\n?/m, '');
+	if (!bpm) return without;
+	const k = /^K:/m.exec(without);
+	const at = k ? k.index : 0;
+	return without.slice(0, at) + `Q:1/4=${Math.round(bpm)}\n` + without.slice(at);
+}

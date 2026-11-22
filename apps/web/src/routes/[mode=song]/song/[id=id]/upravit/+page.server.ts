@@ -11,19 +11,19 @@ function allowed(locals: App.Locals, url: URL, id: number) {
 }
 
 export const load: PageServerLoad = ({ params, locals, url }) => {
-	const s = song(params.id);
+	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	allowed(locals, url, s.id);
 	return {
 		id: s.id, category: s.category, choices: editChoices(),
-		song: { title: s.title, artist: s.artist, content: s.content, needsReview: s.needsReview, difficulty: s.difficulty, instruments: s.instruments,
+		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
 };
 
 export const actions: Actions = {
 	default: async ({ params, locals, url, request }) => {
-		if (!song(params.id)) error(404, 'Takú pieseň nemáme.');
+		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
 		const edit = cleanEdit(await request.formData());
 		if (typeof edit === 'string') return fail(400, { error: edit });
