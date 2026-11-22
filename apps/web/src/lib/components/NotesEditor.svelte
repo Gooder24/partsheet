@@ -5,16 +5,18 @@
 	import { onMount, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Staff from '#lib/notes/Staff.svelte';
-	import { restNote, shiftNote, stretchNote, type Edited, type Range } from '#lib/notes/edit.ts';
+	import { noteAt, restNote, shiftNote, stretchNote, type Edited, type Range } from '#lib/notes/edit.ts';
 
-	let { id, title, youtube, abc: start, fromRecording, error = null }:
-		{ id: number; title: string; youtube: string | null; abc: string | null; fromRecording: boolean; error?: string | null } = $props();
+	let { id, title, youtube, abc: start, saved, source: startSource = '', fromRecording, error = null }: {
+		id: number; title: string; youtube: string | null; abc: string | null; saved: boolean; source?: string;
+		fromRecording: boolean; error?: string | null;
+	} = $props();
 
 	const blank = untrack(() => `X:1\nT:${title}\nM:4/4\nL:1/8\nK:C\n`);
 	let text = $state(untrack(() => start ?? blank));
 	let range = $state<Range | null>(null);
 	let onlyStaff = $state(false);
-	let source = $state('');
+	let source = $state(untrack(() => startSource));
 	let saving = $state(false);
 	let form: HTMLFormElement;
 	let area = $state<HTMLTextAreaElement>();
@@ -46,9 +48,15 @@
 
 	const onkeydown = (e: KeyboardEvent) => {
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); return; }
-		if (!e.altKey || !range) return;
+		if (!e.altKey) return;
 		let a = KEYS[e.key];
 		if (!a) return;
+		// from the keyboard: the note at the caret in the text
+		if (e.target === area && area) {
+			const r = noteAt(text, area.selectionStart);
+			if (r) range = r;
+		}
+		if (!range) return;
 		if (e.shiftKey && a === 'up') a = 'octaveUp';
 		if (e.shiftKey && a === 'down') a = 'octaveDown';
 		e.preventDefault();
@@ -57,6 +65,8 @@
 
 	// --- a recording: spevnik-audio on asus, 3 to 5 minutes; the job id waits in this browser, so a reload goes on
 	const JOB = `partsheet.notesJob.${untrack(() => id)}`;
+	// a draft that arrived waits here until it is saved, so a reload does not lose it
+	const DRAFT = `partsheet.notesDraft.${untrack(() => id)}`;
 	let link = $state(untrack(() => youtube ?? ''));
 	let file = $state<FileList>();
 	let job = $state<string | null>(null);
@@ -73,6 +83,7 @@
 			text = s.abc;
 			source = 'nahravka';
 			range = null;
+			try { localStorage.setItem(DRAFT, s.abc); } catch { /* lasts until reload */ }
 			stop();
 		} else if (s.state === 'error') {
 			jobError = s.error;
@@ -102,6 +113,9 @@
 	}
 	onMount(() => {
 		try { job = localStorage.getItem(JOB); } catch { job = null; }
+		let draft: string | null = null;
+		try { draft = localStorage.getItem(DRAFT); } catch { /* none kept */ }
+		if (draft && !job && !error) { text = draft; source = 'nahravka'; }
 		if (job) { showRecording = true; status = { label: 'Pýtam sa na stav', step: 0, total: 6, position: 0 }; poll(); }
 	});
 </script>
@@ -123,7 +137,7 @@
 				{#if status}
 					<p class="when">{status.position ? `Vo fronte je pred tebou ${status.position}.` : status.label}{status.step ? ` (krok ${status.step} z ${status.total})` : ''}</p>
 					<div class="bar" aria-hidden="true"><i style:width="{Math.round((100 * status.step) / Math.max(1, status.total))}%"></i></div>
-					<p class="help">Trvá to 3 až 5 minút. Môžeš odísť, návrh tu počká do 6 hodín.</p>
+					<p class="help">Trvá to 3 až 5 minút. Môžeš odísť, návrh tu počká, kým ho uložíš.</p>
 				{:else}
 					<input bind:value={link} placeholder="youtube.com/watch?v=…" aria-label="YouTube odkaz" inputmode="url" disabled={!!file?.length} />
 					<label class="drop">alebo zvukový súbor (mp3, m4a, ogg, opus, wav, do 50 MB)
@@ -137,11 +151,13 @@
 		</div>
 
 		<div class="f"><span>Klávesy</span>
-			<p class="help">Klikni na notu. Alt ↑ ↓ o poltón, Alt Shift ↑ ↓ o oktávu, Alt ← → kratšia a dlhšia, Alt Delete pomlčka, Ctrl S uloží.</p>
+			<p class="help">Klikni na notu v osnove alebo daj kurzor na notu v zápise. Alt ↑ ↓ o poltón, Alt Shift ↑ ↓ o oktávu, Alt ← → kratšia a dlhšia, Alt Delete pomlčka, Ctrl S uloží.</p>
 		</div>
 	</div>
 
-	<form method="POST" action="?/ulozit" class="write" bind:this={form} use:enhance={() => { saving = true; return async ({ update }) => { await update({ reset: false }); saving = false; }; }}>
+	<form method="POST" action="?/ulozit" class="write" bind:this={form} use:enhance={() => { saving = true; return async ({ result, update }) => {
+		if (result.type === 'redirect') try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
+		await update({ reset: false }); saving = false; }; }}>
 		<div class="f"><span>Zápis</span>
 			<textarea name="abc" bind:this={area} bind:value={text} oninput={() => (range = null)} spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Zápis ABC"></textarea>
 		</div>
@@ -151,7 +167,8 @@
 		<div class="act">
 			<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
 			<a class="btn" href="/notes/song/{id}">Zrušiť</a>
-			{#if start}<button class="btn" formaction="?/zmazat" formnovalidate>Zmazať noty</button>{/if}
+			{#if saved}<button class="btn" formaction="?/zmazat" formnovalidate
+				onclick={(e) => { if (!confirm('Zmazať noty tejto piesne? Vrátiť sa to nedá.')) e.preventDefault(); }}>Zmazať noty</button>{/if}
 		</div>
 	</form>
 
@@ -203,4 +220,4 @@
 </style>
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
-<!-- avoid-ai-design-ignore: CP3 — the arrows are the keys Alt ← and Alt →, not a flourish -->
+<!-- avoid-ai-design-ignore-file: CP3 — the arrows are the keys Alt ← and Alt →, not a flourish -->

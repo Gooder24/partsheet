@@ -52,6 +52,15 @@ function barNotes(abc: string, pos: number): { from: number; to: number; notes: 
 	return { from: barStart, to, notes };
 }
 
+/** The note at a caret in the text (in it or right after it), for editing from the keyboard; null on a header line. */
+export function noteAt(abc: string, pos: number): Range | null {
+	const lineStart = abc.lastIndexOf('\n', pos - 1) + 1;
+	if (/^[A-Za-z]:/.test(abc.slice(lineStart, lineStart + 2))) return null;
+	const notes = barNotes(abc, pos).notes;
+	const t = notes.find((n) => n.at <= pos && pos < n.at + n.text.length) ?? notes.find((n) => pos === n.at + n.text.length);
+	return t ? { start: t.at, end: t.at + t.text.length } : null;
+}
+
 const octaveOf = (t: Token) => (t.letter === t.letter.toLowerCase() ? 5 : 4) + (t.marks.match(/'/g)?.length ?? 0) - (t.marks.match(/,/g)?.length ?? 0);
 const spot = (t: Token) => t.letter.toUpperCase() + octaveOf(t);
 

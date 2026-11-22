@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restNote, shiftNote, stretchNote } from './edit';
+import { noteAt, restNote, shiftNote, stretchNote } from './edit';
 
 const tune = (body: string, key = 'C') => `X:1\nM:4/4\nL:1/8\nK:${key}\n${body}\n`;
 const at = (abc: string, token: string, nth = 0) => {
@@ -54,5 +54,20 @@ describe('stretchNote and restNote', () => {
 	it('turns a note into a rest and drops its tie', () => {
 		const c = tune('C2- C2 D4 |');
 		expect(restNote(c, at(c, 'C2'))?.abc).toContain('\nz2 C2 D4 |');
+	});
+});
+
+describe('noteAt', () => {
+	it('finds the note at a caret in the tune, not in a chord name or a header line', () => {
+		const c = tune('"Dm"D2 ^F2 G2 A2 |');
+		const f = c.indexOf('^F2');
+		expect(noteAt(c, f + 1)).toEqual({ start: f, end: f + 3 });
+		expect(noteAt(c, f + 3)).toEqual({ start: f, end: f + 3 });
+		// a caret between two notes picks the one after it
+		const g = c.indexOf('G2');
+		expect(noteAt(c, g - 1)).toEqual({ start: f, end: f + 3 });
+		expect(noteAt(c, c.indexOf('A2'))).toEqual({ start: c.indexOf('A2'), end: c.indexOf('A2') + 2 });
+		expect(noteAt(c, c.indexOf('Dm') + 1)).toBeNull();
+		expect(noteAt(c, c.indexOf('K:C') + 2)).toBeNull();
 	});
 });
