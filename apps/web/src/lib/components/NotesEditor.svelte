@@ -2,7 +2,7 @@
 	// The notes editor: the ABC text is the source and the staff draws it. A click on a note selects its characters,
 	// then the buttons or Alt with the arrows move it by a semitone (Shift: an octave), make it shorter or longer, or a
 	// rest. "Len osnova" hides the text for whoever does not read ABC. A recording fills the text with a draft.
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Staff from '#lib/notes/Staff.svelte';
 	import { noteAt, restNote, shiftNote, stretchNote, type Edited, type Range } from '#lib/notes/edit.ts';
@@ -27,12 +27,15 @@
 		range = r;
 		area?.setSelectionRange(r.start, r.end);
 	};
-	const apply = (edit: (abc: string, r: Range) => Edited | null) => {
+	const apply = async (edit: (abc: string, r: Range) => Edited | null) => {
 		if (!range) return;
 		const out = edit(text, range);
 		if (!out) return;
 		text = out.abc;
-		pick(out.range);
+		range = out.range;
+		// the caret stays on the edited note only once the textarea holds the new text
+		await tick();
+		area?.setSelectionRange(out.range.start, out.range.end);
 	};
 	const ACTIONS = {
 		up: [(a: string, r: Range) => shiftNote(a, r, 1), 'o poltón ↑', 'Alt ↑'],
@@ -51,10 +54,10 @@
 		if (!e.altKey) return;
 		let a = KEYS[e.key];
 		if (!a) return;
-		// from the keyboard: the note at the caret in the text
+		// from the keyboard: the note at the caret in the text, or none (Alt+← is not the browser's Back here)
 		if (e.target === area && area) {
-			const r = noteAt(text, area.selectionStart);
-			if (r) range = r;
+			e.preventDefault();
+			range = noteAt(text, area.selectionStart);
 		}
 		if (!range) return;
 		if (e.shiftKey && a === 'up') a = 'octaveUp';
@@ -65,8 +68,20 @@
 
 	// --- a recording: spevnik-audio on asus, 3 to 5 minutes; the job id waits in this browser, so a reload goes on
 	const JOB = `partsheet.notesJob.${untrack(() => id)}`;
-	// a draft that arrived waits here until it is saved, so a reload does not lose it
+	// a draft that arrived waits here with its fixes until it is saved or thrown away, so a reload does not lose it
 	const DRAFT = `partsheet.notesDraft.${untrack(() => id)}`;
+	let restored = $state(false);
+	$effect(() => {
+		if (source !== 'nahravka') return;
+		try { localStorage.setItem(DRAFT, text); } catch { /* lasts until reload */ }
+	});
+	const dropDraft = () => {
+		try { localStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
+		text = start ?? blank;
+		source = '';
+		range = null;
+		restored = false;
+	};
 	let link = $state(untrack(() => youtube ?? ''));
 	let file = $state<FileList>();
 	let job = $state<string | null>(null);
@@ -83,7 +98,6 @@
 			text = s.abc;
 			source = 'nahravka';
 			range = null;
-			try { localStorage.setItem(DRAFT, s.abc); } catch { /* lasts until reload */ }
 			stop();
 		} else if (s.state === 'error') {
 			jobError = s.error;
@@ -115,7 +129,7 @@
 		try { job = localStorage.getItem(JOB); } catch { job = null; }
 		let draft: string | null = null;
 		try { draft = localStorage.getItem(DRAFT); } catch { /* none kept */ }
-		if (draft && !job && !error) { text = draft; source = 'nahravka'; }
+		if (draft && !job && !error) { text = draft; source = 'nahravka'; restored = showRecording = true; }
 		if (job) { showRecording = true; status = { label: 'Pýtam sa na stav', step: 0, total: 6, position: 0 }; poll(); }
 	});
 </script>
@@ -147,6 +161,10 @@
 					<p class="help">Návrh nahradí zápis vpravo, uloží sa až tlačidlom Uložiť. Býva v ňom dosť chýb, oprav ich klikaním.</p>
 				{/if}
 				{#if jobError}<p class="err" role="alert">{jobError}</p>{/if}
+				{#if restored}
+					<p class="when">V zápise je neuložený návrh z nahrávky{saved ? ', uložené noty sú zatiaľ bez zmeny' : ''}.</p>
+					<button type="button" class="btn sm" onclick={dropDraft}>Zahodiť návrh</button>
+				{/if}
 			{/if}
 		</div>
 
