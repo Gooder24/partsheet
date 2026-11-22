@@ -91,7 +91,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .editor .vis{display:grid;grid-template-columns:repeat(3,1fr);position:relative}
 .editor .vis i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:7px;background:var(--toner);transform:translateX(calc(var(--at)*100%));transition:transform .15s}
 .editor .vis button{position:relative}
-.editor .vis button[aria-checked=true]{color:var(--papier);font-weight:700;background:none}
+.editor .vis button[aria-checked=true],.editor .vis button[aria-checked=true]:hover{color:var(--papier);font-weight:700;background:none}
 .editor .seg button{height:36px;border:0;background:none;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:6px;
   font:400 14.5px var(--text);color:var(--toner);cursor:pointer;transition:background var(--pohyb)}
 .editor .seg button:hover{background:var(--stol)}

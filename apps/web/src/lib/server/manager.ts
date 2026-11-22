@@ -13,7 +13,7 @@ export function songbooks() {
 	return all<{ id: number; name: string; description: string; song_count: number; categories: string; public: number; modified: string; username: string | null; owner: string | null }>(
 		`SELECT b.id, b.name, b.description, b.categories,
 		   -- the songs this site has, each once: the old count includes songs of other categories and repeats
-		   (SELECT count(*) FROM songs s WHERE ',' || b.songs || ',' LIKE '%-' || s.id || ',%') AS song_count, b.public, b.modified, u.username, u.name AS owner
+		   (SELECT count(*) FROM songs s WHERE s.public = 1 AND ',' || b.songs || ',' LIKE '%-' || s.id || ',%') AS song_count, b.public, b.modified, u.username, u.name AS owner
 		 FROM songbooks b LEFT JOIN users u ON u.id = b.owner_id ORDER BY b.modified DESC`
 	).map((b) => ({ ...b, chapters: b.categories.split(',').filter((c) => c.trim()).length, owner: b.username ? { username: b.username, name: firstName(b.owner) } : null }));
 }

@@ -227,8 +227,8 @@ function withLength(abc: string, range: Range, make: (n: number, d: number) => [
 	return { abc: abc.slice(0, t.at) + text + abc.slice(t.at + t.text.length), range: { start: t.at, end: t.at + text.length } };
 }
 
-/** MuseScore's duration keys: 3 sixteenth, 4 eighth, 5 quarter, 6 half, 7 whole. */
-export const DURATIONS = { '3': [1, 16], '4': [1, 8], '5': [1, 4], '6': [1, 2], '7': [1, 1] } as const satisfies Record<string, [number, number]>;
+/** MuseScore's duration keys: 1 sixty-fourth, 2 thirty-second, 3 sixteenth, 4 eighth, 5 quarter, 6 half, 7 whole. */
+export const DURATIONS = { '1': [1, 64], '2': [1, 32], '3': [1, 16], '4': [1, 8], '5': [1, 4], '6': [1, 2], '7': [1, 1] } as const satisfies Record<string, [number, number]>;
 /** A written length for a note value (1/4 a quarter) in the tune's L: unit. */
 export function durationText(abc: string, [vn, vd]: readonly [number, number]): string {
 	const [un, ud] = unitOf(abc);
@@ -238,13 +238,13 @@ export const setLength = (abc: string, range: Range, value: readonly [number, nu
 	const [un, ud] = unitOf(abc);
 	return withLength(abc, range, () => [value[0] * ud, value[1] * un]);
 };
-/** Q halves and W doubles the length, from a thirty-second to a whole bar and a half. */
+/** Q halves and W doubles the length, from a sixty-fourth to a whole bar and a half. */
 export const scaleLength = (abc: string, range: Range, by: 2 | 0.5): Edited | null => {
 	const [un, ud] = unitOf(abc);
 	return withLength(abc, range, (n, d) => {
 		const [nn, nd] = by === 2 ? [n * 2, d] : [n, d * 2];
 		const whole = (nn * un) / (nd * ud);
-		return whole < 1 / 32 || whole > 1.5 ? null : [nn, nd];
+		return whole < 1 / 64 || whole > 1.5 ? null : [nn, nd];
 	});
 };
 /** "." puts a dot on the length or takes it away (3/2 of it). */

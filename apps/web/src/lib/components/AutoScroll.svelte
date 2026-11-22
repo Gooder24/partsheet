@@ -42,23 +42,26 @@
 	onDestroy(stop);
 </script>
 
-<div class="posun" role="group" aria-label="Posun">
-	<button class="btn" aria-pressed={running} onclick={() => (running ? stop() : start())} title={running ? 'Zastaviť posun' : 'Posúvať pieseň'}>
-		{#if running}<Pause width="20" height="20" aria-hidden="true" />{:else}<Play width="20" height="20" aria-hidden="true" />{/if}
-		<small>Posun</small><b class="num">{prefs.scrollSpeed}</b>
-	</button>
-	{#if running}
+<button class="btn posun" aria-pressed={running} onclick={() => (running ? stop() : start())} title={running ? 'Zastaviť posun' : 'Posúvať pieseň'}>
+	{#if running}<Pause width="20" height="20" aria-hidden="true" />{:else}<Play width="20" height="20" aria-hidden="true" />{/if}
+	<small>Posun</small><b class="num">{prefs.scrollSpeed}</b>
+</button>
+<!-- while it runs the song scrolls away from the button above, so stop and speed stay at hand in the corner -->
+{#if running}
+	<div class="live" role="group" aria-label="Posun beží">
+		<button class="btn" onclick={stop} title="Zastaviť posun"><Pause width="20" height="20" aria-hidden="true" /><small>Posun</small><b class="num">{prefs.scrollSpeed}</b></button>
 		<button class="btn sq" onclick={() => speed(-1)} disabled={prefs.scrollSpeed <= 1} aria-label="Pomalší posun">−</button>
 		<button class="btn sq" onclick={() => speed(1)} disabled={prefs.scrollSpeed >= 5} aria-label="Rýchlejší posun">+</button>
-	{/if}
-</div>
+	</div>
+{/if}
 
 <style>
-	.posun { display: flex; align-items: center; gap: 8px; }
-	.posun > .btn:first-child { height: 48px; gap: 7px; }
-	.posun small { font-size: 14px; color: var(--sivy); }
-	.posun b { font: 800 22px/1 var(--display); }
-	.posun > .btn[aria-pressed='true'] { border-color: var(--toner); }
+	.btn.posun, .live > .btn:first-child { height: 48px; gap: 7px; }
+	small { font-size: 14px; color: var(--sivy); }
+	b { font: 800 22px/1 var(--display); }
+	.btn.posun[aria-pressed='true'] { border-color: var(--toner); }
+	.live { position: fixed; right: 16px; bottom: 16px; z-index: 30; display: flex; gap: 8px; padding: 8px;
+		background: var(--papier); border: 1.5px solid var(--linka); border-radius: 14px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
 </style>
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

@@ -18,7 +18,8 @@
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') open = false;
 		const t = e.target as HTMLElement;
-		if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
+		// a page that used the key itself (the notes editor's 1 to 7) has prevented it already
+		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
 		const m = MODES.find((x) => x.key === e.key);
 		if (m) { e.preventDefault(); open = false; goto(switchPath(page.url, m.id)); }
 	}

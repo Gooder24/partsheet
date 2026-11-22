@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The notes editor works on the staff with MuseScore's keys: click a note (or ← →), then ↑ ↓ a semitone, Ctrl ↑ ↓ an
-	// octave, a letter for another pitch, 3 to 7 for its length, 0 or Delete a rest. N starts note input, where letters
+	// octave, a letter for another pitch, 1 to 7 for its length, 0 or Delete a rest. N starts note input, where letters
 	// add notes after the picked one. The ABC text stays the source; it is hidden unless someone wants to type it.
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
@@ -66,7 +66,7 @@
 	const length = (k: keyof typeof DURATIONS) => { value = k; if (!typing) apply((a, r) => setLength(a, r!, DURATIONS[k])); };
 	const rest = () => (typing ? apply((a, r) => insertAfter(a, r, 'z', durationText(a, DURATIONS[value])), false) : apply((a, r) => restNote(a, r!)));
 	const LETTERS = [['C', 'c'], ['D', 'd'], ['E', 'e'], ['F', 'f'], ['G', 'g'], ['A', 'a'], ['H', 'b']] as const;
-	const LENGTHS = [['3', 'šestnástinová'], ['4', 'osminová'], ['5', 'štvrťová'], ['6', 'polová'], ['7', 'celá']] as const;
+	const LENGTHS = [['1', '1/64'], ['2', '1/32'], ['3', 'šestnástinová'], ['4', 'osminová'], ['5', 'štvrťová'], ['6', 'polová'], ['7', 'celá']] as const;
 	const MOVES = [
 		['o poltón vyššie', '↑', () => apply((a, r) => shiftNote(a, r!, 1))],
 		['o poltón nižšie', '↓', () => apply((a, r) => shiftNote(a, r!, -1))],
@@ -96,7 +96,9 @@
 		else if (k === 'Escape') run(() => { if (typing) typing = false; else range = null; });
 		else if (/^[a-g]$/i.test(k) && !e.shiftKey) run(() => pitch(k.toLowerCase()));
 		else if (k in DURATIONS) run(() => length(k as keyof typeof DURATIONS));
-		else if (k === '0' || k === 'Delete' || k === 'Backspace') run(rest);
+		else if (k === '0') run(rest);
+		// Delete turns the picked note into a rest in note input too, as in MuseScore
+		else if (k === 'Delete' || k === 'Backspace') run(() => apply((a, r) => restNote(a, r!)));
 		else if (k === '.') run(() => apply((a, r) => dotLength(a, r!)));
 		else if (k.toLowerCase() === 'q') run(() => apply((a, r) => scaleLength(a, r!, 0.5)));
 		else if (k.toLowerCase() === 'w') run(() => apply((a, r) => scaleLength(a, r!, 2)));
@@ -104,13 +106,17 @@
 		else if (k.toLowerCase() === 'n') run(() => (typing = !typing));
 	};
 	const onTempo = (e: Event) => {
-		const n = Number((e.currentTarget as HTMLInputElement).value);
+		// an empty field takes the tempo away; a number is kept within what a metronome has
+		const raw = (e.currentTarget as HTMLInputElement).value.trim();
+		const n = Math.min(300, Math.max(20, Math.round(Number(raw))));
 		remember();
-		text = setTempo(text, n >= 20 && n <= 300 ? n : null);
+		text = setTempo(text, raw && Number.isFinite(Number(raw)) ? n : null);
+		(e.currentTarget as HTMLInputElement).value = String(tempoOf(text) ?? '');
 	};
 </script>
 
-<svelte:window {onkeydown} onbeforeunload={(e) => { if (dirty && !saving) e.preventDefault(); }} />
+<!-- in the capture phase, so the keys 1 to 4 do not also switch the mode (ModeTab skips a prevented key) -->
+<svelte:window onkeydowncapture={onkeydown} onbeforeunload={(e) => { if (dirty && !saving) e.preventDefault(); }} />
 
 <div class="ned" class:with-text={showText}>
 	<div class="opts">
@@ -121,7 +127,7 @@
 
 		<div class="f"><span>Písanie nôt <kbd>N</kbd></span>
 			<button type="button" class="btn sm" aria-pressed={typing} onclick={() => (typing = !typing)}>{typing ? 'Zapnuté' : 'Vypnuté'}</button>
-			<p class="help">{typing ? 'Písmeno pridá notu za vybranú, 0 pomlčku, 3 až 7 zvolí dĺžku ďalších nôt.' : 'Písmeno zmení výšku vybranej noty, 3 až 7 jej dĺžku.'}</p>
+			<p class="help">{typing ? 'Písmeno pridá notu za vybranú, 0 pomlčku, 1 až 7 zvolí dĺžku ďalších nôt.' : 'Písmeno zmení výšku vybranej noty, 1 až 7 jej dĺžku.'}</p>
 		</div>
 
 		<div class="f"><span>Zápis ABC</span>
