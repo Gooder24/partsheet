@@ -1,5 +1,5 @@
 import { error, fail } from '@sveltejs/kit';
-import { song, libraryOrder } from '#lib/server/songs.ts';
+import { song, libraryOrder, anyPrivate } from '#lib/server/songs.ts';
 import { bookList, neighbours, type SongList } from '#lib/songList.ts';
 import { songbook } from '#lib/server/manager.ts';
 import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
@@ -19,7 +19,12 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik')), locals.user) : null;
 	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
 	// a song opened without a list (a link, the app's history) walks the whole library
-	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id) };
+	const walked = list && neighbours(list, s.id) ? list : null;
+	const around = neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id);
+	// a public song that names a private one (the songbook it walks, the song before or after it) is not kept either;
+	// "list" keeps the song's own copy, the one the phone downloaded for everyone
+	if (s.public && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': 'list' });
+	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: walked, around };
 };
 
 export const actions: Actions = {

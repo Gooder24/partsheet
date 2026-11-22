@@ -166,6 +166,11 @@ export function seesPrivate(viewer: Viewer) {
 	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE s.public = 0 AND ${seenBy(viewer)} LIMIT 1`);
 }
 
+/** Whether any of these songs is private. */
+export function anyPrivate(ids: number[]) {
+	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE public = 0 AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
+}
+
 export function offlineList(viewer: Viewer) {
 	return all<{ id: number; modified: string }>(`SELECT s.id, s.modified FROM songs s WHERE ${seenBy(viewer)} ORDER BY s.id`).map((r) => [r.id, r.modified] as const);
 }

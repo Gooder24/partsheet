@@ -52,15 +52,13 @@ async function fromShell(request: Request) {
 	return res;
 }
 
+// the pages the download keeps up to date for everyone (download() below)
+const DOWNLOADED = /^\/(chords|lyrics)(\/song\/\d+(\/__data\.json)?)?$|^\/(library|search)\.json$/;
 const songOf = (path: string) => /\/song\/(\d+)(\/|$)/.exec(path)?.[1];
 
-/** Drops every kept page of these songs: their modes, their data, their notes editors. */
-async function forget(cache: Cache, ids: Set<string>) {
-	if (!ids.size) return;
-	for (const r of await cache.keys()) {
-		const id = songOf(new URL(r.url).pathname);
-		if (id && ids.has(id)) await cache.delete(r);
-	}
+/** Drops every kept page of a song: its modes, their data, its notes editor. */
+async function forget(cache: Cache, id: string) {
+	for (const r of await cache.keys()) if (songOf(new URL(r.url).pathname) === id) await cache.delete(r);
 }
 
 async function networkFirst(request: Request) {
@@ -73,13 +71,15 @@ async function networkFirst(request: Request) {
 		if (res.status >= 500) throw new Error(`${res.status}`);
 		// a page with a private song (it says x-partsheet-private) is not kept, and every copy of the song from when it
 		// was public goes away
-		if (res.headers.has('x-partsheet-private')) {
-			const id = songOf(new URL(request.url).pathname);
-			// a list someone gets with their private songs: the kept one, as everyone sees it, is brought up to date
-			if (id) await forget(cache, new Set([id]));
-			else sync(true);
-		}
-		else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
+		const mark = res.headers.get('x-partsheet-private');
+		const id = songOf(new URL(request.url).pathname);
+		if (mark === '1' && id) await forget(cache, id);
+		else if (mark) {
+			// a page that names a private song among others (a list, a search, a songbook, the song next to it): its kept
+			// copy goes, except the ones the download keeps for everyone, which it brings up to date now
+			if (!DOWNLOADED.test(key)) await cache.delete(key);
+			sync(true);
+		} else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
 		return res;
 	});
 	const fallback = async () => (await pageFallback(request)) ?? offlinePage(request);
@@ -157,13 +157,21 @@ async function download() {
 	const known = new Map<number, string>(before ? (await before.json()).songs : []);
 	const ids = new Set(list.songs.map(([id]) => id));
 
+	// a song no longer in the list (deleted, or made private) may still be named on any kept page: a list, a search,
+	// a songbook, the song next to it; the phone's copy is then built again, as after a new build
+	const gone = [...known.keys()].filter((id) => !ids.has(id));
+	if (gone.length) for (const r of await cache.keys()) await cache.delete(r);
+	// before the first download finished nobody knows what left the list: the pages opened by hand go, and the
+	// downloaded pages of songs no longer listed; the download's own pages stay, so a weak signal still gets there
+	if (!before) for (const r of await cache.keys()) {
+		const path = keyOf(r.url);
+		const id = songOf(path);
+		if (!DOWNLOADED.test(path) || (id && !ids.has(Number(id)))) await cache.delete(r);
+	}
 	const todo: number[] = [];
 	for (const [id, modified] of list.songs) {
-		if (known.get(id) !== modified || !(await cache.match(`/chords/song/${id}/__data.json`))) todo.push(id);
+		if (gone.length || known.get(id) !== modified || !(await cache.match(`/chords/song/${id}/__data.json`))) todo.push(id);
 	}
-	// a song no longer in the list (deleted, or made private) goes with all its pages, also the ones opened by hand
-	const gone = [...known.keys()].filter((id) => !ids.has(id));
-	await forget(cache, new Set(gone.map(String)));
 
 	status.total = list.songs.length;
 	status.saved = status.total - todo.length;
@@ -172,7 +180,7 @@ async function download() {
 	await report();
 
 	// the libraries and the search index list every song, so they are fetched whenever anything changed or they are missing
-	if (todo.length || gone.length || !(await cache.match(INDEX))) {
+	if (todo.length || !(await cache.match(INDEX))) {
 		for (const m of MODES) await get(`/${m}`);
 		await get('/library.json');
 		await get(INDEX);
