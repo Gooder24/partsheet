@@ -158,12 +158,11 @@ async function download() {
 	const ids = new Set(list.songs.map(([id]) => id));
 
 	// a song no longer in the list (deleted, or made private) may still be named on any kept page: a list, a search,
-	// a songbook, the song next to it; the phone's copy is then built again, as after a new build
+	// a songbook, the song next to it. Its pages and the pages opened by hand go, and every song is fetched again over
+	// its kept copy, so the phone can still be used offline while that runs. Before the first download finished nobody
+	// knows what left the list, so the same cleaning.
 	const gone = [...known.keys()].filter((id) => !ids.has(id));
-	if (gone.length) for (const r of await cache.keys()) await cache.delete(r);
-	// before the first download finished nobody knows what left the list: the pages opened by hand go, and the
-	// downloaded pages of songs no longer listed; the download's own pages stay, so a weak signal still gets there
-	if (!before) for (const r of await cache.keys()) {
+	if (gone.length || !before) for (const r of await cache.keys()) {
 		const path = keyOf(r.url);
 		const id = songOf(path);
 		if (!DOWNLOADED.test(path) || (id && !ids.has(Number(id)))) await cache.delete(r);
