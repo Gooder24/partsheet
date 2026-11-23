@@ -11,6 +11,10 @@ const SHELL = `shell-${version}`;
 const PAGES = `pages-${version}`;
 // a slow network waits this long before a kept copy is shown instead
 const PATIENCE = 4000;
+// after the network failed or ran out of patience, pages come from the phone at once for this long: the start
+// from "/" waits once, not again on the library it redirects to (and again on that page's data)
+const NO_SIGNAL = 30 * 1000;
+let noSignalUntil = 0;
 // how often an open app checks for changed songs
 const RESYNC = 30 * 60 * 1000;
 const MODES = ['chords', 'lyrics'];
@@ -58,21 +62,29 @@ async function networkFirst(request: Request) {
 	const kept = await cache.match(key);
 	// a 5xx (the server or its tunnel is down) counts as no signal; a page wins only once all of it has arrived,
 	// a weak signal can send the headers and then stall
+	let arrived = false;
 	const fresh = fetch(request).then(async (res) => {
 		if (res.status >= 500) throw new Error(`${res.status}`);
 		if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
+		arrived = true;
+		noSignalUntil = 0;
 		return res;
 	});
+	const noSignal = () => {
+		if (!arrived) noSignalUntil = Date.now() + NO_SIGNAL;
+	};
+	fresh.catch(noSignal);
+	const patience = () => new Promise<void>((resolve) => setTimeout(resolve, Date.now() < noSignalUntil ? 0 : PATIENCE));
 	const fallback = async () => (await pageFallback(request)) ?? offlinePage(request);
 	if (!kept) {
 		// the app starts at "/", which is never kept (it only redirects), and goes on to a library: a weak signal
 		// must hold neither
 		const path = new URL(request.url).pathname;
 		if (request.mode !== 'navigate' || (path !== '/' && !MODES.includes(path.slice(1)))) return fresh.catch(fallback);
-		const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(fallback()), PATIENCE));
+		const slow = patience().then(() => (noSignal(), fallback()));
 		return Promise.race([fresh.catch(fallback), slow]);
 	}
-	const slow = new Promise<Response>((resolve) => setTimeout(() => resolve(kept), PATIENCE));
+	const slow = patience().then(() => (noSignal(), kept));
 	return Promise.race([fresh.catch(() => kept), slow]);
 }
 
