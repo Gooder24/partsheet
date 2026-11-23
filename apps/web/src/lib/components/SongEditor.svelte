@@ -44,6 +44,16 @@
 	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Na kontrolu', 'vidí ju každý, ešte nie je hotová'],
 		['private', 'Súkromná', 'vidíš ju len ty a správca']] as const;
 	const seenAt = $derived(SEEN.findIndex(([v]) => v === visibility));
+	// a radio group: Tab reaches the picked stop (or the first), ← → ↑ ↓ pick the one next to it
+	const arrows = <T,>(values: readonly T[], at: number, set: (v: T) => void) => (e: KeyboardEvent) => {
+		const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+		if (!by) return;
+		e.preventDefault();
+		const i = ((at < 0 ? (by > 0 ? -1 : 0) : at) + by + values.length) % values.length;
+		set(values[i]);
+		((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')[i])?.focus();
+	};
+	const levelAt = $derived(LEVELS.findIndex(([l]) => l === difficulty));
 	const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 	// a tag is picked from the ones that exist: typed and Enter, or chosen from the list the field offers
 	const addTag = () => {
@@ -78,9 +88,10 @@
 		</div>
 		<div class="f">
 			<span>Obtiažnosť</span>
-			<div class="seg dseg" role="radiogroup" aria-label="Obtiažnosť">
-				{#each LEVELS as [level, word]}
-					<button type="button" role="radio" aria-checked={difficulty === level} class="d-{level}"
+			<div class="seg dseg" role="radiogroup" aria-label="Obtiažnosť" tabindex="-1"
+				onkeydown={arrows(LEVELS.map(([l]) => l), levelAt, (l) => (difficulty = l))}>
+				{#each LEVELS as [level, word], i}
+					<button type="button" role="radio" aria-checked={difficulty === level} tabindex={i === Math.max(levelAt, 0) ? 0 : -1} class="d-{level}"
 						onclick={() => (difficulty = difficulty === level ? null : level)}><Difficulty {level} />{word}</button>
 				{/each}
 			</div>
@@ -114,10 +125,11 @@
 		<label class="f"><span>YouTube</span><input name="youtube" bind:value={youtube} maxlength="300" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url" /></label>
 		<div class="f">
 			<span>Viditeľnosť</span>
-			<div class="seg vis" role="radiogroup" aria-label="Viditeľnosť" style:--at={seenAt}>
+			<div class="seg vis" role="radiogroup" aria-label="Viditeľnosť" style:--at={seenAt} tabindex="-1"
+				onkeydown={arrows(SEEN.map(([v]) => v), seenAt, (v) => (visibility = v))}>
 				<i aria-hidden="true"></i>
-				{#each SEEN as [v, word]}
-					<button type="button" role="radio" aria-checked={visibility === v} onclick={() => (visibility = v)}>{word}</button>
+				{#each SEEN as [v, word], i}
+					<button type="button" role="radio" aria-checked={visibility === v} tabindex={i === seenAt ? 0 : -1} onclick={() => (visibility = v)}>{word}</button>
 				{/each}
 			</div>
 			<input type="hidden" name="visibility" value={visibility} />

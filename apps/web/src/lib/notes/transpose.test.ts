@@ -34,3 +34,11 @@ describe('partAbc spelling', () => {
 		expect(partAbc(tune('Dm', 'A2 ^C2 D2 |'), 9)).toBe(tune('Bm', 'f2 ^A2 B2 |'));
 	});
 });
+
+describe('partAbc in concert pitch', () => {
+	it('keeps the key as written (Gb is not respelled F# with the notes left behind)', () => {
+		const t = tune('Gb', 'G2 A2 B2 c2 |');
+		expect(partAbc(t, 0)).toBe(t);
+		expect(partAbc(tune('Ebm', 'E2 G2 |'), 0, 'bass')).toBe(tune('Ebm clef=bass', 'E2 G2 |'));
+	});
+});

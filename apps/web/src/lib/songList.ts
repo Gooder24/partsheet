@@ -14,6 +14,11 @@ export function rememberList(list: SongList) {
 	try { sessionStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private mode without storage: no Ďalej */ }
 }
 
+/** Signing out forgets the list: it may name the person's private songs. */
+export function forgetList() {
+	try { sessionStorage.removeItem(KEY); } catch { /* no storage, nothing kept */ }
+}
+
 export function recalledList(): SongList | null {
 	try {
 		const list: SongList | null = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');

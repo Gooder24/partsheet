@@ -5,6 +5,7 @@
 	import SongRow from '#lib/components/SongRow.svelte';
 	import { LIST_PARTS, saveHide, type ListPart } from '#lib/listParts.ts';
 	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
+	import { forgetList } from '#lib/songList.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -27,7 +28,7 @@
 		<h3>Účet</h3>
 		{#if page.data.user}
 			<p class="sub">Prihlásený ako {page.data.user.name}. Môžeš pridávať piesne a upravovať tie svoje, správca všetky.</p>
-			<form method="POST" action="/odhlasenie"><button class="btn">Odhlásiť</button></form>
+			<form method="POST" action="/odhlasenie" onsubmit={forgetList}><button class="btn">Odhlásiť</button></form>
 		{:else}
 			<p class="sub">Prihlás sa menom a heslom zo spevnik.mustangy.sk a môžeš pridávať a upravovať piesne.</p>
 			<a class="btn pri" href="/prihlasenie?spat=/nastavenia">Prihlásiť</a>

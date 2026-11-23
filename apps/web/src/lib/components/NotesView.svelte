@@ -19,11 +19,18 @@
 	const tempo = $derived(tempoOf(notes.abc));
 	const bars = $derived((notes.abc.match(/\|/g) ?? []).length);
 	const pick = (id: string) => { prefs.part = id; savePrefs(); };
+	// on a phone the chips are one row that scrolls sideways: the picked one is brought into it
+	let row = $state<HTMLDivElement>();
+	$effect(() => {
+		void part.id;
+		const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+		if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 18);
+	});
 	// "2026-11-22 12:30:00" as "22. 11. 2026"
 	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
 </script>
 
-<div class="parts" role="group" aria-label="Part pre nástroj">
+<div class="parts" role="group" aria-label="Part pre nástroj" bind:this={row}>
 	{#each PARTS as p (p.id)}
 		{@const Icon = PART_ICONS[p.id]}
 		<button type="button" class="chip part" aria-pressed={p.id === part.id} onclick={() => pick(p.id)}>
@@ -58,8 +65,8 @@
 	.say b { color: var(--toner); }
 	.foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--linka); margin-top: 18px; padding-top: 14px; }
 	@media (max-width: 900px) {
-		/* one row that scrolls sideways, the picked part first in the list it came from */
-		.parts { flex-wrap: nowrap; overflow-x: auto; margin-inline: -18px; padding: 0 18px 4px; scrollbar-width: none; }
+		/* one row that scrolls sideways, scrolled to the picked part; room above and below for the focus ring */
+		.parts { flex-wrap: nowrap; overflow-x: auto; margin: -2px -18px 4px; padding: 6px 18px; scrollbar-width: none; }
 		.chip.part { flex: none; }
 	}
 </style>

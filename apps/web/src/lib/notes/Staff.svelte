@@ -26,7 +26,7 @@
 			...(onpick && { selectTypes: ['note'], selectionColor: '#1D5DAE', clickListener: (el) => { if (el.startChar != null && el.endChar != null) onpick({ start: el.startChar, end: el.endChar }); } })
 		});
 		// abcjs marks the clicked note itself; after an edit redraws the tune, the note is marked again from its range
-		if (selected) (tune?.engraver as { rangeHighlight?: (a: number, b: number) => void } | undefined)?.rangeHighlight?.(selected.start, selected.end - 1);
+		if (selected) (tune?.engraver as { rangeHighlight?: (a: number, b: number) => void } | undefined)?.rangeHighlight?.(selected.start, selected.end);
 	});
 </script>
 

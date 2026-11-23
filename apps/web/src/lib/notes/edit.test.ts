@@ -147,3 +147,15 @@ describe('editing without the text (MuseScore keys)', () => {
 		expect(TEMPOS.map(tempoRange)).toEqual(['do 69', '70–89', '90–109', '110–129', 'od 130']);
 	});
 });
+
+describe('review fixes (Gemini 4 Neon, PR #5)', () => {
+	it('keys with five or more sharps in minor keep their sharps', () => {
+		// G#m has F# C# G# D# A#: ↑ on its A (A#) is B, not A#'s neighbour in c mol
+		const c = tune('A2 |', 'G#m');
+		expect(shiftNote(c, at(c, 'A2'), 1).abc).toContain('\nB2 |');
+	});
+	it('removing the last note leaves nothing picked', () => {
+		const c = tune('C2 |');
+		expect(removeItem(c, at(c, 'C2'))?.range).toBeNull();
+	});
+});

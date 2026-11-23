@@ -17,7 +17,8 @@
 
 	function step(t: number) {
 		if (!running) return;
-		carry += ((t - (last || t)) / 1000) * PX[prefs.scrollSpeed - 1];
+		// a tab in the background or a locked screen sends no frames; the song goes on from where it was, not with a jump
+		carry += (Math.min(t - (last || t), 100) / 1000) * PX[prefs.scrollSpeed - 1];
 		last = t;
 		const whole = Math.floor(carry);
 		if (whole) { window.scrollBy(0, whole); carry -= whole; }
@@ -49,7 +50,7 @@
 <!-- while it runs the song scrolls away from the button above, so stop and speed stay at hand in the corner -->
 {#if running}
 	<div class="live" role="group" aria-label="Posun beží">
-		<button class="btn" onclick={stop} title="Zastaviť posun"><Pause width="20" height="20" aria-hidden="true" /><small>Posun</small><b class="num">{prefs.scrollSpeed}</b></button>
+		<button class="btn" onclick={stop} title="Zastaviť posun" aria-label="Posun {prefs.scrollSpeed}, zastaviť"><Pause width="20" height="20" aria-hidden="true" /><small>Posun</small><b class="num">{prefs.scrollSpeed}</b></button>
 		<button class="btn sq" onclick={() => speed(-1)} disabled={prefs.scrollSpeed <= 1} aria-label="Pomalší posun">−</button>
 		<button class="btn sq" onclick={() => speed(1)} disabled={prefs.scrollSpeed >= 5} aria-label="Rýchlejší posun">+</button>
 	</div>

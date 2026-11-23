@@ -45,9 +45,9 @@ const FLAT_MAJORS = new Set([5, 10, 3, 8, 1]);
 
 /** "Dm" (the ABC K: field) moved by semitones, in words as a Slovak musician says it: "e mol", "B dur". */
 export function keyName(abcKey: string, by = 0): string {
-	const m = /^([A-G])([#b]?)(m?)/.exec(abcKey.trim());
+	const m = /^([A-G])([#b]?)(m(?!aj|ix)|min)?/.exec(abcKey.trim());
 	if (!m) return abcKey;
-	const minor = m[3] === 'm';
+	const minor = !!m[3];
 	const pc = (((PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + by) % 12) + 12) % 12;
 	// spell by the key signature this key has: a minor key spells like its relative major
 	const major = minor ? (pc + 3) % 12 : pc;

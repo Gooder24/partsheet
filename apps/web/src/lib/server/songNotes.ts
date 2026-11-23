@@ -18,6 +18,9 @@ const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratisl
 
 export const notesOf = (songId: number): Notes | null => read()[songId] ?? null;
 
+/** When each song's notes last changed: the offline list counts it as a change of the song (its tempo is on its pages). */
+export const notesChanged = (): Map<number, string> => new Map(Object.entries(read()).map(([id, n]) => [Number(id), n.at]));
+
 /** Each song whose notes give a tempo, with its beats a minute: what the library's Tempo filter sorts by. */
 export const tempos = (): Map<number, number> =>
 	new Map(Object.entries(read()).flatMap(([id, n]) => { const t = tempoOf(n.abc); return t ? [[Number(id), t] as const] : []; }));
