@@ -9,7 +9,7 @@ export const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, 
 export const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const ORDER = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
 const KEY_FIFTHS: Record<string, number> = {
-	C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7
+	C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, 'G#': 8, 'D#': 9, 'A#': 10, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7
 };
 // a note: accidental, letter, octave marks, then its length
 export const NOTE = /(\^\^|\^|__|_|=)?([A-Ga-g])([,']*)(\d*(?:\/+\d*)?)/g;
@@ -324,7 +324,8 @@ export function insertAfter(abc: string, range: Range | null, what: string, len:
 }
 
 /** Ctrl Delete: the note or rest goes away with its tie; the one after it (or before) is picked. */
-export function removeItem(abc: string, range: Range): Edited | null {
+/** Ctrl Delete leaves nothing picked when the last note went. */
+export function removeItem(abc: string, range: Range): { abc: string; range: Range | null } | null {
 	const items = itemsOf(abc);
 	const i = itemIn(items, range);
 	if (i < 0) return null;
@@ -334,7 +335,7 @@ export function removeItem(abc: string, range: Range): Edited | null {
 	const out = abc.slice(0, t.at) + abc.slice(end);
 	const left = itemsOf(out);
 	const next = left.find((x) => x.at >= t.at) ?? left.at(-1);
-	return { abc: out, range: next ? rangeOf(next) : { start: t.at, end: t.at } };
+	return { abc: out, range: next ? rangeOf(next) : null };
 }
 
 /** The tempo in beats a minute from Q: ("1/4=144" or "144"), null without one. */

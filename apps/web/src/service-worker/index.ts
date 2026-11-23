@@ -78,13 +78,18 @@ async function networkFirst(request: Request) {
 		// was public goes away
 		const mark = res.headers.get('x-partsheet-private');
 		const id = songOf(new URL(request.url).pathname);
-		if (mark === '1' && id) await forget(cache, id);
-		else if (mark) {
+		// a song that is private now, or gone for whoever asks (deleted, or made private elsewhere: 404): every kept page
+		// of it goes, and the download brings the lists and the search that still name it up to date
+		if ((mark === '1' || res.status === 404 || res.status === 410) && id) {
+			await forget(cache, id);
+			sync(true);
+		} else if (mark) {
 			// a page that names a private song among others (a list, a search, a songbook, the song next to it): its kept
 			// copy goes, except the ones the download keeps for everyone, which it brings up to date now
 			if (!DOWNLOADED.test(key)) await cache.delete(key);
 			sync(true);
 		} else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
+		else if (res.status === 404 || res.status === 410) await cache.delete(key);
 		arrived = true;
 		noSignalUntil = 0;
 		return res;
@@ -136,8 +141,8 @@ self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const url = new URL(request.url);
 	if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === LIST) return;
-	// signing in and editing need the server; a kept copy would show an old form
-	if (/\/(upravit|nova|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
+	if (/\/(upravit|noty|nova|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	if (precached.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) event.respondWith(fromShell(request));
 	else event.respondWith(networkFirst(request));
 });
@@ -191,7 +196,7 @@ async function download() {
 	await report();
 
 	// the libraries and the search index list every song, so they are fetched whenever anything changed or they are missing
-	if (todo.length || !(await cache.match(INDEX))) {
+	if (todo.length || gone.length || !(await cache.match(INDEX))) {
 		for (const m of MODES) await get(`/${m}`);
 		await get('/library.json');
 		await get(INDEX);

@@ -2,7 +2,7 @@
 	// The notes editor works on the staff with MuseScore's keys: click a note (or ← →), then ↑ ↓ a semitone, Ctrl ↑ ↓ an
 	// octave, a letter for another pitch, 1 to 7 for its length, 0 or Delete a rest. N starts note input, where letters
 	// add notes after the picked one. The ABC text stays the source; it is hidden unless someone wants to type it.
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import Staff from '#lib/notes/Staff.svelte';
 	import {
@@ -40,7 +40,7 @@
 		range = r;
 		if (r && showText) area?.setSelectionRange(r.start, r.end);
 	};
-	const apply = (edit: (abc: string, r: Range | null) => Edited | null, needsPick = true) => {
+	const apply = (edit: (abc: string, r: Range | null) => { abc: string; range: Range | null } | null, needsPick = true) => {
 		if (needsPick && !range) return;
 		const out = edit(text, range);
 		if (!out) return;
@@ -76,7 +76,14 @@
 
 	const onkeydown = (e: KeyboardEvent) => {
 		const ctrl = e.ctrlKey || e.metaKey;
-		if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); return; }
+		if (ctrl && e.key.toLowerCase() === 's') {
+			e.preventDefault();
+			// a tempo typed and not left yet is saved too
+			if (tempoBox && document.activeElement === tempoBox) commitTempo(tempoBox);
+			flushSync();
+			form.requestSubmit();
+			return;
+		}
 		// typing in the ABC text, the tempo or anywhere else is left alone
 		if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || e.altKey) return;
 		const k = e.key;
@@ -91,8 +98,8 @@
 		}
 		if (k === 'ArrowLeft') run(() => show(neighbour(text, range, -1)));
 		else if (k === 'ArrowRight') run(() => show(neighbour(text, range, 1)));
-		else if (k === 'ArrowUp' && range) run(MOVES[0][2]);
-		else if (k === 'ArrowDown' && range) run(MOVES[1][2]);
+		else if (k === 'ArrowUp' && picked) run(MOVES[0][2]);
+		else if (k === 'ArrowDown' && picked) run(MOVES[1][2]);
 		else if (k === 'Escape') run(() => { if (typing) typing = false; else range = null; });
 		else if (/^[a-g]$/i.test(k) && !e.shiftKey) run(() => pitch(k.toLowerCase()));
 		else if (k in DURATIONS) run(() => length(k as keyof typeof DURATIONS));
@@ -105,13 +112,20 @@
 		else if (k.toLowerCase() === 'r') run(() => apply(repeat));
 		else if (k.toLowerCase() === 'n') run(() => (typing = !typing));
 	};
-	const onTempo = (e: Event) => {
+	let tempoBox = $state<HTMLInputElement>();
+	const commitTempo = (box: HTMLInputElement) => {
 		// an empty field takes the tempo away; a number is kept within what a metronome has
-		const raw = (e.currentTarget as HTMLInputElement).value.trim();
+		const raw = box.value.trim();
 		const n = Math.min(300, Math.max(20, Math.round(Number(raw))));
-		remember();
-		text = setTempo(text, raw && Number.isFinite(Number(raw)) ? n : null);
-		(e.currentTarget as HTMLInputElement).value = String(tempoOf(text) ?? '');
+		const out = setTempo(text, raw && Number.isFinite(Number(raw)) ? n : null);
+		if (out !== text) {
+			remember();
+			// Q: is above K:, before every note, so the picked note moves by what the line grew or shrank
+			const by = out.length - text.length;
+			text = out;
+			if (range) range = { start: range.start + by, end: range.end + by };
+		}
+		box.value = String(tempoOf(text) ?? '');
 	};
 </script>
 
@@ -121,12 +135,12 @@
 <div class="ned" class:with-text={showText}>
 	<div class="opts">
 		<label class="f"><span>Tempo</span>
-			<span class="tempo"><input type="number" min="20" max="300" step="1" inputmode="numeric" value={tempo ?? ''} onchange={onTempo} aria-describedby="tempo-word" />
+			<span class="tempo"><input type="number" min="20" max="300" step="1" inputmode="numeric" value={tempo ?? ''} bind:this={tempoBox} onchange={(e) => commitTempo(e.currentTarget)} aria-describedby="tempo-word" />
 				<span class="when" id="tempo-word">{tempo ? `úderov za minútu, ${tempoBand(tempo).label}` : 'bez tempa'}</span></span>
 		</label>
 
-		<div class="f"><span>Písanie nôt <kbd>N</kbd></span>
-			<button type="button" class="btn sm" aria-pressed={typing} onclick={() => (typing = !typing)}>{typing ? 'Zapnuté' : 'Vypnuté'}</button>
+		<div class="f"><span id="typing-name">Písanie nôt <kbd>N</kbd></span>
+			<button type="button" class="btn sm" aria-pressed={typing} aria-labelledby="typing-name" onclick={() => (typing = !typing)}>{typing ? 'Zapnuté' : 'Vypnuté'}</button>
 			<p class="help">{typing ? 'Písmeno pridá notu za vybranú, 0 pomlčku, 1 až 7 zvolí dĺžku ďalších nôt.' : 'Písmeno zmení výšku vybranej noty, 1 až 7 jej dĺžku.'}</p>
 		</div>
 

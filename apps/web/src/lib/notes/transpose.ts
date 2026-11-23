@@ -46,9 +46,10 @@ export function partAbc(abc: string, by: number, clef: 'treble' | 'bass' = 'treb
 			if (head?.[1] === 'K') {
 				const field = head[2].replace(/\s*clef=\S+/, '');
 				sig = signature(fifthsOf(field));
-				const moved = moveKey(field, by);
+				// a part in concert pitch keeps the key as written (Gb stays Gb, not F#)
+				const moved = by ? moveKey(field, by) : { field, fifths: fifthsOf(field) };
 				newSig = signature(moved.fifths);
-				steps = letterSteps(field, moved.field, by);
+				steps = by ? letterSteps(field, moved.field, by) : 0;
 				return 'K:' + moved.field + (clef === 'bass' ? ' clef=bass' : '');
 			}
 			if (head || line.startsWith('%') || !by) return line;

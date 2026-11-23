@@ -25,3 +25,11 @@ describe('defaultPart', () => {
 		expect(partOf('nic').id).toBe('spev');
 	});
 });
+
+describe('keyName with modes', () => {
+	it('reads maj and mix as major, min as minor', () => {
+		expect(keyName('Cmaj')).toBe('C dur');
+		expect(keyName('Gmix')).toBe('G dur');
+		expect(keyName('Amin')).toBe('a mol');
+	});
+});
