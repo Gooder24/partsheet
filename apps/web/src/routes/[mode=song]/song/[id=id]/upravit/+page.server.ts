@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
-import { cleanEdit, ownerOf, saveSong } from '#lib/server/edit.ts';
+import { cleanEdit, editChoices, ownerOf, saveSong } from '#lib/server/edit.ts';
 import { song } from '#lib/server/songs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,16 +10,22 @@ function allowed(locals: App.Locals, url: URL, id: number) {
 	return locals.user;
 }
 
-export const load: PageServerLoad = ({ params, locals, url }) => {
-	const s = song(params.id);
+export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
+	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
+	// not kept in the phone, as the song page (service-worker/index.ts)
+	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	allowed(locals, url, s.id);
-	return { song: { id: s.id, title: s.title, artist: s.artist, content: s.content, needsReview: s.needsReview } };
+	return {
+		id: s.id, category: s.category, choices: editChoices(),
+		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
+			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
+	};
 };
 
 export const actions: Actions = {
 	default: async ({ params, locals, url, request }) => {
-		if (!song(params.id)) error(404, 'Takú pieseň nemáme.');
+		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
 		const edit = cleanEdit(await request.formData());
 		if (typeof edit === 'string') return fail(400, { error: edit });

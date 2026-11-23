@@ -178,8 +178,10 @@ const songs = [...live, ...extra].map((s) => {
   }
   return {
     id, title: s.title, artist: s.artist, content: s.content, capo: s.capo, capo_alt: s.capo_alt, owner: s.owner?.username ?? null,
-    tags, instruments: s.instruments, category: category.id, is_public: 1, is_nsfw: old?.is_nsfw ?? 0, is_fixed: (s.fixed ?? !unfinished.has(id)) ? 1 : 0,
-    youtube_link: old?.youtube_link ?? null, views: s.views ?? visible.get(id), create_date: state[id].created, modified_date: state[id].modified
+    tags, instruments: s.instruments, category: category.id, is_public: given && 'is_public' in given ? given.is_public : 1, is_fixed: (s.fixed ?? !unfinished.has(id)) ? 1 : 0,
+    // what Partsheet's editor set in local-songs.json wins over the dump here too
+    is_nsfw: given && 'is_nsfw' in given ? given.is_nsfw : (old?.is_nsfw ?? 0),
+    youtube_link: given && 'youtube_link' in given ? given.youtube_link : (old?.youtube_link ?? null), views: s.views ?? visible.get(id), create_date: state[id].created, modified_date: state[id].modified
   };
 });
 const kept = new Set(songs.map((s) => s.id));

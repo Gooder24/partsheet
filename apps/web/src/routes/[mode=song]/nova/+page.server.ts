@@ -1,10 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { cleanEdit, saveSong } from '#lib/server/edit.ts';
+import { cleanEdit, editChoices, saveSong } from '#lib/server/edit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // anyone signed in may add a song; it is theirs to edit afterwards
 export const load: PageServerLoad = ({ locals, url }) => {
 	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
+	return { choices: editChoices(), category: process.env.SPEVNIK_CATEGORY ?? 'Duchovné' };
 };
 
 export const actions: Actions = {
