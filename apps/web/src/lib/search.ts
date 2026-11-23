@@ -1,6 +1,7 @@
 // Library search shared by the server and the phone. The server asks SQLite (songs_fts); without a signal the phone
 // runs searchOffline over its kept copy of the songbook, so both have to read the words and filters the same way.
 import type { LibraryPage, SearchIndex, Segment } from './server/songs.ts';
+import { tempoBand } from './notes/tempo.ts';
 
 // search ignores case and diacritics, the same way FTS5's unicode61 tokenizer does
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -14,11 +15,11 @@ export function matchedLine(lyrics: string, terms: string[]): Segment[] | null {
 	return line.split(/(\s+)/).map((t) => ({ t, hit: /\S/.test(t) && terms.some((term) => fold(t).replace(/[^\p{L}\p{N}]/gu, '').startsWith(term)) }));
 }
 
-/** What the library is narrowed to besides the search words: one tag, one difficulty, one instrument. */
-export type Filter = { tag: string; difficulty: string; instrument: string };
-export const NO_FILTER: Filter = { tag: '', difficulty: '', instrument: '' };
+/** What the library is narrowed to besides the search words: one tag, one difficulty, one instrument, one tempo band. */
+export type Filter = { tag: string; difficulty: string; instrument: string; tempo: string };
+export const NO_FILTER: Filter = { tag: '', difficulty: '', instrument: '', tempo: '' };
 export const filterOf = (p: URLSearchParams): Filter => ({
-	tag: p.get('tag') ?? '', difficulty: p.get('obtiaznost') ?? '', instrument: p.get('nastroj') ?? ''
+	tag: p.get('tag') ?? '', difficulty: p.get('obtiaznost') ?? '', instrument: p.get('nastroj') ?? '', tempo: p.get('tempo') ?? ''
 });
 
 type Indexed = SearchIndex['songs'][number];
@@ -41,7 +42,8 @@ export function searchOffline(index: SearchIndex, url: URL): LibraryPage {
 		terms.every((t) => words(s).some((w) => w.startsWith(t)))
 		&& (!filter.tag || s.tags.some((t) => t.name === filter.tag))
 		&& (!filter.difficulty || s.difficulty === filter.difficulty)
-		&& (!filter.instrument || s.instruments.includes(filter.instrument)));
+		&& (!filter.instrument || s.instruments.includes(filter.instrument))
+		&& (!filter.tempo || (!!s.tempo && tempoBand(s.tempo).id === filter.tempo)));
 	return {
 		q, filter, search: url.search, total: found.length,
 		songs: found.map(({ lyrics, ...s }) => ({ ...s, line: terms.length ? matchedLine(lyrics, terms) : null })),

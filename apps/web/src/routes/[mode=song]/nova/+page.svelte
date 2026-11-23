@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
-	import SongEditor from '#lib/components/SongEditor.svelte';
+	import SongEditor, { NEW_SONG } from '#lib/components/SongEditor.svelte';
 	import type { PageProps } from './$types';
 
-	let { form, params }: PageProps = $props();
+	let { data, form, params }: PageProps = $props();
 </script>
 
 <svelte:head><title>Nová pieseň, Partsheet</title></svelte:head>
@@ -12,5 +12,5 @@
 <main class="edit">
 	<h2>Nová pieseň</h2>
 	<p class="when">Pieseň bude hneď v Partsheete, v kategórii Duchovné. Na spevnik.mustangy.sk sa neprenesie.</p>
-	<SongEditor song={{ title: '', artist: null, content: '', needsReview: false }} error={form?.error} cancel="/{params.mode}" />
+	<SongEditor song={NEW_SONG} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}" />
 </main>

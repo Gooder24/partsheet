@@ -1,29 +1,38 @@
 import { error, fail } from '@sveltejs/kit';
-import { song, libraryOrder } from '#lib/server/songs.ts';
+import { song, libraryOrder, anyPrivate } from '#lib/server/songs.ts';
 import { bookList, neighbours, type SongList } from '#lib/songList.ts';
 import { songbook } from '#lib/server/manager.ts';
 import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
 import { canEdit } from '#lib/server/auth.ts';
 import { ownerOf } from '#lib/server/edit.ts';
 import { keyOf, normalSteps } from '#lib/key.ts';
+import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
+import { defaultPart } from '#lib/notes/parts.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params, url, locals }) => {
-	const s = song(params.id);
+export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
+	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
+	// a private song is not kept in the phone (service-worker/index.ts), so it does not outlast a sign-out there
+	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script
-	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik'))) : null;
+	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik')), locals.user) : null;
 	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
 	// a song opened without a list (a link, the app's history) walks the whole library
-	return { song: s, editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: list && neighbours(list, s.id) ? list : null, around: neighbours(list ?? { q: '', songs: libraryOrder() }, s.id) ?? neighbours({ q: '', songs: libraryOrder() }, s.id) };
+	const walked = list && neighbours(list, s.id) ? list : null;
+	const around = neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id);
+	// a public song that names a private one (the songbook it walks, the song before or after it) is not kept either;
+	// "list" keeps the song's own copy, the one the phone downloaded for everyone
+	if (s.public && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': 'list' });
+	return { song: s, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable: canEdit(locals.user, ownerOf(s.id)), signedIn: !!locals.user, list: walked, around };
 };
 
 export const actions: Actions = {
 	// the songbook's owner (or an admin) keeps the key the song is now shown in as the key it is played in there
 	tonina: async ({ params, request, locals }) => {
 		const form = await request.formData();
-		const s = song(params.id);
-		const book = songbook(Number(form.get('spevnik')));
+		const s = song(params.id, locals.user);
+		const book = songbook(Number(form.get('spevnik')), locals.user);
 		const steps = Number(form.get('steps'));
 		if (!s || !book || !book.chapters.some((c) => c.songs.some((x) => x.id === s.id))) return fail(404, { error: 'Táto pieseň v tom spevníku nie je.' });
 		if (!canEdit(locals.user, book.ownerId)) return fail(403, { error: 'Tóniny ukladá ten, kto spevník spravuje.' });

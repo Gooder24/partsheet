@@ -4,17 +4,17 @@ import type { SearchIndex } from './server/songs.ts';
 
 const song = (id: number, title: string, lyrics: string, more: Partial<SearchIndex['songs'][number]> = {}) => ({
 	id, title, artist: null, category: null, public: true, nsfw: false, needsReview: false, difficulty: null, views: 0,
-	tags: [], instruments: [], line: null, lyrics, ...more
+	tags: [], instruments: [], tempo: null, line: null, lyrics, ...more
 });
 // most opened first, as the server sends it
 const index: SearchIndex = {
 	songs: [
 		song(7, 'Svätý', 'Svätý, svätý, svätý Pán\nNebo i zem sú plné tvojej slávy', { views: 90, tags: [{ name: 'omša', color: null }], difficulty: 'easy' }),
 		song(3, 'Vietor', 'Duch Svätý ako vietor\nveje kam chce', { views: 40, artist: 'Lámači', instruments: ['guitar'] }),
-		song(5, 'Ticho', 'Tichá noc, svätá noc', { views: 10 })
+		song(5, 'Ticho', 'Tichá noc, svätá noc', { views: 10, tempo: 66 })
 	],
 	categories: [],
-	facets: { tags: [], difficulties: [], instruments: [] }
+	facets: { tags: [], difficulties: [], instruments: [], tempos: [] }
 };
 const find = (search: string) => searchOffline(index, new URL(`https://x/chords${search}`));
 
@@ -43,6 +43,11 @@ describe('searchOffline', () => {
 		expect(find('?nastroj=guitar').order.map((s) => s.id)).toEqual([3]);
 		expect(find('').total).toBe(3);
 		expect(find('?q=noc&tag=omša').total).toBe(0);
+	});
+
+	it('narrows by the tempo band of the notes', () => {
+		expect(find('?tempo=pomale').order.map((s) => s.id)).toEqual([5]);
+		expect(find('?tempo=rychle').total).toBe(0);
 	});
 
 	it('keeps the query for Späť and the filter chips', () => {
