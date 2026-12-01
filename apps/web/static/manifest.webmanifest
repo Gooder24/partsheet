@@ -1,7 +1,7 @@
 {
 	"name": "Dvorište",
 	"short_name": "Dvorište",
-	"description": "Spevník Zboru Mustangy: texty, akordy a spevníky",
+	"description": "Dvorište: spevník paródií s textami a akordmi",
 	"lang": "sk",
 	"start_url": "/",
 	"scope": "/",

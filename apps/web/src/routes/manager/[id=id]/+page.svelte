@@ -20,7 +20,7 @@
 <div class="shell">
 	<aside class="lists">
 		<h2>Spevníky</h2>
-		<p class="when">Zbor Mustangy</p>
+		<p class="when">Dvorište</p>
 		<ul class="list flat">
 			<li><a class="t" href="/manager">Prehľad</a><span class="c"></span></li>
 			<li aria-current="page"><span class="t">{book.name}</span><span class="c">{songs.length}</span></li>

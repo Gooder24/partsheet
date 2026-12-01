@@ -15,7 +15,7 @@
 <div class="shell">
 	<aside class="lists">
 		<h2>Spevníky</h2>
-		<p class="when">Zbor Mustangy</p>
+		<p class="when">Dvorište</p>
 		<ul class="list flat">
 			<li aria-current="page"><span class="t">Prehľad</span><span class="c"></span></li>
 		</ul>
