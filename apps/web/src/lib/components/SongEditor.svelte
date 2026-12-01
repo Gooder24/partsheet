@@ -84,7 +84,7 @@
 		<div class="f">
 			<span>Kategória*</span>
 			<span class="locked">{category ?? 'bez kategórie'}<Lock width="18" height="18" aria-hidden="true" /></span>
-			<small class="help">*Partsheet má zatiaľ len jednu kategóriu, synchronizácia s main inú nepozná.</small>
+			<small class="help">*Dvorište má len jednu kategóriu, Paródie.</small>
 		</div>
 		<div class="f">
 			<span>Obtiažnosť</span>

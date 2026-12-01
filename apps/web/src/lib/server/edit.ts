@@ -115,7 +115,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		Object.assign(entry, { title: edit.title, artist: edit.artist, content: edit.content, fixed: !edit.needsReview, modified_date: at,
 			tags: edit.tags.join(','), difficulty: edit.difficulty, instruments: edit.instruments.join(','), youtube_link: edit.youtube,
 			is_nsfw: edit.nsfw ? 1 : 0, is_public: edit.public ? 1 : 0, capo: edit.capo,
-			source: `upravené v Partsheete: ${user.username}, ${at}` });
+			source: `upravené v Dvorišti: ${user.username}, ${at}` });
 		writeOverlay(entries);
 		db.exec('COMMIT');
 	} catch (e) {
