@@ -41,7 +41,7 @@
 	const free = $derived(choices.tags.filter((t) => !tags.includes(t.name)));
 
 	const LEVELS = [['easy', 'ľahká'], ['normal', 'stredná'], ['hard', 'ťažká']] as const;
-	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Na kontrolu', 'vidí ju každý, ešte nie je hotová'],
+	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Bez kontroly', 'vidí ju každý, ešte ju nikto neskontroloval'],
 		['private', 'Súkromná', 'vidíš ju len ty a správca']] as const;
 	const seenAt = $derived(SEEN.findIndex(([v]) => v === visibility));
 	// a radio group: Tab reaches the picked stop (or the first), ← → ↑ ↓ pick the one next to it

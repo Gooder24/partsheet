@@ -148,13 +148,15 @@ export function categories(viewer: Viewer) {
 }
 
 export function song(id: number, viewer: Viewer) {
-	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner')}
+	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, u.name AS owner')}
 		LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND ${seenBy(viewer)}`, id);
 	if (!r) return null;
 	const [item] = decorate([r], []);
 	return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
 		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
 		capoAlt: (r.capo_alt as string | null) ?? null,
+		// the parody's original on spevnik.mustangy.sk, for the button that opens it
+		original: (r.original_url as string | null) ?? null,
 		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
 		songbooks: all<{ name: string }>(
 			"SELECT name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).map((b) => b.name) };

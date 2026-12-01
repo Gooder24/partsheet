@@ -136,6 +136,9 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 
 /* state marker: only for real state (unchecked song, private songbook, locked version) */
 .ps .mk{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1.5px dashed var(--sivy);border-radius:7px;font-size:13px;font-weight:700;color:var(--sivy);white-space:nowrap}
+/* Dvorište: a song nobody has checked yet */
+.ps .mk.bez{border:1.5px solid #E8590C;background:#FFF1E6;color:#A8440A}
+.ps .song-page .dv{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-6px 0 20px}
 
 /* tables: rules, no zebra, numbers right */
 .ps .tbl{width:100%;border-collapse:collapse;font-size:15px}

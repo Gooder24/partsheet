@@ -146,10 +146,16 @@
 			<span class="holes"></span>
 			<h1>{s.title}</h1>
 			<p class="by">{s.artist ?? 'bez interpreta'}{#if s.category}<span class="cat">, {s.category}</span>{/if}</p>
+			{#if s.needsReview || s.original}
+				<!-- Dvorište: always under the title, on every screen -->
+				<div class="dv">
+					{#if s.needsReview}<span class="mk bez">bez kontroly</span>{/if}
+					{#if s.original}<a class="btn sm orig" href={s.original} target="_blank" rel="noopener">Pozrieť originál</a>{/if}
+				</div>
+			{/if}
 			<div class="meta">
 				<Difficulty level={s.difficulty} label />
 				{#if s.nsfw}<span class="nsfw">18+</span>{/if}
-				{#if s.needsReview}<span class="mk">na kontrolu</span>{/if}
 				{#if !s.public}<span class="mk">súkromná</span>{/if}
 				{#if chords && s.capo}<span>capo {s.capo}</span>{/if}
 				<span class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</span>
