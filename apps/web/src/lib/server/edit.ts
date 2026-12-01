@@ -10,6 +10,9 @@ import type { Difficulty } from './songs.ts';
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
 // shows at once. The old site does not learn about it.
 const overlayFile = path.join(path.dirname(dbFile), 'local-songs.json');
+// Dvorište: every correction a person makes, the song before and after, one JSON line each; the import learns its
+// rules from them (preferencie.md in the parody project)
+const correctionsFile = path.join(path.dirname(dbFile), 'opravy.jsonl');
 const FIRST_NEW = 900_001;
 
 export type SongEdit = {
@@ -80,8 +83,11 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	try {
 		db.exec('BEGIN IMMEDIATE');
 		if (id) {
-			const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
+			const old = db.prepare('SELECT title, artist, lyrics, content, needs_review FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string; content: string; needs_review: number } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
+			if (old.title !== edit.title || old.content !== edit.content || !!old.needs_review !== edit.needsReview)
+				fs.appendFileSync(correctionsFile, JSON.stringify({ id, at, user: user.username, checked: !edit.needsReview,
+					before: { title: old.title, content: old.content }, after: { title: edit.title, content: edit.content } }) + '\n');
 			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
 			db.prepare(`UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
 				capo = ?, modified = ? WHERE id = ?`)

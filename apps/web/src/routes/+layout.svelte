@@ -30,7 +30,7 @@
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<link rel="apple-touch-icon" href="/icon-180.png" />
 	<meta name="theme-color" content="#E8ECEC" />
-	<meta name="apple-mobile-web-app-title" content="Partsheet" />
+	<meta name="apple-mobile-web-app-title" content="Dvorište" />
 </svelte:head>
 
 <div class="ps">{@render children()}</div>

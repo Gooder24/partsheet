@@ -19,7 +19,7 @@
 	}
 </script>
 
-<svelte:head><title>Nastavenia, Partsheet</title></svelte:head>
+<svelte:head><title>Nastavenia, Dvorište</title></svelte:head>
 
 <Header {mode} />
 <main class="settings">

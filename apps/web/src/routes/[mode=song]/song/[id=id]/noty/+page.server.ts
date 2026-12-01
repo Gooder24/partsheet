@@ -16,7 +16,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	// not kept in the phone, as the song page (service-worker/index.ts)
-	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
+	if (!s.public || s.dark) setHeaders({ 'x-partsheet-private': '1' });
 	allowed(locals, url, s.id);
 	return { id: s.id, title: s.title, public: s.public, notes: notesOf(s.id) };
 };

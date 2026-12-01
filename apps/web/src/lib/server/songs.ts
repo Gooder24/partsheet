@@ -12,7 +12,8 @@ export type Segment = { t: string; hit: boolean };
 /** Who is looking: a private song is seen only by the one who added it and by an admin. */
 export type Viewer = { id: number; admin: boolean } | null;
 // the id comes from the users table, a number, so it can stand in the SQL itself
-const seenBy = (v: Viewer) => (v?.admin ? '1 = 1' : v ? `(s.public = 1 OR s.owner_id = ${Math.trunc(Number(v.id))})` : 's.public = 1');
+// Dvorište: a Dark song is for someone signed in, never for a visitor
+const seenBy = (v: Viewer) => (v?.admin ? '1 = 1' : v ? `(s.public = 1 OR s.owner_id = ${Math.trunc(Number(v.id))})` : '(s.public = 1 AND s.dark = 0)');
 export type SongListItem = {
 	id: number;
 	title: string;
@@ -21,6 +22,8 @@ export type SongListItem = {
 	public: boolean;
 	nsfw: boolean;
 	needsReview: boolean;
+	/** Dvorište: only for someone signed in */
+	dark: boolean;
 	difficulty: Difficulty | null;
 	views: number;
 	tags: Tag[];
@@ -54,6 +57,7 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 		public: !!r.public,
 		nsfw: !!r.nsfw,
 		needsReview: !!r.needs_review,
+		dark: !!r.dark,
 		difficulty: (r.difficulty as Difficulty | null) ?? null,
 		views: Number(r.views),
 		tags: (tags.get(Number(r.id)) ?? []).map(({ name, color }) => ({ name, color })),
@@ -63,7 +67,7 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 	}));
 }
 
-const LIST = `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.difficulty, s.views, s.lyrics
+const LIST = `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.dark, s.difficulty, s.views, s.lyrics
 	FROM songs s LEFT JOIN categories c ON c.id = s.category_id`;
 
 // id breaks ties so the list, Predošlá and Ďalšia always agree on the order
@@ -148,15 +152,18 @@ export function categories(viewer: Viewer) {
 }
 
 export function song(id: number, viewer: Viewer) {
-	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, u.name AS owner')}
+	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, s.original_title, s.original_artist, u.name AS owner')}
 		LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND ${seenBy(viewer)}`, id);
 	if (!r) return null;
 	const [item] = decorate([r], []);
-	return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
+	// Dvorište: the chords are for someone signed in; a visitor gets the words alone, so they are not in the page's data either
+	return { ...item, content: String(viewer ? r.content : r.lyrics), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
 		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
 		capoAlt: (r.capo_alt as string | null) ?? null,
 		// the parody's original on spevnik.mustangy.sk, for the button that opens it
 		original: (r.original_url as string | null) ?? null,
+		originalTitle: (r.original_title as string | null) ?? null,
+		originalArtist: (r.original_artist as string | null) ?? null,
 		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
 		songbooks: all<{ name: string }>(
 			"SELECT name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).map((b) => b.name) };
@@ -165,12 +172,12 @@ export function song(id: number, viewer: Viewer) {
 /** Every song id with its last change, for the phone's offline copy. */
 /** Whether someone sees a song others do not: then their library and search are not kept in the phone. */
 export function seesPrivate(viewer: Viewer) {
-	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE s.public = 0 AND ${seenBy(viewer)} LIMIT 1`);
+	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE (s.public = 0 OR s.dark = 1) AND ${seenBy(viewer)} LIMIT 1`);
 }
 
 /** Whether any of these songs is private. */
 export function anyPrivate(ids: number[]) {
-	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE public = 0 AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
+	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE (public = 0 OR dark = 1) AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
 }
 
 export function offlineList(viewer: Viewer) {

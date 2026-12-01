@@ -37,7 +37,7 @@
 
 <header class="bar" class:list class:open style="--c:var(--{modeOf(mode).color})">
 	<div class="brand">
-		<a class="wordmark" href="/">Partsheet</a>
+		<a class="wordmark" href="/">Dvorište</a>
 		<ModeTab {mode} />
 	</div>
 	<form class="search" action="/{target}" method="get" role="search">
@@ -50,7 +50,7 @@
 		<button type="button" class="zrusit" onclick={() => (open = false)}>Zrušiť</button>
 	{/if}
 	<div class="who">
-		<span>Zbor Mustangy</span>
+		<span>Paródie</span>
 		{#if page.data.user}<a class="me" href="/nastavenia?od={mode}">{page.data.user.name}</a>
 		{:else}<a class="lnk" href="/prihlasenie?spat={encodeURIComponent(page.url.pathname + page.url.search)}">Prihlásiť</a>{/if}
 	</div>

@@ -6,7 +6,7 @@
 	let sending = $state(false);
 </script>
 
-<svelte:head><title>Prihlásenie, Partsheet</title></svelte:head>
+<svelte:head><title>Prihlásenie, Dvorište</title></svelte:head>
 
 <Header mode="chords" />
 <main class="settings">

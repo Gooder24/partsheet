@@ -139,6 +139,8 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 /* Dvorište: a song nobody has checked yet */
 .ps .mk.bez{border:1.5px solid #E8590C;background:#FFF1E6;color:#A8440A}
 .ps .song-page .dv{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:-6px 0 20px}
+.ps .song-page .dv .org{font-size:15px;color:var(--sivy)}
+.ps .song-page .dv .org b{color:var(--toner)}
 
 /* tables: rules, no zebra, numbers right */
 .ps .tbl{width:100%;border-collapse:collapse;font-size:15px}

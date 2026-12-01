@@ -17,6 +17,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return new Response(null, { status: 308, headers: { location: '/lyrics' + event.url.pathname.slice(5) + event.url.search } });
 	}
 	event.locals.user = userOf(event.cookies.get(COOKIE));
+	// Dvorište: chords, notes and songbooks are for someone signed in; a visitor reads the same song in Texty
+	const [, first, ...rest] = event.url.pathname.split('/');
+	if (!event.locals.user && (first === 'chords' || first === 'notes' || first === 'manager')) {
+		const to = first === 'manager' ? '/lyrics' : `/lyrics${rest.length ? '/' + rest.join('/') : ''}${event.url.search}`;
+		return new Response(null, { status: 302, headers: { location: to } });
+	}
 	// the last mode you opened is where / takes you next time
 	const seg = event.url.pathname.split('/')[1];
 	if (isMode(seg) && event.cookies.get('mode') !== seg) {

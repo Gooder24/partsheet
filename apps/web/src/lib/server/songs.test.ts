@@ -14,6 +14,9 @@ db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 		(1, 'Verejná', 1, 3, 1, 0, '2026-11-01', '2026-11-01', 'la', 'la', 30),
 		(2, 'Na kontrolu', 1, 3, 1, 1, '2026-11-01', '2026-11-01', 'la', 'la', 20),
 		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 'la', 10);
+	INSERT INTO songs (id, title, category_id, owner_id, public, dark, created, modified, content, lyrics, views) VALUES
+		(4, 'Dark', 1, 3, 1, 1, '2026-11-01', '2026-11-01', '[C]la', 'la', 5),
+		(5, 'S akordmi', 1, 3, 1, 0, '2026-11-01', '2026-11-01', '[G]la la', 'la la', 1);
 	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics FROM songs;`);
 db.close();
 process.env.PARTSHEET_DB = path.join(dir, 'test.sqlite');
@@ -27,16 +30,23 @@ const admin = { id: 9, admin: true };
 
 describe('Viditeľnosť', () => {
 	it('a private song is seen only by whoever added it and by an admin', () => {
-		for (const [who, sees] of [[null, [1, 2]], [boris, [1, 2]], [anna, [1, 2, 3]], [admin, [1, 2, 3]]] as const) {
+		for (const [who, sees] of [[null, [1, 2, 5]], [boris, [1, 2, 4, 5]], [anna, [1, 2, 3, 4, 5]], [admin, [1, 2, 3, 4, 5]]] as const) {
 			expect(library(who, '').songs.map((s) => s.id)).toEqual(sees);
 			expect(libraryOrder(who).map((s) => s.id)).toEqual(sees);
 			expect(searchIndex(who).songs.map((s) => s.id)).toEqual(sees);
 			expect(offlineList(who).map(([id]) => id).sort()).toEqual([...sees].sort());
 			expect(!!song(3, who)).toBe(sees.includes(3 as never));
 		}
-		expect(library(boris, 'la').total).toBe(2);
+		expect(library(boris, 'la').total).toBe(4);
 		// their lists are then not kept in the phone (hooks.server.ts)
-		expect([null, boris, anna, admin].map(seesPrivate)).toEqual([false, false, true, true]);
+		expect([null, boris, anna, admin].map(seesPrivate)).toEqual([false, true, true, true]);
+	});
+
+	it('Dvorište: a Dark song and the chords are for someone signed in', () => {
+		expect(song(4, null)).toBeNull();
+		expect(song(4, boris)).toMatchObject({ dark: true, content: '[C]la' });
+		expect(song(5, null)?.content).toBe('la la');
+		expect(song(5, boris)?.content).toBe('[G]la la');
 	});
 
 	it('a song on review is seen by everyone and says so', () => {

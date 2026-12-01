@@ -9,7 +9,7 @@
 	const OLD = 'https://spevnik.mustangy.sk';
 </script>
 
-<svelte:head><title>Spevníky, Partsheet</title></svelte:head>
+<svelte:head><title>Spevníky, Dvorište</title></svelte:head>
 
 <Header mode="manager" list />
 <div class="shell">

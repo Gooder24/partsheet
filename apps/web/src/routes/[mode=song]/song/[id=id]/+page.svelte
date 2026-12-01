@@ -122,7 +122,7 @@
 	};
 </script>
 
-<svelte:head><title>{s.title}, Partsheet</title></svelte:head>
+<svelte:head><title>{s.title}, Dvorište</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <Header mode={params.mode} />
@@ -146,10 +146,12 @@
 			<span class="holes"></span>
 			<h1>{s.title}</h1>
 			<p class="by">{s.artist ?? 'bez interpreta'}{#if s.category}<span class="cat">, {s.category}</span>{/if}</p>
-			{#if s.needsReview || s.original}
+			{#if s.needsReview || s.original || s.originalTitle || s.dark}
 				<!-- Dvorište: always under the title, on every screen -->
 				<div class="dv">
 					{#if s.needsReview}<span class="mk bez">bez kontroly</span>{/if}
+					{#if s.dark}<span class="mk">Dark</span>{/if}
+					{#if s.originalTitle}<span class="org">Originál: <b>{s.originalTitle}</b>{#if s.originalArtist}{` – ${s.originalArtist}`}{/if}</span>{/if}
 					{#if s.original}<a class="btn sm orig" href={s.original} target="_blank" rel="noopener">Pozrieť originál</a>{/if}
 				</div>
 			{/if}
@@ -247,7 +249,7 @@
 			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
 			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}
 			<div><dt>Otvorená</dt><dd class="seen"><Eye width="17" height="17" aria-hidden="true" /><b class="num">{s.views}</b> krát</dd></div>
-			<div><dt>Viditeľnosť</dt><dd>{s.public ? 'pre všetkých' : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
+			<div><dt>Viditeľnosť</dt><dd>{!s.public ? 'súkromná, vidí ju len ten, kto ju pridal, a správca' : s.dark ? 'Dark, len pre prihlásených' : 'pre všetkých'}</dd></div>
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
 	</aside>

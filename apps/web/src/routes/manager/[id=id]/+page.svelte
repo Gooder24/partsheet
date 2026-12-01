@@ -14,7 +14,7 @@
 	const lyrics = modeOf('lyrics');
 </script>
 
-<svelte:head><title>{book.name}, Partsheet</title></svelte:head>
+<svelte:head><title>{book.name}, Dvorište</title></svelte:head>
 
 <Header mode="manager" list />
 <div class="shell">

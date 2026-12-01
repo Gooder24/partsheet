@@ -3,7 +3,7 @@ import { searchOffline } from './search.ts';
 import type { SearchIndex } from './server/songs.ts';
 
 const song = (id: number, title: string, lyrics: string, more: Partial<SearchIndex['songs'][number]> = {}) => ({
-	id, title, artist: null, category: null, public: true, nsfw: false, needsReview: false, difficulty: null, views: 0,
+	id, title, artist: null, category: null, public: true, nsfw: false, needsReview: false, dark: false, difficulty: null, views: 0,
 	tags: [], instruments: [], tempo: null, line: null, lyrics, ...more
 });
 // most opened first, as the server sends it

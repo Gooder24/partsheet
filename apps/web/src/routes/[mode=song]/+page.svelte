@@ -41,7 +41,7 @@
 	);
 </script>
 
-<svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Partsheet</title></svelte:head>
+<svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Dvorište</title></svelte:head>
 
 <Header mode={params.mode} q={data.q} list />
 <div class="shell">

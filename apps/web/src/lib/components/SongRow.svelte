@@ -18,6 +18,7 @@
 			<b>{song.title}</b>
 			{#if song.nsfw}<span class="nsfw" title="obsah 18+">18+</span>{/if}
 			{#if song.needsReview}<span class="mk bez">bez kontroly</span>{/if}
+			{#if song.dark}<span class="mk">Dark</span>{/if}
 			{#if song.key}<span class="key-i" title="Tónina v tomto spevníku">v {song.key}</span>{/if}
 			<span class="meta-i p-views"><Eye width="17" height="17" aria-label="zobrazenia" />{song.views}</span>
 		</div>

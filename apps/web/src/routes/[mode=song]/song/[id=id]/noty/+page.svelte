@@ -6,7 +6,7 @@
 	let { data, form, params }: PageProps = $props();
 </script>
 
-<svelte:head><title>Noty {data.title}, Partsheet</title></svelte:head>
+<svelte:head><title>Noty {data.title}, Dvorište</title></svelte:head>
 
 <Header mode={params.mode} />
 <main class="edit">

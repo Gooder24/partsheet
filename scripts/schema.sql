@@ -45,7 +45,10 @@ CREATE TABLE songs (
   modified TEXT NOT NULL,
   content TEXT NOT NULL,                         -- source of truth: chords over lyrics
   lyrics TEXT NOT NULL,                          -- derived on save: words only, for Texty and search
-  original_url TEXT                              -- Dvorište: the parody's original on spevnik.mustangy.sk
+  original_url TEXT,                             -- Dvorište: the parody's original on spevnik.mustangy.sk
+  original_title TEXT,                           -- Dvorište: the original's name and artist, shown above the button
+  original_artist TEXT,
+  dark INTEGER NOT NULL DEFAULT 0                -- Dvorište: seen only by someone signed in
 );
 CREATE TABLE song_tags (song_id INTEGER NOT NULL REFERENCES songs(id), tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY (song_id, tag_id));
 CREATE TABLE song_instruments (song_id INTEGER NOT NULL REFERENCES songs(id), instrument_id INTEGER NOT NULL REFERENCES instruments(id), PRIMARY KEY (song_id, instrument_id));
