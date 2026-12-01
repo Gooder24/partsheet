@@ -152,7 +152,7 @@ export function categories(viewer: Viewer) {
 }
 
 export function song(id: number, viewer: Viewer) {
-	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, s.original_title, s.original_artist, u.name AS owner')}
+	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, s.original_title, s.original_artist, s.chord_checks, u.name AS owner')}
 		LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND ${seenBy(viewer)}`, id);
 	if (!r) return null;
 	const [item] = decorate([r], []);
@@ -164,6 +164,8 @@ export function song(id: number, viewer: Viewer) {
 		original: (r.original_url as string | null) ?? null,
 		originalTitle: (r.original_title as string | null) ?? null,
 		originalArtist: (r.original_artist as string | null) ?? null,
+		// the lines the import's chords need checked, for someone signed in (they see the chords)
+		chordChecks: viewer && r.chord_checks ? (JSON.parse(String(r.chord_checks)) as string[]) : null,
 		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
 		songbooks: all<{ name: string }>(
 			"SELECT name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).map((b) => b.name) };

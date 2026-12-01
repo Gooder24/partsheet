@@ -155,6 +155,12 @@
 					{#if s.original}<a class="btn sm orig" href={s.original} target="_blank" rel="noopener">Pozrieť originál</a>{/if}
 				</div>
 			{/if}
+			{#if chords && s.chordChecks?.length}
+				<details class="checks">
+					<summary>Akordy dal import z originálu: {s.chordChecks.length} miest na kontrolu</summary>
+					<ul>{#each s.chordChecks as c}<li>{c}</li>{/each}</ul>
+				</details>
+			{/if}
 			<div class="meta">
 				<Difficulty level={s.difficulty} label />
 				{#if s.nsfw}<span class="nsfw">18+</span>{/if}

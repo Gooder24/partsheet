@@ -90,7 +90,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 					before: { title: old.title, content: old.content }, after: { title: edit.title, content: edit.content } }) + '\n');
 			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
 			db.prepare(`UPDATE songs SET title = ?, artist = ?, content = ?, lyrics = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
-				capo = ?, modified = ? WHERE id = ?`)
+				capo = ?, modified = ?, chord_checks = NULL WHERE id = ?`)
 				.run(edit.title, edit.artist, edit.content, lyrics, edit.needsReview ? 1 : 0, edit.public ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
