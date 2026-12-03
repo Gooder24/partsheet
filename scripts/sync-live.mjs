@@ -190,10 +190,13 @@ for (const id of Object.keys(state)) if (!id.startsWith('_') && !kept.has(Number
 // the site is public and has no login yet: no password hashes, no activity log, no private songbooks or wishlists
 T.set('songs', songs);
 T.set('users', users.map((u) => ({ ...u, password: '' })));
-// songbooks made only for Partsheet, which the old site does not know: data/local-songbooks.json, rows like the dump's
+// songbooks made or changed in Partsheet (lib/server/songbookEdit.ts): data/local-songbooks.json, rows like the dump's;
+// one with the id of a dump's songbook replaces it, and one with is_public 0 was removed
 const localPath = path.join(path.dirname(out), 'local-songbooks.json');
 const local = fs.existsSync(localPath) ? JSON.parse(fs.readFileSync(localPath, 'utf8')) : [];
-T.set('songbooks', [...(T.get('songbooks') ?? []), ...local].filter((b) => Number(b.is_public)));
+const books = new Map((T.get('songbooks') ?? []).map((b) => [Number(b.id), b]));
+for (const b of local) books.set(Number(b.id), { ...books.get(Number(b.id)), ...b });
+T.set('songbooks', [...books.values()].filter((b) => Number(b.is_public)));
 for (const t of ['activity_log', 'login_tokens', 'wishlist_songs', 'wishlist_song_likes', 'wishlist_songbooks', 'wishlist_songbook_likes', 'vysledky_ankety_25']) T.delete(t);
 
 // the engine derives the lyrics and search text, so a change to it rebuilds the database too

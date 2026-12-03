@@ -2,6 +2,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Lock from '~icons/iconoven/lock';
+	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -19,10 +20,11 @@
 		<ul class="list flat">
 			<li aria-current="page"><span class="t">Prehľad</span><span class="c"></span></li>
 		</ul>
-		<p class="note">Úprava spevníkov, rebríček, wishlist a nastavenia sú zatiaľ v <a class="lnk" href={OLD}>starom manažéri</a>. Sem sa presunú v E3.</p>
+		<p class="note">Rebríček, wishlist a nastavenia sú zatiaľ v <a class="lnk" href={OLD}>starom manažéri</a>. Spevník, ktorý založíš alebo zmeníš tu, sa tam neprenesie.</p>
 	</aside>
 	<main>
 		<h1 class="page">Prehľad</h1>
+		{#if page.data.user}<p class="add"><a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
 		<div class="cols">
 			<section>
 				<h3 class="sec">Spevníky <small>naposledy menené hore</small></h3>

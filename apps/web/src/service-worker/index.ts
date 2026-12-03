@@ -142,7 +142,7 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(request.url);
 	if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === LIST) return;
 	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
-	if (/\/(upravit|noty|nova|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	if (/\/(upravit|noty|nova|novy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	if (precached.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) event.respondWith(fromShell(request));
 	else event.respondWith(networkFirst(request));
 });
