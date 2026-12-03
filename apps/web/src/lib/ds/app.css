@@ -121,6 +121,30 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 /* a field reached with Tab stops above the sticky save bar, not under it */
 .editor input,.editor textarea{scroll-margin-bottom:84px}
 .editor .act{display:flex;gap:10px;position:sticky;bottom:0;z-index:2;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0}
+/* the songbook editor: name, description and the song search on the left, its chapters and songs in order on the right */
+.book-editor{grid-template-columns:minmax(300px,420px) minmax(0,760px)}
+.book-editor .find > label:first-child,.book-editor .chapters > .f > span{font-size:14px;font-weight:700;color:var(--toner)}
+.book-editor .chapters > .f small{font-weight:400;color:var(--sivy);margin-left:6px}
+.book-editor .into{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.book-editor select{height:40px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 15px var(--text);padding:0 8px;flex:1;min-width:0}
+.book-editor .found{list-style:none;display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
+.book-editor .found li,.book-editor .rows li{display:flex;align-items:center;gap:6px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:6px 6px 6px 12px}
+.book-editor .found li > span,.book-editor .rows .t{flex:1;min-width:0;color:var(--toner);font-size:15px;line-height:1.3}
+.book-editor .found small{color:var(--sivy)}
+.book-editor .found em{font-style:normal;font-size:13px;color:var(--sivy);white-space:nowrap}
+.book-editor .chapters{display:flex;flex-direction:column;gap:14px}
+.book-editor .chapter{display:flex;flex-direction:column;gap:8px}
+.book-editor .ch-head{display:flex;gap:6px;align-items:center}
+.ps .book-editor .ch-head input{flex:1;min-width:0;font:700 17px/1.3 var(--display);color:var(--toner);background:var(--papier);border:1.5px solid var(--linka);border-radius:10px;padding:8px 12px;min-height:44px}
+.ps .book-editor .ch-head input:focus{border-color:var(--toner);outline:none}
+.book-editor .rows{list-style:none;counter-reset:row;display:flex;flex-direction:column;gap:4px}
+.book-editor .rows li{counter-increment:row}
+.book-editor .rows li::before{content:counter(row) ".";min-width:24px;color:var(--sivy);font-size:14px;font-variant-numeric:tabular-nums}
+.book-editor .rows .btn,.book-editor .ch-head .btn{flex:none}
+.book-editor .rows .btn:disabled,.book-editor .ch-head .btn:disabled{opacity:.35;cursor:default}
+.edit .remove{margin-top:28px}
+.shell > main > .print{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+@media (max-width:1240px){.book-editor{grid-template-columns:minmax(0,1fr)}.book-editor .fields{display:flex}}
 .chip{height:42px;padding:0 16px;border-radius:21px;border:1.5px solid var(--linka);background:var(--papier);font-size:15.5px;
   transition:background var(--pohyb),border-color var(--pohyb),color var(--pohyb)}
 .chip:hover{border-color:var(--sivy)}

@@ -29,8 +29,11 @@
 	<main>
 		<h2>{book.name}</h2>
 		<p class="when">{[book.description, `${songs.length} ${n(songs.length)}`, book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
-		{#if songs.length}
-			<p class="print"><a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a></p>
+		{#if songs.length || data.editable}
+			<p class="print">
+				{#if data.editable}<a class="btn sm" href="/manager/{book.id}/upravit">Upraviť spevník</a>{/if}
+				{#if songs.length}<a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a>{/if}
+			</p>
 		{/if}
 		{#each book.chapters as c}
 			{#if c.name && book.chapters.length > 1}<h3 class="sec">{c.name}</h3>{/if}
