@@ -12,7 +12,8 @@ const localFile = path.join(path.dirname(dbFile), 'local-songbooks.json');
 const FIRST_NEW = 1001;
 const MAX_SONGS = 500;
 
-export type Chapter = { name: string; songs: number[] };
+// from: the places of the saved chapters an edited one holds (the editor sends them), for the songs it does not show
+export type Chapter = { name: string; songs: number[]; from?: number[] };
 export type SongbookEdit = { name: string; description: string; chapters: Chapter[] };
 // a row as the old site's dump writes it, which scripts/sync-live.mjs reads
 type Entry = { id: number; name: string; description: string; owner: number | null; is_public: number; group_id: number | null;
@@ -61,7 +62,8 @@ export function cleanSongbook(form: FormData): SongbookEdit | string {
 	const chapters: Chapter[] = raw.map((c) => ({
 		// a comma would split the chapter in the old site's format
 		name: String(c?.name ?? '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120),
-		songs: (Array.isArray(c?.songs) ? c.songs : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
+		songs: (Array.isArray(c?.songs) ? c.songs : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0),
+		from: (Array.isArray(c?.from) ? c.from : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 0)
 	}));
 	if (!chapters.length) chapters.push({ name: '', songs: [] });
 	if (chapters.reduce((n, c) => n + c.songs.length, 0) > MAX_SONGS) return `Spevník má najviac ${MAX_SONGS} piesní.`;
@@ -95,7 +97,7 @@ export function songbookForEdit(id: number) {
 	// shows only the ones it has, and saving keeps the others (saveSongbook)
 	const whole = decode(b.categories, b.songs);
 	const known = inLibrary(whole.flatMap((c) => c.songs));
-	const chapters = whole.map((c) => ({ name: c.name, songs: c.songs.filter((s) => known.has(s)) }));
+	const chapters = whole.map((c, i) => ({ name: c.name, songs: c.songs.filter((s) => known.has(s)), from: [i], hidden: c.songs.filter((s) => !known.has(s)).length }));
 	const hidden = new Set(whole.flatMap((c) => c.songs).filter((s) => !known.has(s))).size;
 	return { id: b.id, ownerId: b.owner_id, hidden, edit: { name: b.name, description: b.description.replace(/\s+/g, ' ').trim(), chapters } };
 }
@@ -104,13 +106,17 @@ export function songbookForEdit(id: number) {
 export function saveSongbook(user: User, edit: SongbookEdit, id?: number): number {
 	const at = now();
 	if (id) {
-		// the songs Partsheet does not have stay in the chapter with the same place, or the last one
+		// the songs Partsheet does not have go with their chapter: to the edited chapter that holds it (from), or, when
+		// the editor did not say, to the one with the same place, or the last
 		const old = one<{ categories: string; songs: string }>('SELECT categories, songs FROM songbooks WHERE id = ?', id);
 		if (old) {
 			const before = decode(old.categories, old.songs);
 			const known = inLibrary(before.flatMap((c) => c.songs));
 			const chapters = edit.chapters.map((c) => ({ ...c, songs: [...c.songs] }));
-			before.forEach((c, i) => chapters[Math.min(i, chapters.length - 1)].songs.push(...c.songs.filter((s) => !known.has(s))));
+			before.forEach((c, i) => {
+				const to = chapters.find((x) => x.from?.includes(i)) ?? chapters[Math.min(i, chapters.length - 1)];
+				to.songs.push(...c.songs.filter((s) => !known.has(s)));
+			});
 			edit = { ...edit, chapters };
 		}
 	}
