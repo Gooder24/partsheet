@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 	// titles of the songs already in, also private ones of others, so the list says what each row is
 	const known = Object.fromEntries((ids.length ? all<{ id: number; title: string; artist: string | null }>(
 		`SELECT id, title, artist FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []).map((s) => [s.id, { title: s.title, artist: s.artist }]));
-	return { id: book.id, book: book.edit, known };
+	return { id: book.id, book: book.edit, known, hidden: book.hidden };
 };
 
 export const actions: Actions = {

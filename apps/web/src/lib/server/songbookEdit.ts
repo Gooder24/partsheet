@@ -64,12 +64,17 @@ export function cleanSongbook(form: FormData): SongbookEdit | string {
 		songs: (Array.isArray(c?.songs) ? c.songs : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0)
 	}));
 	if (!chapters.length) chapters.push({ name: '', songs: [] });
-	const ids = [...new Set(chapters.flatMap((c) => c.songs))];
 	if (chapters.reduce((n, c) => n + c.songs.length, 0) > MAX_SONGS) return `Spevník má najviac ${MAX_SONGS} piesní.`;
 	// only songs the database has: an id from an old page is left out, not kept as a hole
-	const known = new Set(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : []);
+	const known = inLibrary(chapters.flatMap((c) => c.songs));
 	for (const c of chapters) c.songs = c.songs.filter((s) => known.has(s));
 	return { name, description, chapters };
+}
+
+/** The ids among these that are songs in Partsheet. */
+function inLibrary(ids: number[]) {
+	const u = [...new Set(ids)];
+	return new Set(u.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${u.map(() => '?').join(',')})`, ...u).map((r) => r.id) : []);
 }
 
 function readLocal(): Entry[] {
@@ -85,14 +90,32 @@ function writeLocal(entries: Entry[]) {
 export function songbookForEdit(id: number) {
 	const b = one<{ id: number; name: string; description: string; categories: string; songs: string; owner_id: number | null }>(
 		'SELECT id, name, description, categories, songs, owner_id FROM songbooks WHERE id = ? AND public = 1', id);
-	return b ? { id: b.id, ownerId: b.owner_id, edit: { name: b.name, description: b.description.replace(/\s+/g, ' ').trim(), chapters: decode(b.categories, b.songs) } } : null;
+	if (!b) return null;
+	// a songbook of the old site can hold songs of its other categories, which Partsheet does not have: the editor
+	// shows only the ones it has, and saving keeps the others (saveSongbook)
+	const whole = decode(b.categories, b.songs);
+	const known = inLibrary(whole.flatMap((c) => c.songs));
+	const chapters = whole.map((c) => ({ name: c.name, songs: c.songs.filter((s) => known.has(s)) }));
+	const hidden = new Set(whole.flatMap((c) => c.songs).filter((s) => !known.has(s))).size;
+	return { id: b.id, ownerId: b.owner_id, hidden, edit: { name: b.name, description: b.description.replace(/\s+/g, ' ').trim(), chapters } };
 }
 
 /** Saves a songbook; without an id it is a new one owned by the user. Returns its id. */
 export function saveSongbook(user: User, edit: SongbookEdit, id?: number): number {
 	const at = now();
+	if (id) {
+		// the songs Partsheet does not have stay in the chapter with the same place, or the last one
+		const old = one<{ categories: string; songs: string }>('SELECT categories, songs FROM songbooks WHERE id = ?', id);
+		if (old) {
+			const before = decode(old.categories, old.songs);
+			const known = inLibrary(before.flatMap((c) => c.songs));
+			const chapters = edit.chapters.map((c) => ({ ...c, songs: [...c.songs] }));
+			before.forEach((c, i) => chapters[Math.min(i, chapters.length - 1)].songs.push(...c.songs.filter((s) => !known.has(s))));
+			edit = { ...edit, chapters };
+		}
+	}
 	const { categories, songs } = encode(edit.chapters);
-	const count = edit.chapters.reduce((n, c) => n + c.songs.length, 0);
+	const count = new Set(edit.chapters.flatMap((c) => c.songs)).size;
 	const entries = readLocal();
 	const db = new DatabaseSync(dbFile);
 	try {

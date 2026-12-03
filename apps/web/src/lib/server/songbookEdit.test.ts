@@ -63,6 +63,14 @@ describe('saving and removing a songbook', () => {
 		expect(songbookForEdit(5)?.edit).toEqual({ name: 'Tábor 2026', description: 'leto', chapters: [{ name: 'Večer', songs: [11] }] });
 		expect(local().find((b: { id: number }) => b.id === 5)).toMatchObject({ owner: 2, name: 'Tábor 2026', create_date: '2026-06-01', songs: '1-11,' });
 	});
+	it('keeps the songs of other categories Partsheet does not have, and counts each song once', () => {
+		new DatabaseSync(file).prepare("INSERT INTO songbooks (id, name, owner_id, public, categories, songs) VALUES (6, 'Zmes', 2, 1, '1-A,2-B', '1-10,1-52,2-11,2-53,')").run();
+		expect(songbookForEdit(6)).toMatchObject({ hidden: 2, edit: { chapters: [{ name: 'A', songs: [10] }, { name: 'B', songs: [11] }] } });
+		saveSongbook(boris, { name: 'Zmes', description: '', chapters: [{ name: 'Len jedna', songs: [12, 10, 12] }] }, 6);
+		expect(local().find((b: { id: number }) => b.id === 6)).toMatchObject({ categories: '1-Len jedna', songs: '1-12,1-10,1-12,1-52,1-53,' });
+		expect(songbookForEdit(6)).toMatchObject({ hidden: 2, edit: { chapters: [{ name: 'Len jedna', songs: [12, 10, 12] }] } });
+		expect(songbooks().find((b) => b.id === 6)?.song_count).toBe(2);
+	});
 	it('takes one off the site and keeps it in the file with is_public 0', () => {
 		removeSongbook(boris, 1001);
 		expect(songbook(1001, null)).toBeNull();
