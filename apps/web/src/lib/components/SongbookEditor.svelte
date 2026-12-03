@@ -1,5 +1,7 @@
 <script lang="ts" module>
-	export type EditedSongbook = { name: string; description: string; chapters: { name: string; songs: number[] }[] };
+	// from: the places (0, 1, …) of the saved chapters this one holds, so the server knows where their hidden songs go;
+	// hidden: how many songs of other categories it has, which Partsheet does not show
+	export type EditedSongbook = { name: string; description: string; chapters: { name: string; songs: number[]; from?: number[]; hidden?: number }[] };
 	export type Known = Record<number, { title: string; artist: string | null }>;
 	export const NEW_SONGBOOK: EditedSongbook = { name: '', description: '', chapters: [{ name: '', songs: [] }] };
 </script>
@@ -20,7 +22,7 @@
 	// each song row gets a key of its own, so a song twice in the songbook is two rows
 	let next = 0;
 	const row = (id: number) => ({ key: next++, id });
-	let chapters = $state(start.chapters.map((c) => ({ key: next++, name: c.name, songs: c.songs.map(row) })));
+	let chapters = $state(start.chapters.map((c) => ({ key: next++, name: c.name, songs: c.songs.map(row), from: [...(c.from ?? [])], hidden: c.hidden ?? 0 })));
 	// the chapter a found song goes to, by its key, so it stays the same chapter when others move
 	let into = $state(untrack(() => chapters.at(-1)!.key));
 	let q = $state('');
@@ -68,14 +70,17 @@
 		c.songs.push(row(id));
 	};
 	const addChapter = () => {
-		chapters.push({ key: next++, name: '', songs: [] });
+		chapters.push({ key: next++, name: '', songs: [], from: [], hidden: 0 });
 		into = chapters.at(-1)!.key;
 	};
 	// its songs stay: at the end of the chapter above, or at the start of the one below for the first chapter
 	const removeChapter = (ci: number) => {
 		const [c] = chapters.splice(ci, 1);
-		if (ci > 0) chapters[ci - 1].songs.push(...c.songs);
-		else chapters[0].songs.unshift(...c.songs);
+		const to = chapters[Math.max(ci - 1, 0)];
+		if (ci > 0) to.songs.push(...c.songs);
+		else to.songs.unshift(...c.songs);
+		to.from.push(...c.from);
+		to.hidden += c.hidden;
 		if (into === c.key) into = chapters[Math.max(ci - 1, 0)].key;
 	};
 	const moveChapter = (ci: number, by: -1 | 1) => {
@@ -94,7 +99,7 @@
 		else songs.splice(si, 0, s);
 	};
 	const canMove = (ci: number, si: number, by: -1 | 1) => (by < 0 ? ci > 0 || si > 0 : ci < chapters.length - 1 || si < chapters[ci].songs.length - 1);
-	const payload = $derived(JSON.stringify(chapters.map((c) => ({ name: c.name, songs: c.songs.map((s) => s.id) }))));
+	const payload = $derived(JSON.stringify(chapters.map((c) => ({ name: c.name, songs: c.songs.map((s) => s.id), from: c.from }))));
 	const label = (id: number) => titles[id] ? `${titles[id].title}${titles[id].artist ? ` – ${titles[id].artist}` : ''}` : `pieseň ${id}`;
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
@@ -170,7 +175,7 @@
 						{/each}
 					</ol>
 				{:else}
-					<p class="empty">Zatiaľ bez piesní. Nájdi ich v poli Pridať pieseň.</p>
+					<p class="empty">{c.hidden ? `Len piesne z iných kategórií (${c.hidden}), Partsheet ich neukazuje.` : 'Zatiaľ bez piesní. Nájdi ich v poli Pridať pieseň.'}</p>
 				{/if}
 			</div>
 		{/each}
