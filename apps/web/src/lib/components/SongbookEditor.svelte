@@ -11,7 +11,8 @@
 
 	// known: title and artist of the songs already in the songbook; the rest come with the search index.
 	// action: the form action that saves, when the page has more than one
-	let { book, known, error = null, cancel, action }: { book: EditedSongbook; known: Known; error?: string | null; cancel: string; action?: string } = $props();
+	// hidden: songs of the songbook that Partsheet does not have (other categories of the old site); they stay in it
+	let { book, known, error = null, cancel, action, hidden = 0 }: { book: EditedSongbook; known: Known; error?: string | null; cancel: string; action?: string; hidden?: number } = $props();
 
 	const start = untrack(() => book);
 	let name = $state(start.name);
@@ -20,7 +21,8 @@
 	let next = 0;
 	const row = (id: number) => ({ key: next++, id });
 	let chapters = $state(start.chapters.map((c) => ({ key: next++, name: c.name, songs: c.songs.map(row) })));
-	let into = $state(untrack(() => chapters.length - 1));
+	// the chapter a found song goes to, by its key, so it stays the same chapter when others move
+	let into = $state(untrack(() => chapters.at(-1)!.key));
 	let q = $state('');
 	let saving = $state(false);
 	let form: HTMLFormElement;
@@ -45,7 +47,8 @@
 	});
 
 	const inBook = $derived(new Set(chapters.flatMap((c) => c.songs.map((s) => s.id))));
-	const count = $derived(chapters.reduce((n, c) => n + c.songs.length, 0));
+	// each song once, as the songbook's page and Prehľad count it
+	const count = $derived(inBook.size);
 	// a title that starts with the words first, then words that start in the title or artist, then anywhere in them,
 	// then the songs that have the words only in the lyrics; the index comes most opened first
 	const found = $derived.by(() => {
@@ -61,19 +64,19 @@
 	});
 
 	const add = (id: number) => {
-		const c = chapters[Math.min(into, chapters.length - 1)];
+		const c = chapters.find((x) => x.key === into) ?? chapters.at(-1)!;
 		c.songs.push(row(id));
 	};
 	const addChapter = () => {
 		chapters.push({ key: next++, name: '', songs: [] });
-		into = chapters.length - 1;
+		into = chapters.at(-1)!.key;
 	};
 	// its songs stay: at the end of the chapter above, or at the start of the one below for the first chapter
 	const removeChapter = (ci: number) => {
 		const [c] = chapters.splice(ci, 1);
 		if (ci > 0) chapters[ci - 1].songs.push(...c.songs);
 		else chapters[0].songs.unshift(...c.songs);
-		into = Math.min(into, chapters.length - 1);
+		if (into === c.key) into = chapters[Math.max(ci - 1, 0)].key;
 	};
 	const moveChapter = (ci: number, by: -1 | 1) => {
 		const to = ci + by;
@@ -95,6 +98,8 @@
 	const label = (id: number) => titles[id] ? `${titles[id].title}${titles[id].artist ? ` – ${titles[id].artist}` : ''}` : `pieseň ${id}`;
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
+	// Enter in a text field does not send the form half done; Uložiť and Ctrl S do
+	const noEnter = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); };
 	const onkeydown = (e: KeyboardEvent) => {
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); form.requestSubmit(); }
 	};
@@ -104,8 +109,8 @@
 
 <form class="editor book-editor" method="POST" {action} bind:this={form} use:enhance={() => { saving = true; return async ({ update }) => { await update({ reset: false }); saving = false; }; }}>
 	<div class="fields">
-		<label class="f"><span>Názov</span><input name="name" bind:value={name} required maxlength="120" autocomplete="off" /></label>
-		<label class="f"><span>Popis</span><input name="description" bind:value={description} maxlength="500" autocomplete="off" placeholder="na čo spevník je, napríklad Polnočná 2026" /></label>
+		<label class="f"><span>Názov</span><input name="name" bind:value={name} required maxlength="120" autocomplete="off" onkeydown={noEnter} /></label>
+		<label class="f"><span>Popis</span><input name="description" bind:value={description} maxlength="500" autocomplete="off" onkeydown={noEnter} placeholder="na čo spevník je, napríklad Polnočná 2026" /></label>
 		<div class="f find">
 			<label for="book-find">Pridať pieseň</label>
 			<input id="book-find" type="search" bind:value={q} autocomplete="off" placeholder="názov, interpret alebo slová z textu"
@@ -113,7 +118,7 @@
 			{#if chapters.length > 1}
 				<label class="into">do kapitoly
 					<select bind:value={into}>
-						{#each chapters as c, ci (c.key)}<option value={ci}>{c.name || `${ci + 1}. kapitola`}</option>{/each}
+						{#each chapters as c, ci (c.key)}<option value={c.key}>{c.name || `${ci + 1}. kapitola`}</option>{/each}
 					</select>
 				</label>
 			{/if}
@@ -140,16 +145,17 @@
 
 	<section class="chapters" aria-label="Piesne spevníka">
 		<p class="f"><span>Piesne <small class="num">{count} {n(count)}</small></span></p>
+		{#if hidden}<p class="help">Piesne z iných kategórií starej stránky ({hidden}) v spevníku ostanú, Partsheet ich len neukazuje.</p>{/if}
 		{#each chapters as c, ci (c.key)}
 			<div class="chapter">
 				<div class="ch-head">
-					<input bind:value={c.name} maxlength="120" autocomplete="off" aria-label="Názov {ci + 1}. kapitoly"
+					<input bind:value={c.name} maxlength="120" autocomplete="off" onkeydown={noEnter} aria-label="Názov {ci + 1}. kapitoly"
 						placeholder={chapters.length > 1 ? `${ci + 1}. kapitola bez názvu` : 'Kapitola (nepovinné)'} />
 					{#if chapters.length > 1}
 						<button type="button" class="btn sm" disabled={ci === 0} onclick={() => moveChapter(ci, -1)} aria-label="Kapitolu vyššie">↑</button>
 						<button type="button" class="btn sm" disabled={ci === chapters.length - 1} onclick={() => moveChapter(ci, 1)} aria-label="Kapitolu nižšie">↓</button>
 						<button type="button" class="btn sm" onclick={() => removeChapter(ci)}
-							aria-label="Zrušiť kapitolu {c.name || ci + 1}{c.songs.length ? ', piesne prejdú do kapitoly nad ňou' : ''}">Zrušiť kapitolu</button>
+							aria-label="Zrušiť kapitolu {c.name || ci + 1}{c.songs.length ? (ci ? ', piesne prejdú do kapitoly nad ňou' : ', piesne prejdú do kapitoly pod ňou') : ''}">Zrušiť kapitolu</button>
 					{/if}
 				</div>
 				{#if c.songs.length}
@@ -164,7 +170,7 @@
 						{/each}
 					</ol>
 				{:else}
-					<p class="empty">Zatiaľ bez piesní. Nájdi ich vľavo v Pridať pieseň.</p>
+					<p class="empty">Zatiaľ bez piesní. Nájdi ich v poli Pridať pieseň.</p>
 				{/if}
 			</div>
 		{/each}
