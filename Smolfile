@@ -1,0 +1,11 @@
+# `sandbox check` (karchi-skills/sandbox): the same steps as .github/workflows/ci.yml, on a clean copy in a microVM
+# that sees neither this machine nor the tailnet. Run it before a push instead of waiting for CI on asus.
+image = "node:24"
+memory = 2048
+user = "node"
+env = ["PARTSHEET_DB=/tmp/ci.sqlite", "ORIGIN=https://partsheet.dvoriste.xyz"]
+init = ["npm install -g --silent pnpm@12.16.1"]
+cmd = ["sh", "-c", "pnpm install --frozen-lockfile && pnpm test && pnpm check && node scripts/sample-db.mjs \"$PARTSHEET_DB\" && pnpm build && pnpm smoke"]
+
+[network]
+allow_hosts = ["registry.npmjs.org"]
