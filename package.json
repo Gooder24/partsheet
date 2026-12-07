@@ -10,6 +10,11 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build"
   },
-  "engines": { "node": ">=24" },
-  "packageManager": "pnpm@12.16.1"
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
 }

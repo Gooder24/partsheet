@@ -39,3 +39,7 @@ jobs:
         run: pnpm build
       - name: Smoke test of the built server
         run: pnpm smoke
+      # features/: what Karchi does, in Chromium; GitHub's machines have none at /usr/bin/chromium
+      - name: Features in a browser
+        if: runner.environment != 'github-hosted'
+        run: node features/run.ts
