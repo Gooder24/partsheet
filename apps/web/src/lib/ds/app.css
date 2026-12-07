@@ -181,6 +181,11 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .song-page .tools .aa{margin-left:auto}
 .song-page .tools .edit{height:48px;margin-left:auto}
 .song-page .tools .edit ~ .aa{margin-left:0}
+.song-page .tools .checked{margin-left:auto}
+.song-page .tools .checked ~ .edit{margin-left:0}
+.song-page .tools .checked label{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 4px;font-size:16px;font-weight:600;cursor:pointer}
+.song-page .tools .checked input{width:22px;height:22px;accent-color:var(--toner);flex:none}
+.song-page .tools .checked .err{margin:0;font-size:14px}
 .song-page .view{border:1.5px solid var(--linka);border-radius:12px;padding:12px 14px 6px;margin:-8px 0 22px;max-width:520px}
 .song-page .view > b{display:block;font:800 18px/1 var(--display);margin-bottom:4px}
 .song-page .view label{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px;cursor:pointer}

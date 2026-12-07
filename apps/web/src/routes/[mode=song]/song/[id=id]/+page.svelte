@@ -73,6 +73,24 @@
 			} else if (s.id === id) saveError = result.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : 'Tóninu sa nepodarilo uložiť, skús znova.';
 		};
 	};
+	// off until the page's script runs: a tick before that would not be saved
+	let checking = $state(true);
+	onMount(() => (checking = false));
+	let checkError = $derived.by(() => (s.id, ''));
+	const check: Parameters<typeof enhance>[1] = ({ formElement }) => {
+		checking = true;
+		checkError = '';
+		return async ({ result, update }) => {
+			// the page loads again either way, so the box shows what the database has
+			await update({ reset: false });
+			checking = false;
+			if (result.type === 'success') return;
+			// the box was ticked by hand; the song did not change, so put it back
+			const box = formElement.querySelector('input');
+			if (box) box.checked = !s.needsReview;
+			checkError = result.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : 'Kontrolu sa nepodarilo uložiť, skús znova.';
+		};
+	};
 	const href = (id: number) => `/${params.mode}/song/${id}`;
 	// a tag opens the library with only the songs that carry it
 	const tagOnly = (tag: string) => `/${params.mode}?${new URLSearchParams({ tag })}`;
@@ -187,6 +205,13 @@
 					</div>
 				{/if}
 				<AutoScroll song={s.id} />
+				{#if data.editable && s.public}
+					<!-- Dvorište: whoever may edit the song ticks it checked here, without the editor -->
+					<form class="checked" method="POST" action="?/kontrola" use:enhance={check}>
+						<label><input type="checkbox" name="checked" checked={!s.needsReview} disabled={checking} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Skontrolovaná</label>
+						{#if checkError}<p class="err" role="alert">{checkError}</p>{/if}
+					</form>
+				{/if}
 				{#if data.editable}<a class="btn edit" href="/chords/song/{s.id}/upravit">Upraviť</a>{/if}
 				<button class="btn sq aa" onclick={() => (panel = !panel)} aria-expanded={panel} aria-controls="zobrazenie" title="Zobrazenie">Aa</button>
 			</div>

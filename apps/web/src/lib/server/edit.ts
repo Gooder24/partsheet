@@ -127,4 +127,31 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	return id;
 }
 
+/** Marks a song checked by a person or back to unchecked, without the editor: only needs_review changes. */
+export function setChecked(user: User, id: number, checked: boolean) {
+	const at = now();
+	const entries = readOverlay();
+	const db = new DatabaseSync(dbFile);
+	try {
+		db.exec('BEGIN IMMEDIATE');
+		const old = db.prepare('SELECT title, content, needs_review FROM songs WHERE id = ?').get(id) as { title: string; content: string; needs_review: number } | undefined;
+		if (!old) throw new Error(`no song ${id}`);
+		if (!old.needs_review === checked) { db.exec('ROLLBACK'); return; }
+		// the import learns from this too: a song checked as it is was right
+		fs.appendFileSync(correctionsFile, JSON.stringify({ id, at, user: user.username, checked,
+			before: { title: old.title, content: old.content }, after: { title: old.title, content: old.content } }) + '\n');
+		db.prepare('UPDATE songs SET needs_review = ?, modified = ? WHERE id = ?').run(checked ? 0 : 1, at, id);
+		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
+		if (!entries.includes(entry)) entries.push(entry);
+		Object.assign(entry, { fixed: checked, modified_date: at, source: `upravené v Dvorišti: ${user.username}, ${at}` });
+		writeOverlay(entries);
+		db.exec('COMMIT');
+	} catch (e) {
+		if (db.isTransaction) db.exec('ROLLBACK');
+		throw e;
+	} finally {
+		db.close();
+	}
+}
+
 export const ownerOf = (id: number) => one<{ owner_id: number | null }>('SELECT owner_id FROM songs WHERE id = ?', id)?.owner_id ?? null;
