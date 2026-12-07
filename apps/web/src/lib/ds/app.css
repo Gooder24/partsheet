@@ -143,6 +143,27 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .book-editor .rows .btn,.book-editor .ch-head .btn{flex:none}
 .book-editor .rows .btn:disabled,.book-editor .ch-head .btn:disabled{opacity:.35;cursor:default}
 .edit .remove{margin-top:28px}
+/* the import: where from (tabs), the text or links, two ticks, then what the run did, song by song */
+.import form{display:flex;flex-direction:column;gap:14px;max-width:900px}
+.import .tabs{align-self:flex-start}
+.import .tabs button{height:34px;padding:0 16px;border:0;border-radius:7px;background:none;font:400 15px var(--text);color:var(--toner);cursor:pointer}
+.import .tabs button:hover{background:var(--stol)}
+.import .tabs button[aria-selected=true]{background:var(--toner);color:var(--papier);font-weight:700}
+.ps .import textarea{font:400 15px/1.5 var(--mono);white-space:pre;overflow-x:auto;resize:vertical}
+.import .help{font-size:14px;color:var(--sivy);line-height:1.4}
+.import .help code{font:400 13.5px var(--mono);color:var(--toner)}
+.import .ticks{display:flex;gap:24px;flex-wrap:wrap}
+.import .chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px}
+.import .chk small{display:block;font-size:13px;color:var(--sivy)}
+.import .chk input{width:20px;height:20px;accent-color:var(--toner)}
+.import .act{display:flex;gap:10px}
+.import .run{margin-top:24px;max-width:900px;display:flex;flex-direction:column;gap:8px}
+.import .run .now{font-size:15px;color:var(--sivy)}
+.import .run ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.import .run li{background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:8px 12px;font-size:15px}
+.import .run li.ok{border-color:var(--toner)}
+.import .run li.err{color:var(--chyba)}
+.import .run li.end{font-weight:700}
 .shell > main > .print{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 @media (max-width:1240px){.book-editor{grid-template-columns:minmax(0,1fr)}.book-editor .fields{display:flex}}
 .chip{height:42px;padding:0 16px;border-radius:21px;border:1.5px solid var(--linka);background:var(--papier);font-size:15.5px;

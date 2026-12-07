@@ -241,7 +241,7 @@
 			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
 			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}
 			<div><dt>Otvorená</dt><dd class="seen"><Eye width="17" height="17" aria-hidden="true" /><b class="num">{s.views}</b> krát</dd></div>
-			<div><dt>Viditeľnosť</dt><dd>{s.public ? 'pre všetkých' : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
+			<div><dt>Viditeľnosť</dt><dd>{s.public ? (s.needsReview ? 'na kontrolu, vidí ju každý' : 'pre všetkých') : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
 	</aside>
