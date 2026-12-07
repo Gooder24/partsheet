@@ -98,7 +98,7 @@
 						{#if data.chords}
 							<pre>{#each part.split('\n') as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, part.split('\n')[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 						{:else}
-							{#each stanzas(part) as st}<p>{#each st as l, k}{#if k}<br />{/if}{l}{/each}</p>{/each}
+							{#each stanzas(part) as st}<p>{#each st as l, k}{#if k}<br />{/if}{#if isRoleLine(l, k ? 'x' : '')}<strong class="role">{l}</strong>{:else}{l}{/if}{/each}</p>{/each}
 						{/if}
 					</div>
 				{/each}
