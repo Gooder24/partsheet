@@ -14,7 +14,9 @@ const ROLE = /^\p{Lu}[\p{L}\p{N} .&+-]{0,29}:$/u;
 
 /** A line naming who sings the part it starts; `prev` is the line above it, a role starts a part only after a blank line. */
 export function isRoleLine(line, prev) {
-  return ROLE.test(String(line ?? '').trim()) && !String(prev ?? '').trim();
+  const name = String(line ?? '').trim();
+  // a sentence ending in a colon ("Načež muž v saku pokračoval:") is words, a name has at most three
+  return ROLE.test(name) && name.split(/\s+/).length <= 3 && !String(prev ?? '').trim();
 }
 
 /** The words only: chord lines and {inline} chords removed, ® kept as the refrain mark. For search and Texty. */
