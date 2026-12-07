@@ -1,0 +1,135 @@
+// The old site's own checks of its import (tests/import_smoke.php on songbook_import), each with the result the
+// PHP gave, so the port writes a song as the old import did.
+import { describe, expect, it } from 'vitest';
+import { fromResult, isAudioUrl } from './audio.ts';
+import { detectLanguage, normalizeChord, renderIr } from './chords.ts';
+import { formatFinal } from './format.ts';
+import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, titleLooksTruncated } from './text.ts';
+
+describe('titles and chords', () => {
+	it('drops a note about the chords from a title, keeps a real subtitle', () => {
+		expect(cleanTitle('Tri slová (NAOZAJ správne akordy)')).toBe('Tri slová');
+		expect(cleanTitle('Nádherný (Ve Tvém srdci je soucit)')).toBe('Nádherný (Ve Tvém srdci je soucit)');
+	});
+	it('writes chords the Slovak way', () => {
+		expect(normalizeChord('F#mi7')).toBe('F#m7');
+		expect(normalizeChord('Bmi')).toBe('Hm');
+		expect(normalizeChord('Bbm')).toBe('Bm');
+	});
+	it('reads B as H only from an English source', () => {
+		expect(normalizeChord('B', true)).toBe('H');
+		expect(normalizeChord('Bb', true)).toBe('B');
+		expect(normalizeChord('A#m', true)).toBe('Bm');
+		expect(normalizeChord('B/D#', true)).toBe('H/D#');
+		expect(normalizeChord('B')).toBe('B');
+		expect(normalizeChord('H')).toBe('H');
+		expect(normalizeChord('A#')).toBe('B');
+	});
+	it('rejects a title glued from chords', () => {
+		expect(titleLooksTruncated('Tlieskanie + G e h A')).toBe(true);
+	});
+	it('collapses a chord grid', () => {
+		expect(formatFinal('| C | C | G | Am |')).toBe('C  G  Am');
+	});
+});
+
+describe('capo and notes', () => {
+	it('takes the capo out and keeps the chords of another version', () => {
+		const [meta, body] = stripSongMeta('CAPO IV.\niná verzia: E C#m F#7\nText');
+		expect(meta.capo).toBe(4);
+		expect(body).toBe('E C#m F#7\nText');
+	});
+	it('drops a note of the original key right of the chords', () => {
+		expect(stripSongMeta('D  F#m7        Originál od F\nTonight')[1]).toBe('D  F#m7\nTonight');
+	});
+});
+
+describe('the songbook style', () => {
+	const cases: [string, string, string][] = [
+		['markers, no number for a verse sung once, the chorus again only ®',
+			'R:\nC   G\ntext refrénu\n\n1. Sloha\nAm  F\ntext slohy\n\nChorus\nC   G\ntext refrénu',
+			'®:\nC   G\ntext refrénu\n\nSloha\nAm  F\ntext slohy\n\n®'],
+		['R. inline is the chorus mark and its repeat a reference', 'R. Prvý refrén\nC G\ntext\n\nR. Prvý refrén\ntext', '®:\nPrvý refrén\nC G\ntext\n\n®'],
+		['a mark a blank line away stays with its section', '[Chorus]\n\nC G\nPrvý refrén\n\n[Chorus]\n\nPrvý refrén', '®:\nC G\nPrvý refrén\n\n®'],
+		['a different chorus is kept', '[Chorus]\nC G\nPrvý refrén\n\n[Chorus]\nAm F\nIný refrén', '®:\nC G\nPrvý refrén\n\n®:\nAm F\nIný refrén'],
+		['verses sung once get no numbers', '1.\nC G\nPrva sloha jedna\n\n2.\nAm F\nDruha sloha dva', 'C G\nPrva sloha jedna\n\nAm F\nDruha sloha dva'],
+		['a repeated verse gets its number, the repeat only the number', '1.\nC G\nAlfa text\n\n2.\nAm F\nBeta text\n\n1.\nC G\nAlfa text', '1.\nC G\nAlfa text\n\nAm F\nBeta text\n\n1.'],
+		['an outro repeating a verse is a reference',
+			'[Verse 1]\nC G\nPrvý riadok\nD Am\nDruhý riadok\n\n[Verse 2]\nF G\nIná sloha\nC Am\nIný koniec\n\n[Outro]\nC G\nPrvy riadok\nD Am\nDruhy riadok',
+			'1.\nC G\nPrvý riadok\nD Am\nDruhý riadok\n\nF G\nIná sloha\nC Am\nIný koniec\n\n1.'],
+		['a chorus repeated with a changed word and /: :/ is only ®',
+			'®:\nEm C\nAko sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepaľuj\n\nC G\nChcem byť oddelený, svätý pred Tebou\n\n®:\nEm C\n/: Ako sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepáľ :/',
+			'®:\nEm C\nAko sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepaľuj\n\nC G\nChcem byť oddelený, svätý pred Tebou\n\n®'],
+		['an unlabelled song: the block that comes back is the chorus',
+			'G D\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\nAm F\nPrvá sloha o niečom\ninom tu stojí\n\nG D\nTy si môj Pán a Kráľ\nTebe patrí sláva naveky\n\nAm F\nDruhá sloha zas\no niečom ďalšom',
+			'®:\nG D\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\nAm F\nPrvá sloha o niečom\ninom tu stojí\n\n®\n\nAm F\nDruhá sloha zas\no niečom ďalšom'],
+		['different verses stay as they are', 'Am F\nPrvá sloha o niečom\ninom tu stojí\n\nC G\nDruhá sloha je\núplne iná vec', 'Am F\nPrvá sloha o niečom\ninom tu stojí\n\nC G\nDruhá sloha je\núplne iná vec'],
+		['chords alone lose dashes and repeats', 'Medzihra\nC - - G Am Am', 'Medzihra\nC  G  Am'],
+		['Interlude is Medzihra', '[Interlude]\nAm G D G\nAm G D Am7', 'Medzihra\nAm  G  D  G\nAm  G  D  Am7'],
+		['B. and a trailing ® stand on their own lines', 'B. Tell me why\nC G\ntext\n\nkoniec slohy ®', 'B:\nTell me why\nC G\ntext\n\nkoniec slohy\n\n®']
+	];
+	for (const [what, input, out] of cases) it(what, () => expect(formatFinal(input)).toBe(out));
+
+	const chorus = '®:\nEm C\nAko sa zlato v ohni prepaľuje\nD Em\ntak Bože moje srdce v ohni prepáľ\nC G D\nJa túžim chváliť Ťa so srdcom čistým\nktoré hľadí len na Teba';
+	it('a two-line piece of the chorus becomes a reference', () => {
+		expect(formatFinal(chorus + '\n\nEm C D\nJa túžim chváliť Ťa so srdcom čistým\nEm\nktoré hľadí len na Teba')).toBe(chorus + '\n\n®');
+	});
+	it('a one-line reminder of a longer chorus keeps its words', () => {
+		expect(formatFinal(chorus + '\n\nEm\nktoré hľadí len na Teba')).toBe(chorus + '\n\nEm\nktoré hľadí len na Teba');
+	});
+	it('single lines get no verse numbers; the same words in another key keep their chords', () => {
+		const shortLines = '®:\nC G\nIný refrén\n\nEm\nAký si dobrý\n\nG\nAký si dobrý';
+		expect(formatFinal(shortLines)).toBe(shortLines);
+		const keyChange = '®:\nC G\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\n®:\nD A\nTy si môj Pán a Kráľ\nTebe patrí sláva';
+		expect(formatFinal(keyChange)).toBe(keyChange);
+	});
+	it('is stable after one call', () => {
+		const once = formatFinal('R. Refrén\nC G\ntext\n\nR.\n\nR.');
+		expect(formatFinal(once)).toBe(once);
+	});
+	it('does not take [Chorus] for an inline chord', () => {
+		expect(renderIr(plaintextToIr('[Verse 1]\n[C]Text\n[Chorus]\n[G]Refrén'))).toBe('[Verse 1]\nC\nText\n[Chorus]\nG\nRefrén');
+	});
+	it('keeps chords in place over a lyric line with an inline mark', () => {
+		const out = formatFinal(renderIr(plaintextToIr('     D        F   G F\nR: Horí ti maštaľ,  horí\n     D        F   G F\n     Horí ti maštaľ,  horí')));
+		expect(out.includes('D  F  G  F')).toBe(false);
+		expect(out.split('Horí ti maštaľ').length - 1).toBe(2);
+	});
+});
+
+describe('many songs in one paste', () => {
+	it('splits at --- and reads each head', () => {
+		const chunks = splitSongs('# Prvá\nAutor A\nC G\ntext\n---\n# Druhá\nAutor B\nAm F\ntext');
+		expect(chunks).toHaveLength(2);
+		expect(extractUploadMeta(chunks[0]!)).toEqual({ title: 'Prvá', artist: 'Autor A', body: 'C G\ntext' });
+	});
+	it('never takes an intro, chords, a category or a capo for the artist', () => {
+		expect(extractUploadMeta('Včelín\nintro: Hm A G F#m\ntext piesne').artist).toBe('');
+		expect(extractUploadMeta('Mezi horami\nludovka\nMezi horami mezi doly').artist).toBe('');
+		for (const bad of ['intro: Hm A G F#m', 'A, Hm, E, A', 'ludovka', 'capo VIII', 'Medzihra']) {
+			expect(extractUploadMeta(`Pieseň\n${bad}\ntext piesne`).artist).toBe('');
+		}
+		expect(extractUploadMeta('Pieseň\nModus\ntext piesne').artist).toBe('Modus');
+	});
+	it('without a head takes the first sung line for the title', () => {
+		expect(extractUploadMeta('C G\nPrvý spievaný riadok\nďalší').title).toBe('Prvý spievaný riadok');
+	});
+	it('does not take Czech without diacritics for English', () => {
+		expect(detectLanguage('Mezi horami mezi doly jako ptak')).toBe('cz');
+	});
+});
+
+describe('recordings', () => {
+	it('knows a recording link', () => {
+		expect(isAudioUrl('https://chordify.net/chords/rods-voda')).toBe(true);
+		expect(isAudioUrl('https://youtu.be/OcNqw9Xc5sg')).toBe(true);
+		expect(isAudioUrl('https://www.supermusic.cz/piesen.php?idpiesne=1')).toBe(false);
+	});
+	it('writes the service\'s ChordPro in the songbook style, keeps B and H', () => {
+		const song = fromResult({ chordpro: '[G] [D]\n\n®:\n[G]Ježiš, si [D]Kráľ\n\n[Em]Prvá sloha [C]tu\n\n®:\n[G]Ježiš, si [D]Kráľ\n\n/: [B]Volám [H]Abba :/ 4x\n', capo: 2 });
+		expect(song).toMatchObject({
+			ok: true, capo: 2,
+			content: 'G  D\n\n®:\nG         D\nJežiš, si Kráľ\n\nEm         C\nPrvá sloha tu\n\n®\n\n   B     H\n/: Volám Abba :/ 4x'
+		});
+	});
+});
