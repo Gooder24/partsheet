@@ -8,4 +8,5 @@ export function transposeContent(content: string, steps: number): string;
 export function isChordLine(line: string): boolean;
 export function isMarkLine(line: string): boolean;
 export function normalizeContent(content: string | null | undefined): string;
+export function isRoleLine(line: string, prev?: string): boolean;
 export function lyricsOf(content: string | null | undefined): string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { isChordLine } from '@partsheet/engine';
+	import { isChordLine, isRoleLine } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import { tick } from 'svelte';
 	import { columns } from '#lib/columns.ts';
@@ -96,7 +96,7 @@
 				{#each c.parts as part}
 					<div class="col">
 						{#if data.chords}
-							<pre>{#each part.split('\n') as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+							<pre>{#each part.split('\n') as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, part.split('\n')[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 						{:else}
 							{#each stanzas(part) as st}<p>{#each st as l, k}{#if k}<br />{/if}{l}{/each}</p>{/each}
 						{/if}

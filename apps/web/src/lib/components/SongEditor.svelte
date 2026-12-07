@@ -11,7 +11,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { isChordLine } from '@partsheet/engine';
+	import { isChordLine, isRoleLine } from '@partsheet/engine';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import Lock from '~icons/iconoven/lock';
@@ -155,7 +155,7 @@
 	</div>
 	<section class="look" aria-label="Náhľad">
 		<span class="f"><span>Náhľad</span></span>
-		<pre>{#each lines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+		<pre>{#each lines as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, lines[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 	</section>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<div class="act">

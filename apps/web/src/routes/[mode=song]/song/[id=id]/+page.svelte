@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
-	import { isChordLine, transposeContent } from '@partsheet/engine';
+	import { isChordLine, isRoleLine, transposeContent } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import Tag from '#lib/components/Tag.svelte';
@@ -220,10 +220,10 @@
 			{/if}
 			{#if chords}
 				<div class="fitbox" bind:clientWidth={boxWidth}>
-					<pre style="font-size:{chordPx}px">{#each sheetLines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+					<pre style="font-size:{chordPx}px">{#each sheetLines as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, sheetLines[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 				</div>
 			{:else if params.mode === 'lyrics'}
-				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{l}{/each}</p>{/each}</div>
+				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{#if isRoleLine(l, i ? 'x' : '')}<strong class="role">{l}</strong>{:else}{l}{/if}{/each}</p>{/each}</div>
 			{:else if data.notes}
 				<NotesView notes={data.notes} myPart={data.myPart} editHref={data.editable ? `/notes/song/${s.id}/noty` : null} />
 			{:else}

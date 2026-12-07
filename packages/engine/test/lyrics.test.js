@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeContent, lyricsOf } from '../src/lyrics.js';
+import { normalizeContent, lyricsOf, isRoleLine } from '../src/lyrics.js';
 
 test('odd spaces become plain spaces one for one, so chord columns stay', () => {
   const raw = 'G       C\r\nNa každý deň máš';
@@ -15,4 +15,16 @@ test('lyrics drop chord lines and inline chords but keep the refrain mark', () =
 
 test('a line that is only the refrain mark stays in the words', () => {
   assert.equal(lyricsOf('®:\nD     A\nKam že to idem\n:/'), '®:\nKam že to idem\n:/');
+});
+
+test('a name with a colon starting a part says who sings it; refrain marks and lyrics are not names', () => {
+  assert.equal(isRoleLine('Krímeš:', ''), true);
+  assert.equal(isRoleLine('Druhý hlas:', undefined), true);
+  assert.equal(isRoleLine('Druhý hlas:', 'štyri vajcia. :/'), false);
+  assert.equal(isRoleLine('®:', ''), false);
+  assert.equal(isRoleLine('/:', ''), false);
+  assert.equal(isRoleLine('1. Chcem od ženy len jedno, nech dobre varí,', ''), false);
+  assert.equal(isRoleLine('Tak čo toto je? Čo toto je?', ''), false);
+  // a name stays in the words for Texty and search
+  assert.equal(lyricsOf('Krímeš:\n/: Chcem na obed :/'), 'Krímeš:\n/: Chcem na obed :/');
 });
