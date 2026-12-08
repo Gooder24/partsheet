@@ -7,7 +7,8 @@ import { dbFile, one } from './db.ts';
 // which says yes or no. Then a signed cookie keeps you signed in on this device.
 const SITE = process.env.SPEVNIK_URL ?? 'https://spevnik.mustangy.sk';
 export const COOKIE = 'ps_session';
-export const MAX_AGE = 60 * 60 * 24 * 180;
+// a year: someone who signs in once on a phone or computer stays signed in there
+export const MAX_AGE = 60 * 60 * 24 * 365;
 
 export type User = { id: number; username: string; name: string; admin: boolean };
 
