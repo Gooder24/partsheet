@@ -10,7 +10,8 @@ export function normalizeContent(content) {
 }
 
 // "Krímeš:" or "Druhý hlas:" alone at the start of a part: who sings it from there on (Dvorište's duets and sketches)
-const ROLE = /^\p{Lu}[\p{L}\p{N} .&+-]{0,29}:$/u;
+// or only the singer's number ("1:"), with who is who written under the song ("1 – Laslo")
+const ROLE = /^(\p{Lu}[\p{L}\p{N} .&+-]{0,29}|\d{1,2}):$/u;
 
 /** A line naming who sings the part it starts; `prev` is the line above it, a role starts a part only after a blank line. */
 export function isRoleLine(line, prev) {

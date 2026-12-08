@@ -26,6 +26,12 @@ test('a name with a colon starting a part says who sings it; refrain marks and l
   assert.equal(isRoleLine('1. Chcem od ženy len jedno, nech dobre varí,', ''), false);
   assert.equal(isRoleLine('Tak čo toto je? Čo toto je?', ''), false);
   assert.equal(isRoleLine('Načež muž v saku pokračoval:', ''), false);
+  assert.equal(isRoleLine('1:', ''), true);
+  assert.equal(isRoleLine('12:', ''), true);
+  assert.equal(isRoleLine('2:', 'aj zjazdovku vlastnú.'), false);
+  assert.equal(isRoleLine('1. Je to už dávno', ''), false);
+  assert.equal(isRoleLine('1 – Laslo', ''), false);
+  assert.equal(isRoleLine('123:', ''), false);
   // a name stays in the words for Texty and search
   assert.equal(lyricsOf('Krímeš:\n/: Chcem na obed :/'), 'Krímeš:\n/: Chcem na obed :/');
 });
