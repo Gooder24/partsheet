@@ -193,21 +193,22 @@ async function download() {
 	const fetched = await fetch(LIST, { cache: 'no-store' });
 	const text = await fetched.text();
 	const list: List = JSON.parse(text);
-	// a download cut short (the app closed, the browser stopped the worker) goes on where it stopped: what was kept
-	// since its list was fetched is not fetched again, while the list is the same. Server time, the phone's clock may be off.
+	// a download cut short (the app closed, the browser stopped the worker) goes on where it stopped: each page it
+	// keeps is marked with this download, and a page with the mark is not fetched again while the list is the same
 	const pending = await cache.match(PENDING);
-	let since = Number(pending?.headers.get('x-since'));
+	let mark = pending?.headers.get('x-download') ?? '';
 	if (!pending || (await pending.text()) !== text) {
-		since = Date.parse(fetched.headers.get('date') ?? '');
-		await cache.put(PENDING, new Response(text, { headers: { 'x-since': String(since) } }));
+		mark = `${Date.now()}-${Math.random()}`;
+		await cache.put(PENDING, new Response(text, { headers: { 'x-download': mark } }));
 	}
 	// credentials omitted: the server remembers the last opened mode in a cookie, a download must not change it
 	const get = async (path: string) => {
-		const kept = await cache.match(path);
-		if (kept && Date.parse(kept.headers.get('date') ?? '') >= since) return;
+		if ((await cache.match(path))?.headers.get('x-download') === mark) return;
 		const res = await fetch(path, { credentials: 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${path}`);
-		await cache.put(path, res);
+		const headers = new Headers(res.headers);
+		headers.set('x-download', mark);
+		await cache.put(path, new Response(res.body, { status: res.status, statusText: res.statusText, headers }));
 	};
 	const before = await cache.match(LIST);
 	const old: List | null = before ? await before.json() : null;

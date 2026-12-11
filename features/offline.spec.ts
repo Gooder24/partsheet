@@ -44,11 +44,9 @@ try {
 	await phone.waitForTimeout(2000);
 	const before = new Set(await kept());
 	pass = Infinity;
-	// the songbook is in the phone once the worker kept the list it downloaded by; the app asks for a download each
-	// time it opens, here without opening it again
+	// the songbook is in the phone once the worker kept the list it downloaded by; the open app goes on by itself
 	for (let i = 0; !(await kept()).includes('/offline.json'); i++) {
-		if (i > 900) throw new Error('spevník sa nestiahol do 15 minút');
-		if (i % 5 === 0) await phone.evaluate(async () => (await navigator.serviceWorker.ready).active?.postMessage({ type: 'sync' }));
+		if (i > 900) throw new Error('spevník sa po výpadku nedostiahol do 15 minút');
 		await phone.waitForTimeout(1000);
 	}
 	const twice = first.filter((k) => k !== '/offline.json' && before.has(k) && again.includes(k));

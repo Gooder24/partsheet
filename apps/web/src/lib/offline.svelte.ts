@@ -16,6 +16,10 @@ export async function startOffline() {
 	navigator.storage?.persist?.().catch(() => {});
 	const reg = await navigator.serviceWorker.ready;
 	reg.active?.postMessage({ type: 'sync' });
+	// the first download takes minutes on a slow computer and the browser stops a worker busy for more than five; it
+	// also stops when the signal goes. An open app asks again every minute, the worker goes on where it stopped and
+	// otherwise checks for changed songs at most every half hour (RESYNC in the worker).
+	setInterval(() => reg.active?.postMessage({ type: 'sync' }), 60 * 1000);
 }
 
 /**
