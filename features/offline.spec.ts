@@ -17,17 +17,44 @@ try {
 	const phone = await ctx.newPage();
 	const errors: string[] = [];
 	phone.on('pageerror', (e) => errors.push(String(e)));
+	// the signal goes in the middle of the first download; once it is back the download goes on and fetches nothing
+	// it already has. What the worker downloads: its requests other than the code and pictures it keeps on install.
+	let pass = 20;
+	const first: string[] = [];
+	const again: string[] = [];
+	await ctx.route('**/*', (route) => {
+		const r = route.request();
+		const url = new URL(r.url());
+		if (!r.serviceWorker() || /^\/_app\/|\.(?!json$)\w+$/.test(url.pathname)) return route.continue();
+		if (pass === Infinity) again.push(url.pathname + url.search);
+		else if (pass-- > 0) first.push(url.pathname + url.search);
+		else return route.abort('internetdisconnected');
+		return route.continue();
+	});
 	await phone.goto(`${base}/chords`);
-	// the songbook is in the phone once the worker kept the list it downloaded by
-	for (let i = 0; ; i++) {
-		const synced = await phone.evaluate(async () => {
-			for (const k of await caches.keys()) if (k.startsWith('pages-') && (await (await caches.open(k)).match('/offline.json'))) return true;
-			return false;
-		});
-		if (synced) break;
+	const kept = () => phone.evaluate(async () => {
+		for (const k of await caches.keys()) if (k.startsWith('pages-')) return (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
+		return [];
+	});
+	for (let i = 0; pass >= 0; i++) {
+		if (i > 3000) throw new Error('sťahovanie nedošlo ani do 20 stránok');
+		await phone.waitForTimeout(100);
+	}
+	// what was on its way when the signal went has settled
+	await phone.waitForTimeout(2000);
+	const before = new Set(await kept());
+	pass = Infinity;
+	// the songbook is in the phone once the worker kept the list it downloaded by; the app asks for a download each
+	// time it opens, here without opening it again
+	for (let i = 0; !(await kept()).includes('/offline.json'); i++) {
 		if (i > 900) throw new Error('spevník sa nestiahol do 15 minút');
+		if (i % 5 === 0) await phone.evaluate(async () => (await navigator.serviceWorker.ready).active?.postMessage({ type: 'sync' }));
 		await phone.waitForTimeout(1000);
 	}
+	const twice = first.filter((k) => k !== '/offline.json' && before.has(k) && again.includes(k));
+	console.log(`offline: po výpadku stiahnuté ${first.length} + ${again.length}, znova ${twice.length}`);
+	if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
+	await ctx.unroute('**/*');
 	// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
 	await phone.goto(`${base}/notes`);
 	await phone.locator('a.wordmark').click();

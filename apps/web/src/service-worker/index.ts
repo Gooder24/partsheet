@@ -25,6 +25,8 @@ const INDEX = '/search.json';
 // the mode opened last, where "/" goes: the server keeps it in a cookie (hooks.server.ts), the worker here
 const LAST = '/last-mode';
 let lastMode = '';
+// the list a download not yet finished works from (download() below)
+const PENDING = '/offline-pending';
 
 // paths come relative to the base path; requests are matched by absolute pathname
 const abs = (p: string) => '/' + p.replace(/^\//, '');
@@ -62,7 +64,7 @@ async function fromShell(request: Request) {
 }
 
 // the pages the download keeps up to date for everyone (download() below)
-const DOWNLOADED = /^\/(chords|lyrics|notes)(\/song\/\d+(\/__data\.json)?(\?spevnik=\d+)?)?$|^\/(library|search)\.json$|^\/manager(\/\d+(\/tlac)?)?(\/__data\.json)?(\?mod=\w+(&poradie=\w+)?)?$|^\/nastavenia(\/__data\.json)?\?od=\w+$|^\/last-mode$/;
+const DOWNLOADED = /^\/(chords|lyrics|notes)(\/song\/\d+(\/__data\.json)?(\?spevnik=\d+)?)?$|^\/(library|search)\.json$|^\/manager(\/\d+(\/tlac)?)?(\/__data\.json)?(\?mod=\w+(&poradie=\w+)?)?$|^\/nastavenia(\/__data\.json)?\?od=\w+$|^\/(last-mode|offline-pending)$/;
 const songOf = (path: string) => /\/song\/(\d+)(\/|$)/.exec(path)?.[1];
 // a songbook's own pages, and its songs opened from it (?spevnik=)
 const bookOf = (path: string) => /^\/manager\/(\d+)(\/|\?|$)|[?&]spevnik=(\d+)/.exec(path)?.slice(1).find(Boolean);
@@ -187,15 +189,26 @@ const songPaths = (id: number) => MODES.flatMap((m) => [`/${m}/song/${id}`, `/${
 
 async function download() {
 	const cache = await caches.open(PAGES);
+	type List = { songs: [number, string][]; books?: [number, string, number[]][] };
+	const fetched = await fetch(LIST, { cache: 'no-store' });
+	const text = await fetched.text();
+	const list: List = JSON.parse(text);
+	// a download cut short (the app closed, the browser stopped the worker) goes on where it stopped: what was kept
+	// since its list was fetched is not fetched again, while the list is the same. Server time, the phone's clock may be off.
+	const pending = await cache.match(PENDING);
+	let since = Number(pending?.headers.get('x-since'));
+	if (!pending || (await pending.text()) !== text) {
+		since = Date.parse(fetched.headers.get('date') ?? '');
+		await cache.put(PENDING, new Response(text, { headers: { 'x-since': String(since) } }));
+	}
 	// credentials omitted: the server remembers the last opened mode in a cookie, a download must not change it
 	const get = async (path: string) => {
+		const kept = await cache.match(path);
+		if (kept && Date.parse(kept.headers.get('date') ?? '') >= since) return;
 		const res = await fetch(path, { credentials: 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${path}`);
 		await cache.put(path, res);
 	};
-
-	type List = { songs: [number, string][]; books?: [number, string, number[]][] };
-	const list: List = await (await fetch(LIST, { cache: 'no-store' })).json();
 	const before = await cache.match(LIST);
 	const old: List | null = before ? await before.json() : null;
 	const known = new Map<number, string>(old?.songs ?? []);
@@ -253,7 +266,8 @@ async function download() {
 	await Promise.all(Array.from({ length: 4 }, async () => {
 		while (next < jobs.length) await jobs[next++]();
 	}));
-	await cache.put(LIST, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } }));
+	await cache.put(LIST, new Response(text, { headers: { 'content-type': 'application/json' } }));
+	await cache.delete(PENDING);
 }
 
 let again = false;
