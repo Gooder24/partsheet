@@ -109,8 +109,9 @@ async function networkFirst(request: Request) {
 			if (!DOWNLOADED.test(key)) await cache.delete(key);
 			sync(true);
 		// "/" says where to go by the last mode, so its data is never kept: offline pageFallback answers it from /last-mode
-		// a page the download already kept keeps its mark, so a download cut short does not fetch it again
-		} else if (res.ok && res.type === 'basic' && new URL(request.url).pathname !== '/__data.json') await cache.put(key, marked(res.clone(), kept?.headers.get('x-download')));
+		// a page the download already kept, also while this one was on its way, keeps its mark, so a download cut short
+		// does not fetch it again
+		} else if (res.ok && res.type === 'basic' && new URL(request.url).pathname !== '/__data.json') await cache.put(key, marked(res.clone(), (await cache.match(key))?.headers.get('x-download')));
 		else if (res.status === 404 || res.status === 410) await cache.delete(key);
 		arrived = true;
 		noSignalUntil = 0;
