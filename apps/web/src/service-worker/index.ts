@@ -1,7 +1,8 @@
 // Makes Partsheet an app that works without a signal. The code is stored on install. The whole songbook (every song
-// in Akordy and Texty, both libraries) is downloaded into the phone and kept up to date: after the first download only
-// songs that changed are fetched again. Pages are served from the network first and from the kept copy when the
-// network is gone or too slow (a camp, a church basement).
+// in Texty, Akordy and Noty, the libraries, Spevníky with every songbook and its print, Nastavenia) is downloaded into
+// the phone and kept up to date: after the first download only songs that changed are fetched again. Every link the
+// app shows opens the same way without a signal (only editing and signing in need one). Pages are served from the
+// network first and from the kept copy when the network is gone or too slow (a camp, a church basement).
 import { self } from '$app/service-worker';
 import { immutable, assets } from '$app/manifest';
 import { version } from '$app/env';
@@ -17,16 +18,20 @@ const NO_SIGNAL = 30 * 1000;
 let noSignalUntil = 0;
 // how often an open app checks for changed songs
 const RESYNC = 30 * 60 * 1000;
-const MODES = ['chords', 'lyrics'];
+const MODES = ['chords', 'lyrics', 'notes'];
 const LIST = '/offline.json';
 // every song with its lyrics, searched by the library page when the server cannot be reached (src/lib/search.ts)
 const INDEX = '/search.json';
+// the mode opened last, where "/" goes: the server keeps it in a cookie (hooks.server.ts), the worker here
+const LAST = '/last-mode';
+let lastMode = '';
 
 // paths come relative to the base path; requests are matched by absolute pathname
 const abs = (p: string) => '/' + p.replace(/^\//, '');
-// fonts come in many alphabets; only the ones a page uses are fetched, then kept
-const isFont = (path: string) => /\.(woff2?|ttf)$/.test(path);
-const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isFont(p)), ...assets.map((f) => f.path)].map(abs));
+// fonts come in many alphabets; the Latin ones (Slovak, about 160 kB) are kept with the code, so a song is set in the
+// same letters, as wide and wrapped the same, without a signal; the others are fetched once a page uses them, then kept
+const isOtherFont = (path: string) => /\.(woff2?|ttf)$/.test(path) && !/-latin(-ext)?-\d+-normal\.[^./]+\.woff2$/.test(path);
+const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isOtherFont(p)), ...assets.map((f) => f.path)].map(abs));
 
 /** Cache key of a page or its data: SvelteKit's own query parameters vary per navigation, the data does not. */
 function keyOf(input: string | URL) {
@@ -57,8 +62,13 @@ async function fromShell(request: Request) {
 }
 
 // the pages the download keeps up to date for everyone (download() below)
-const DOWNLOADED = /^\/(chords|lyrics)(\/song\/\d+(\/__data\.json)?)?$|^\/(library|search)\.json$/;
+const DOWNLOADED = /^\/(chords|lyrics|notes)(\/song\/\d+(\/__data\.json)?(\?spevnik=\d+)?)?$|^\/(library|search)\.json$|^\/manager(\/\d+(\/tlac)?)?(\/__data\.json)?(\?mod=\w+(&poradie=\w+)?)?$|^\/nastavenia(\/__data\.json)?\?od=\w+$|^\/last-mode$/;
 const songOf = (path: string) => /\/song\/(\d+)(\/|$)/.exec(path)?.[1];
+// a songbook's own pages, and its songs opened from it (?spevnik=)
+const bookOf = (path: string) => /^\/manager\/(\d+)(\/|\?|$)|[?&]spevnik=(\d+)/.exec(path)?.slice(1).find(Boolean);
+// a page opened with something in its address the download did not keep (a song from a songbook, ?spevnik=…)
+// falls back to the same page without it; the library's data must fail instead, so its load searches in the phone
+const bare = (key: string) => (/^\/(library|search)\.json/.test(key) ? key : key.replace(/\?.*$/, ''));
 
 /** Drops every kept page of a song: its modes, their data, its notes editor. */
 async function forget(cache: Cache, id: string) {
@@ -68,7 +78,7 @@ async function forget(cache: Cache, id: string) {
 async function networkFirst(request: Request) {
 	const cache = await caches.open(PAGES);
 	const key = keyOf(request.url);
-	const kept = await cache.match(key);
+	const kept = (await cache.match(key)) ?? (await cache.match(bare(key)));
 	// a 5xx (the server or its tunnel is down) counts as no signal; a page wins only once all of it has arrived,
 	// a weak signal can send the headers and then stall
 	let arrived = false;
@@ -88,7 +98,8 @@ async function networkFirst(request: Request) {
 			// copy goes, except the ones the download keeps for everyone, which it brings up to date now
 			if (!DOWNLOADED.test(key)) await cache.delete(key);
 			sync(true);
-		} else if (res.ok && res.type === 'basic') await cache.put(key, res.clone());
+		// "/" says where to go by the last mode, so its data is never kept: offline pageFallback answers it from /last-mode
+		} else if (res.ok && res.type === 'basic' && new URL(request.url).pathname !== '/__data.json') await cache.put(key, res.clone());
 		else if (res.status === 404 || res.status === 410) await cache.delete(key);
 		arrived = true;
 		noSignalUntil = 0;
@@ -112,19 +123,28 @@ async function networkFirst(request: Request) {
 	return Promise.race([fresh.catch(() => kept), slow]);
 }
 
-// "/" only redirects to the last mode, which the browser does not keep; offline it redirects to the kept library.
+// "/" only redirects to the last mode, which the browser does not keep; offline it redirects to the kept library of
+// the mode opened last, as the server would.
 // A redirect and not the library page itself: under the address "/" the page has no mode and fails with 500.
 // A library not kept yet goes to the other one.
 // A search or filter never opened before also gets the kept library page, whose load then searches in the phone.
+// A tap on "/" in the app asks for its data instead, and gets the same redirect in SvelteKit's data format, so the app
+// moves on in place as with a signal.
 async function pageFallback(request: Request) {
-	if (request.mode !== 'navigate') return;
 	const path = new URL(request.url).pathname;
 	const cache = await caches.open(PAGES);
 	const library = async () => {
-		for (const m of MODES) if (await cache.match(`/${m}`)) return Response.redirect(new URL(`/${m}`, self.location.origin).href, 302);
+		const last = await (await cache.match(LAST))?.text();
+		for (const m of [...(last ? [last] : []), ...MODES]) if (await cache.match(`/${m}`)) return `/${m}`;
 	};
-	if (path === '/') return library();
-	if (MODES.includes(path.slice(1))) return (await cache.match(path)) ?? library();
+	const redirect = (to: string | undefined) => to && Response.redirect(new URL(to, self.location.origin).href, 302);
+	if (path === '/__data.json') {
+		const to = await library();
+		return to && new Response(JSON.stringify({ type: 'redirect', location: to }), { headers: { 'content-type': 'application/json' } });
+	}
+	if (request.mode !== 'navigate') return;
+	if (path === '/') return redirect(await library());
+	if (MODES.includes(path.slice(1))) return (await cache.match(path)) ?? redirect(await library());
 }
 
 function offlinePage(request: Request) {
@@ -141,6 +161,11 @@ self.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const url = new URL(request.url);
 	if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === LIST) return;
+	const seg = url.pathname.split('/')[1];
+	if (seg !== lastMode && [...MODES, 'manager'].includes(seg)) {
+		lastMode = seg;
+		event.waitUntil(caches.open(PAGES).then((c) => c.put(LAST, new Response(seg))));
+	}
 	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
 	if (/\/(upravit|noty|nova|novy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	if (precached.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) event.respondWith(fromShell(request));
@@ -169,20 +194,26 @@ async function download() {
 		await cache.put(path, res);
 	};
 
-	const list: { songs: [number, string][] } = await (await fetch(LIST, { cache: 'no-store' })).json();
+	type List = { songs: [number, string][]; books?: [number, string, number[]][] };
+	const list: List = await (await fetch(LIST, { cache: 'no-store' })).json();
 	const before = await cache.match(LIST);
-	const known = new Map<number, string>(before ? (await before.json()).songs : []);
+	const old: List | null = before ? await before.json() : null;
+	const known = new Map<number, string>(old?.songs ?? []);
 	const ids = new Set(list.songs.map(([id]) => id));
+	const books = (list.books ?? []).map(([id]) => id);
+	const booksChanged = JSON.stringify(old?.books ?? null) !== JSON.stringify(list.books ?? null);
+	const bookBefore = new Map((old?.books ?? []).map(([id, v, songs]) => [id, JSON.stringify([v, songs])]));
 
 	// a song no longer in the list (deleted, or made private) may still be named on any kept page: a list, a search,
 	// a songbook, the song next to it. Its pages and the pages opened by hand go, and every song is fetched again over
 	// its kept copy, so the phone can still be used offline while that runs. Before the first download finished nobody
-	// knows what left the list, so the same cleaning.
+	// knows what left the list, so the same cleaning. A songbook no longer in the list goes the same way.
 	const gone = [...known.keys()].filter((id) => !ids.has(id));
-	if (gone.length || !before) for (const r of await cache.keys()) {
+	if (gone.length || !before || booksChanged) for (const r of await cache.keys()) {
 		const path = keyOf(r.url);
 		const id = songOf(path);
-		if (!DOWNLOADED.test(path) || (id && !ids.has(Number(id)))) await cache.delete(r);
+		const book = bookOf(path);
+		if (!DOWNLOADED.test(path) || (id && !ids.has(Number(id))) || (book && !books.includes(Number(book)))) await cache.delete(r);
 	}
 	const todo: number[] = [];
 	for (const [id, modified] of list.songs) {
@@ -195,21 +226,32 @@ async function download() {
 	status.failed = false;
 	await report();
 
-	// the libraries and the search index list every song, so they are fetched whenever anything changed or they are missing
-	if (todo.length || gone.length || !(await cache.match(INDEX))) {
-		for (const m of MODES) await get(`/${m}`);
-		await get('/library.json');
-		await get(INDEX);
+	// the libraries, the search index, Spevníky (with what changed lately), the songbooks and their print and
+	// Nastavenia all name songs, so they are fetched whenever anything changed or they are missing. The print and
+	// Nastavenia come with each address their links make.
+	const pages: string[] = [];
+	if (todo.length || gone.length || booksChanged || !(await cache.match(INDEX))) {
+		const prints = (b: number) => ['lyrics', 'chords'].flatMap((mod) => ['', '&poradie=strany', '&poradie=spevnik'].map((p) => `/manager/${b}/tlac?mod=${mod}${p}`));
+		const withData = (p: string) => [p, p.replace(/(\?|$)/, '/__data.json$1')];
+		pages.push(...MODES.map((m) => `/${m}`), '/library.json', INDEX,
+			...['/manager', ...[...MODES, 'manager'].map((m) => `/nastavenia?od=${m}`), ...books.flatMap((b) => [`/manager/${b}`, ...prints(b)])].flatMap(withData));
+	}
+	// a song opened from a songbook walks the songbook and plays in its key (?spevnik=, song +page.server.ts): every song
+	// of a songbook that changed, or that has a changed song, is fetched again that way in every mode
+	const changed = new Set([...todo, ...gone]);
+	for (const [b, v, songs] of list.books ?? []) {
+		if (!gone.length && bookBefore.get(b) === JSON.stringify([v, songs]) && !songs.some((id) => changed.has(id))) continue;
+		for (const id of songs) for (const p of songPaths(id)) pages.push(p.replace(/(\/__data\.json)?$/, `$1?spevnik=${b}`));
 	}
 	// four at a time: quick on a phone, light on the server
+	const jobs = [...pages.map((p) => () => get(p)), ...todo.map((id) => async () => {
+		for (const p of songPaths(id)) await get(p);
+		status.saved++;
+		if (status.saved % 10 === 0) await report();
+	})];
 	let next = 0;
 	await Promise.all(Array.from({ length: 4 }, async () => {
-		while (next < todo.length) {
-			const id = todo[next++];
-			for (const p of songPaths(id)) await get(p);
-			status.saved++;
-			if (status.saved % 10 === 0) await report();
-		}
+		while (next < jobs.length) await jobs[next++]();
 	}));
 	await cache.put(LIST, new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } }));
 }
