@@ -77,6 +77,14 @@ async function forget(cache: Cache, id: string) {
 	for (const r of await cache.keys()) if (songOf(new URL(r.url).pathname) === id) await cache.delete(r);
 }
 
+/** The response as kept by the download marked so (download()). */
+function marked(res: Response, mark: string | null | undefined) {
+	if (!mark) return res;
+	const headers = new Headers(res.headers);
+	headers.set('x-download', mark);
+	return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 async function networkFirst(request: Request) {
 	const cache = await caches.open(PAGES);
 	const key = keyOf(request.url);
@@ -101,7 +109,8 @@ async function networkFirst(request: Request) {
 			if (!DOWNLOADED.test(key)) await cache.delete(key);
 			sync(true);
 		// "/" says where to go by the last mode, so its data is never kept: offline pageFallback answers it from /last-mode
-		} else if (res.ok && res.type === 'basic' && new URL(request.url).pathname !== '/__data.json') await cache.put(key, res.clone());
+		// a page the download already kept keeps its mark, so a download cut short does not fetch it again
+		} else if (res.ok && res.type === 'basic' && new URL(request.url).pathname !== '/__data.json') await cache.put(key, marked(res.clone(), kept?.headers.get('x-download')));
 		else if (res.status === 404 || res.status === 410) await cache.delete(key);
 		arrived = true;
 		noSignalUntil = 0;
@@ -206,9 +215,7 @@ async function download() {
 		if ((await cache.match(path))?.headers.get('x-download') === mark) return;
 		const res = await fetch(path, { credentials: 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${path}`);
-		const headers = new Headers(res.headers);
-		headers.set('x-download', mark);
-		await cache.put(path, new Response(res.body, { status: res.status, statusText: res.statusText, headers }));
+		await cache.put(path, marked(res, mark));
 	};
 	const before = await cache.match(LIST);
 	const old: List | null = before ? await before.json() : null;
