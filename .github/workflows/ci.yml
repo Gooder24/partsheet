@@ -39,7 +39,9 @@ jobs:
         run: pnpm build
       - name: Smoke test of the built server
         run: pnpm smoke
-      # features/: what Karchi does, in Chromium; GitHub's machines have none at /usr/bin/chromium
+      # features/: what Karchi does, in Chromium; GitHub's machines have none at /usr/bin/chromium. offline checks the
+      # links of the build for partsheet.dvoriste.xyz; the specs that post a form need a build without ORIGIN, since
+      # the one for partsheet.dvoriste.xyz turns down every form posted from 127.0.0.1 (CSRF)
       - name: Features in a browser
         if: runner.environment != 'github-hosted'
-        run: node features/run.ts
+        run: node features/run.ts offline && env -u ORIGIN pnpm build && node features/run.ts import kontrola
