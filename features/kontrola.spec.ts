@@ -46,6 +46,9 @@ try {
 	await p.keyboard.press('Control+Enter');
 	await p.waitForURL('**/chords/song/990002/kontrola');
 	await p.getByText('1 / 1').waitFor();
+	// the editor is the next song's, not the one just checked (it would overwrite it on save)
+	ok(await p.locator('input[name=title]').inputValue() === 'Tráva', `po Overené je v editore názov ${await p.locator('input[name=title]').inputValue()}`);
+	ok((await text.inputValue()).includes('Prvý riadok piesne Tráva'), `po Overené je v editore text ${await text.inputValue()}`);
 	await p.goto(`${base}/chords/song/990001`);
 	ok(!(await p.getByText('overiť s nahrávkou').count()), 'overená pieseň má stále tag „overiť s nahrávkou“');
 	ok(await p.getByText('Opravený riadok').count(), 'na stránke piesne nie je opravený text');
