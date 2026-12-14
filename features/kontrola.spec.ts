@@ -36,12 +36,14 @@ try {
 	const text = p.locator('textarea[name=content]');
 	await text.fill('1. Opravený riadok piesne');
 	await p.getByRole('button', { name: /^Uložiť/ }).click();
-	await p.waitForURL('**/chords/song/990001/kontrola');
-	await p.waitForLoadState('domcontentloaded');
+	// the save re-renders the form: wait until it is back before reading it or pressing keys
+	await p.getByRole('button', { name: /^Uložiť/ }).waitFor();
+	await p.waitForFunction(() => !document.querySelector('.editor .act button[disabled]'));
 	ok((await text.inputValue()).includes('Opravený riadok'), 'Uložiť opravu neuložilo');
+	ok(new URL(p.url()).pathname === '/chords/song/990001/kontrola', `Uložiť odišlo z piesne na ${p.url()}`);
 
-	// Overené – ďalšia (Ctrl Enter): the tag goes, the next song opens
-	await text.press('Control+Enter');
+	// Overené – ďalšia (Ctrl Enter, anywhere on the page): the tag goes, the next song opens
+	await p.keyboard.press('Control+Enter');
 	await p.waitForURL('**/chords/song/990002/kontrola');
 	await p.getByText('1 / 1').waitFor();
 	await p.goto(`${base}/chords/song/990001`);
