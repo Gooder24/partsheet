@@ -30,13 +30,13 @@ const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
 d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07')");
-// kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video)
+// kontrola.spec.ts: two of tester's public songs „bez kontroly“ wait for a check against their recording
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
 	const tag = Number(d.prepare("INSERT INTO tags (name) VALUES ('overiť s nahrávkou')").run().lastInsertRowid);
 	for (const [id, title, video] of [[990001, 'Bude to dobré', 'jqXM6yYy2T0'], [990002, 'Tráva', 'aaaaaaaaaaa']] as const) {
 		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-			VALUES (?, ?, 'Miro Jaroš', ?, 0, 1, ?, '2026-12-14', '2026-12-14', ?, ?, 0)`)
+			VALUES (?, ?, 'Miro Jaroš', ?, 1, 1, ?, '2026-12-14', '2026-12-14', ?, ?, 0)`)
 			.run(id, title, tester, `https://www.youtube.com/watch?v=${video}`, `1. Prvý riadok piesne ${title}`, `Prvý riadok piesne ${title}`);
 		d.prepare('INSERT INTO song_tags (song_id, tag_id) VALUES (?, ?)').run(id, tag);
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `Prvý riadok piesne ${title}`);
@@ -49,7 +49,8 @@ fs.writeFileSync(path.join(dir, 'session-secret'), secret.toString('hex'), { mod
 const payload = `${Buffer.from('tester').toString('base64url')}.${Math.floor(Date.now() / 1000) + 3600}`;
 const cookie = `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('base64url')}`;
 
-const port = await new Promise<number>((resolve) => {
+// PS_PORT: a fixed port, for a build whose ORIGIN names it (one without ORIGIN takes every request for https)
+const port = process.env.PS_PORT ? Number(process.env.PS_PORT) : await new Promise<number>((resolve) => {
 	const s = net.createServer().listen(0, '127.0.0.1', () => {
 		const a = s.address();
 		s.close(() => resolve(typeof a === 'object' && a ? a.port : 0));

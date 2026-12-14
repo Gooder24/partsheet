@@ -1,10 +1,17 @@
-// Checking a song's words against its recording, side by side: songs tagged „overiť s nahrávkou“ (words taken down
-// from a recording, not from a published text) with a YouTube video, the ones the user may edit, in title order.
-// /kontrola opens the first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola drops the tag and opens the next.
+// Checking a song's words against its recording, side by side. In Dvorište: the public songs „bez kontroly“ (words
+// taken down from a recording) with a YouTube video, the ones the user may edit, in title order. /kontrola opens the
+// first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola marks it checked and opens the next. Whoever may edit such a
+// song gets the check right away when opening the song (its page sends there, ?text shows the page).
+// Only this file says what „waiting for a check“ is: Partsheet's main counts its songs tagged „overiť s nahrávkou“.
 import { all } from './db.ts';
 import type { User } from './auth.ts';
+import type { SongEdit } from './edit.ts';
 
-export const TAG = 'overiť s nahrávkou';
+/** Whether a song waits for a check against its recording: public and „bez kontroly“. */
+export const waiting = (s: { public: boolean; needsReview: boolean }) => s.public && s.needsReview;
+
+/** The edit that marks a song checked. */
+export const checked = (edit: SongEdit): SongEdit => ({ ...edit, needsReview: false });
 
 /** The video's id from a watch, short or embed link, or null. */
 export function videoId(url: string | null): string | null {
@@ -14,9 +21,9 @@ export function videoId(url: string | null): string | null {
 /** Ids of the songs waiting for a check by this user, in title order. */
 export function queue(user: User): number[] {
 	return all<{ id: number; title: string }>(
-		`SELECT s.id, s.title FROM songs s JOIN song_tags st ON st.song_id = s.id JOIN tags t ON t.id = st.tag_id
-		 WHERE t.name = ? AND s.youtube IS NOT NULL AND s.youtube != '' AND (s.owner_id = ? OR ?)`,
-		TAG, user.id, user.admin ? 1 : 0
+		`SELECT s.id, s.title FROM songs s
+		 WHERE s.public = 1 AND s.needs_review = 1 AND s.youtube IS NOT NULL AND s.youtube != '' AND (s.owner_id = ? OR ?)`,
+		user.id, user.admin ? 1 : 0
 	)
 		.sort((a, b) => a.title.localeCompare(b.title, 'sk') || a.id - b.id)
 		.map((r) => r.id);

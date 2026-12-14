@@ -1,4 +1,4 @@
-// The check queue on a database with the real schema: only songs tagged „overiť s nahrávkou“ with a video, only the
+// The check queue on a database with the real schema: only public songs „bez kontroly“ with a video, only the
 // user's own (all for an admin), in title order; the next song is the one after, or the first when it was the last.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,9 +10,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-kontrola-'));
 const file = path.join(dir, 'test.sqlite');
 const db = new DatabaseSync(file);
 db.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-const song = (id: number, title: string, owner: number, youtube: string | null) =>
+const song = (id: number, title: string, owner: number, youtube: string | null, review = 1) =>
 	`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-	 VALUES (${id}, '${title}', 'Miro Jaroš', 1, ${owner}, 0, 1, ${youtube ? `'${youtube}'` : 'NULL'}, '', '', 'la', 'la', 0);`;
+	 VALUES (${id}, '${title}', 'Miro Jaroš', 1, ${owner}, 1, ${review}, ${youtube ? `'${youtube}'` : 'NULL'}, '', '', 'la', 'la', 0);`;
 db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'karel', 'Karel', '', ''), (3, 'anna', 'Anna', '', '');
 	INSERT INTO tags (id, name) VALUES (1, 'overiť s nahrávkou'), (2, 'detská');
@@ -20,7 +20,7 @@ db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	${song(11, 'Afrika', 2, 'https://youtu.be/bbbbbbbbbbb')}
 	${song(12, 'Hora', 2, null)}
 	${song(13, 'Bez teba', 3, 'https://youtu.be/ccccccccccc')}
-	${song(14, 'Čierny dážď', 2, 'https://youtu.be/ddddddddddd')}
+	${song(14, 'Čierny dážď', 2, 'https://youtu.be/ddddddddddd', 0)}
 	INSERT INTO song_tags (song_id, tag_id) VALUES (10, 1), (11, 1), (12, 1), (13, 1), (14, 2);`);
 db.close();
 process.env.PARTSHEET_DB = file;

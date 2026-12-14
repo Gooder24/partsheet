@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
 import { cleanEdit, editChoices, ownerOf, saveSong } from '#lib/server/edit.ts';
-import { TAG, nextAfter, queue, videoId } from '#lib/server/kontrola.ts';
+import { checked, nextAfter, queue, videoId, waiting } from '#lib/server/kontrola.ts';
 import { song } from '#lib/server/songs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,7 +20,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const order = queue(user);
 	return {
 		id: s.id, category: s.category, choices: editChoices(), video: videoId(s.youtube), youtube: s.youtube,
-		waiting: s.tags.some((t) => t.name === TAG), at: order.indexOf(s.id) + 1, of: order.length,
+		waiting: waiting(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
@@ -34,11 +34,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const edit = cleanEdit(form);
 		if (typeof edit === 'string') return fail(400, { error: edit });
-		const checked = form.get('overene') === 'on';
-		const next = checked ? nextAfter(user, params.id) : null;
-		if (checked) edit.tags = edit.tags.filter((t) => t !== TAG);
-		saveSong(user, edit, params.id);
-		if (!checked) redirect(303, `/${params.mode}/song/${params.id}/kontrola`);
+		const done = form.get('overene') === 'on';
+		const next = done ? nextAfter(user, params.id) : null;
+		saveSong(user, done ? checked(edit) : edit, params.id);
+		if (!done) redirect(303, `/${params.mode}/song/${params.id}/kontrola`);
 		redirect(303, next ? `/${params.mode}/song/${next}/kontrola` : '/kontrola');
 	}
 };
