@@ -32,6 +32,11 @@ try {
 	ok((await box('iframe')).x < (await box('textarea[name=content]')).x, 'video nie je vľavo od textu');
 	await p.screenshot({ path: path.join(out, 'kontrola-vedla-seba.png') });
 
+	// a song „bez kontroly“ whose words were sure is not on the check: it opens as it is
+	await p.goto(`${base}/chords/song/990003`);
+	ok(new URL(p.url()).pathname === '/chords/song/990003', `istá pieseň otvorila ${p.url()}`);
+	await p.getByText('bez kontroly').first().waitFor();
+
 	// whoever checks it gets the check right away when opening the song; ?text and Zrušiť show the song's own page
 	await p.goto(`${base}/chords/song/990002`);
 	await p.waitForURL('**/chords/song/990002/kontrola');

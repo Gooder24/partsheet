@@ -30,15 +30,17 @@ const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
 d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07')");
-// kontrola.spec.ts: two of tester's public songs „bez kontroly“ wait for a check against their recording
+// kontrola.spec.ts: two of tester's public songs „bez kontroly“ with unsure words wait for a check against their
+// recording; the third is „bez kontroly“ too, but its words were sure, so it does not
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
-	const tag = Number(d.prepare("INSERT INTO tags (name) VALUES ('overiť s nahrávkou')").run().lastInsertRowid);
-	for (const [id, title, video] of [[990001, 'Bude to dobré', 'jqXM6yYy2T0'], [990002, 'Tráva', 'aaaaaaaaaaa']] as const) {
+	const unsure = Number(d.prepare("INSERT INTO tags (name) VALUES ('Veľa neistých slov')").run().lastInsertRowid);
+	for (const [id, title, video] of [[990001, 'Bude to dobré', 'jqXM6yYy2T0'], [990002, 'Tráva', 'aaaaaaaaaaa'], [990003, 'Zebra', 'bbbbbbbbbbb']] as const) {
+		const tag = id === 990003 ? null : unsure;
 		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
 			VALUES (?, ?, 'Miro Jaroš', ?, 1, 1, ?, '2026-12-14', '2026-12-14', ?, ?, 0)`)
 			.run(id, title, tester, `https://www.youtube.com/watch?v=${video}`, `1. Prvý riadok piesne ${title}`, `Prvý riadok piesne ${title}`);
-		d.prepare('INSERT INTO song_tags (song_id, tag_id) VALUES (?, ?)').run(id, tag);
+		if (tag) d.prepare('INSERT INTO song_tags (song_id, tag_id) VALUES (?, ?)').run(id, tag);
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `Prvý riadok piesne ${title}`);
 	}
 }

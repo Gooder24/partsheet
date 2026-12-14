@@ -1,11 +1,13 @@
 # Kontrola textu s videom
 
-Paródiu „bez kontroly“ s videom (slová prepísané z nahrávky) správca skontroluje proti videu, vedľa seba.
+Paródiu „bez kontroly“ s videom, ktorej slovám prepis z nahrávky neveril (značka „Veľa neistých slov“ alebo
+„Neopravené modelom“), správca skontroluje proti videu, vedľa seba. Paródia „bez kontroly“ s istými slovami na kontrolu nejde.
 
 - Otvorí **/kontrola**: prejde na prvú pieseň na kontrolu (podľa názvu). Vľavo je jej video z YouTube, vpravo editor
   textu, hore „Kontrola s videom“ a poradie „1 / 2“.
 - Opraví slovo a dá **Uložiť**: ostane na tej istej piesni, oprava je uložená.
-- Dá **Overené – ďalšia** (alebo Ctrl Enter): text sa uloží, pieseň už nie je „bez kontroly“ a otvorí sa ďalšia pieseň.
+- Dá **Overené – ďalšia** (alebo Ctrl Enter): text sa uloží, pieseň už nie je „bez kontroly“ ani neistá a otvorí sa
+  ďalšia pieseň.
 - Po poslednej ho /kontrola privíta „Nič nečaká na kontrolu“.
 - Kto smie pieseň upraviť a otvorí pieseň, ktorá čaká na overenie a má video, je rovno na jej kontrole; **Zrušiť**
   ukáže stránku piesne (s ?text v adrese), bez návratu na kontrolu.
