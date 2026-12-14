@@ -244,6 +244,7 @@
 			<div><dt>Viditeľnosť</dt><dd>{s.public ? (s.needsReview ? 'na kontrolu, vidí ju každý' : 'pre všetkých') : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
+		{#if s.youtube && data.editable}<a class="btn wide" href="/{params.mode}/song/{s.id}/kontrola">Kontrola s videom</a>{/if}
 	</aside>
 </div>
 
