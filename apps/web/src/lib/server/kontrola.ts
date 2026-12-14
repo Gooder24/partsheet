@@ -1,10 +1,19 @@
 // Checking a song's words against its recording, side by side: songs tagged „overiť s nahrávkou“ (words taken down
 // from a recording, not from a published text) with a YouTube video, the ones the user may edit, in title order.
-// /kontrola opens the first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola drops the tag and opens the next.
+// /kontrola opens the first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola drops the tag and opens the next. Whoever
+// may edit such a song gets the check right away when opening the song (its page sends there, ?text shows the page).
+// Only this file says what „waiting for a check“ is: the Dvorište branch counts its songs „bez kontroly“ instead.
 import { all } from './db.ts';
 import type { User } from './auth.ts';
+import type { SongEdit } from './edit.ts';
 
 export const TAG = 'overiť s nahrávkou';
+
+/** Whether a song waits for a check against its recording. */
+export const waiting = (s: { tags: { name: string }[] }) => s.tags.some((t) => t.name === TAG);
+
+/** The edit that marks a song checked. */
+export const checked = (edit: SongEdit): SongEdit => ({ ...edit, tags: edit.tags.filter((t) => t !== TAG) });
 
 /** The video's id from a watch, short or embed link, or null. */
 export function videoId(url: string | null): string | null {

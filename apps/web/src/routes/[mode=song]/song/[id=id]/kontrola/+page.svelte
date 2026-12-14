@@ -30,12 +30,12 @@
 			{:else}
 				<p class="when">Pieseň nemá video na YouTube. Doplň ho v editore a ulož.</p>
 			{/if}
-			<p class="when">{data.song.title}{data.song.artist ? ` – ${data.song.artist}` : ''}</p>
+			<p class="when">{data.song.title}{data.song.artist ? ` – ${data.song.artist}` : ''} · <a class="lnk" href="/{params.mode}/song/{data.id}?text">stránka piesne</a></p>
 		</section>
 		<div class="slova">
 			<!-- a new editor for each song: SongEditor keeps what is typed in its own state, so the next song must not reuse it -->
 			{#key data.id}
-			<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}">
+			<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}?text">
 				{#snippet actions()}
 					{#if data.waiting}
 						<button class="btn" name="overene" value="on" bind:this={done}>Overené – ďalšia <kbd>Ctrl Enter</kbd></button>

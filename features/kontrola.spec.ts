@@ -32,6 +32,14 @@ try {
 	ok((await box('iframe')).x < (await box('textarea[name=content]')).x, 'video nie je vľavo od textu');
 	await p.screenshot({ path: path.join(out, 'kontrola-vedla-seba.png') });
 
+	// whoever checks it gets the check right away when opening the song; ?text and Zrušiť show the song's own page
+	await p.goto(`${base}/chords/song/990002`);
+	await p.waitForURL('**/chords/song/990002/kontrola');
+	await p.getByRole('link', { name: 'Zrušiť' }).click();
+	await p.waitForURL('**/chords/song/990002?text');
+	ok(await p.getByRole('link', { name: 'Kontrola s videom' }).count(), 'Zrušiť neukázalo stránku piesne');
+	await p.goto(`${base}/chords/song/990001/kontrola`);
+
 	// Uložiť: stays on the song, the fix is kept
 	const text = p.locator('textarea[name=content]');
 	await text.fill('1. Opravený riadok piesne');
