@@ -1,0 +1,33 @@
+// Checking a song's words against its recording, side by side: songs tagged „overiť s nahrávkou“ (words taken down
+// from a recording, not from a published text) with a YouTube video, the ones the user may edit, in title order.
+// /kontrola opens the first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola drops the tag and opens the next.
+import { all } from './db.ts';
+import type { User } from './auth.ts';
+
+export const TAG = 'overiť s nahrávkou';
+
+/** The video's id from a watch, short or embed link, or null. */
+export function videoId(url: string | null): string | null {
+	return url?.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/)?.[1] ?? null;
+}
+
+/** Ids of the songs waiting for a check by this user, in title order. */
+export function queue(user: User): number[] {
+	return all<{ id: number; title: string }>(
+		`SELECT s.id, s.title FROM songs s JOIN song_tags st ON st.song_id = s.id JOIN tags t ON t.id = st.tag_id
+		 WHERE t.name = ? AND s.youtube IS NOT NULL AND s.youtube != '' AND (s.owner_id = ? OR ?)`,
+		TAG, user.id, user.admin ? 1 : 0
+	)
+		.sort((a, b) => a.title.localeCompare(b.title, 'sk') || a.id - b.id)
+		.map((r) => r.id);
+}
+
+/** The song after this one in the queue (the queue's first when it is not in it), or null when nothing else is left.
+ * Asked before a save that may drop the tag, so the song still has its place. */
+export function nextAfter(user: User, id: number): number | null {
+	const order = queue(user);
+	const rest = order.filter((x) => x !== id);
+	if (!rest.length) return null;
+	const at = order.indexOf(id);
+	return at < 0 ? rest[0]! : (order[at + 1] ?? rest[0]!);
+}

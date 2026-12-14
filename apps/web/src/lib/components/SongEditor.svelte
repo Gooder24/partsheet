@@ -9,7 +9,7 @@
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { isChordLine, isRoleLine } from '@partsheet/engine';
 	import Difficulty from '#lib/components/Difficulty.svelte';
@@ -17,8 +17,9 @@
 	import Lock from '~icons/iconoven/lock';
 
 	type Choices = { instruments: string[]; tags: { name: string; color: string | null }[] };
-	let { song, choices, category = 'Duchovné', error = null, cancel }:
-		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string } = $props();
+	// `actions`: more buttons next to Uložiť, inside the form (kontrola's „Overené – ďalšia“)
+	let { song, choices, category = 'Duchovné', error = null, cancel, actions }:
+		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string; actions?: Snippet } = $props();
 
 	// what is typed, kept when the server sends the form back with an error
 	const start = untrack(() => song);
@@ -160,6 +161,7 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<div class="act">
 		<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
+		{@render actions?.()}
 		<a class="btn" href={cancel}>Zrušiť</a>
 	</div>
 </form>
