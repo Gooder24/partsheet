@@ -81,8 +81,13 @@
 		checking = true;
 		checkError = '';
 		return async ({ result, update }) => {
-			// the page loads again either way, so the box shows what the database has
-			await update({ reset: false });
+			// the page loads again either way, so the box shows what the database has; ?text keeps it on this page,
+			// not on Kontrola s videom, which a song waiting for the check opens by itself
+			const here = new URL(location.href);
+			if (result.type === 'success' && !here.searchParams.has('text')) {
+				here.searchParams.set('text', '');
+				await goto(here, { replace: true, reset: false, refreshAll: true });
+			} else await update({ reset: false });
 			checking = false;
 			if (result.type === 'success') return;
 			// the box was ticked by hand; the song did not change, so put it back
@@ -207,7 +212,7 @@
 				<AutoScroll song={s.id} />
 				{#if data.editable && s.public}
 					<!-- Dvorište: whoever may edit the song ticks it checked here, without the editor -->
-					<form class="checked" method="POST" action="?/kontrola" use:enhance={check}>
+					<form class="checked" method="POST" action="?/kontrola&text" use:enhance={check}>
 						<label><input type="checkbox" name="checked" checked={!s.needsReview} disabled={checking} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Skontrolovaná</label>
 						{#if checkError}<p class="err" role="alert">{checkError}</p>{/if}
 					</form>

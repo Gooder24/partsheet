@@ -61,6 +61,21 @@ try {
 	ok(!(await p.getByText('bez kontroly').count()), 'overená pieseň je stále „bez kontroly“');
 	ok(await p.getByText('Opravený riadok').count(), 'na stránke piesne nie je opravený text');
 
+	// „Skontrolovaná“ on the song's page: unticked and ticked again, it stays on the page (?text), not on the check
+	const checkedBox = p.getByRole('checkbox', { name: 'Skontrolovaná' });
+	await checkedBox.click();
+	await p.waitForURL((u) => u.pathname === '/chords/song/990001' && u.searchParams.has('text'));
+	await p.getByText('bez kontroly').first().waitFor();
+	ok(await checkedBox.isEnabled(), 'po odškrtnutí ostalo políčko vypnuté');
+	await checkedBox.click();
+	await p.waitForFunction(() => !document.querySelector('form.checked input[disabled]'));
+	ok(!(await p.getByText('bez kontroly').count()), 'zaškrtnutá pieseň je stále „bez kontroly“');
+	ok(new URL(p.url()).pathname === '/chords/song/990001' && new URL(p.url()).searchParams.has('text'), `zaškrtnutie odišlo na ${p.url()}`);
+	await p.reload();
+	ok(await checkedBox.isChecked(), 'zaškrtnutie sa neuložilo');
+	await p.goto(`${base}/chords/song/990001`);
+	ok(new URL(p.url()).pathname === '/chords/song/990001', `skontrolovaná pieseň otvorila ${p.url()}`);
+
 	// the song page offers the check for a song with a video
 	await p.getByRole('link', { name: 'Kontrola s videom' }).click();
 	await p.waitForURL('**/chords/song/990001/kontrola');
