@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
-import { cleanEdit, editChoices, ownerOf, saveSong } from '#lib/server/edit.ts';
+import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
 import { checked, nextAfter, queue, videoId, waiting } from '#lib/server/kontrola.ts';
 import { song } from '#lib/server/songs.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -19,7 +19,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const user = allowed(locals, url, s.id);
 	const order = queue(user);
 	return {
-		id: s.id, category: s.category, choices: editChoices(), video: videoId(s.youtube), youtube: s.youtube,
+		id: s.id, category: s.category, choices: editChoices(), deletable: ownSong(s.id), video: videoId(s.youtube), youtube: s.youtube,
 		waiting: waiting(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
@@ -27,11 +27,18 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 };
 
 export const actions: Actions = {
-	// „Uložiť“ stays on the song; „Overené – ďalšia“ (overene) drops the tag and goes on to the next song in the queue
+	// „Uložiť“ stays on the song; „Overené – ďalšia“ (overene) drops the tag and goes on to the next song in the queue;
+	// „Vymazať pieseň“ (vymazat) deletes a song made in Partsheet and goes on to the next one too
 	default: async ({ params, locals, url, request }) => {
 		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
 		const form = await request.formData();
+		if (form.get('vymazat') === 'on') {
+			if (!ownSong(params.id)) return fail(400, { error: 'Pieseň zo spevnik.mustangy.sk sa tu vymazať nedá.' });
+			const next = nextAfter(user, params.id);
+			deleteSong(user, params.id);
+			redirect(303, next ? `/${params.mode}/song/${next}/kontrola` : '/kontrola');
+		}
 		const edit = cleanEdit(form);
 		if (typeof edit === 'string') return fail(400, { error: edit });
 		const done = form.get('overene') === 'on';

@@ -137,12 +137,15 @@ added.forEach((file, k) => {
 });
 
 // songs made or fixed only for Partsheet: data/local-songs.json. An entry with the id of a song already in replaces
-// the fields it gives (the source is no longer read for them); any other entry is a new song, ids from 900001.
+// the fields it gives (the source is no longer read for them); any other entry is a new song, ids from 900001;
+// { id, deleted: true } is a song deleted in Partsheet.
 const localSongsPath = path.join(path.dirname(out), 'local-songs.json');
 const localSongs = fs.existsSync(localSongsPath) ? JSON.parse(fs.readFileSync(localSongsPath, 'utf8')) : [];
 const localById = new Map(localSongs.map((l) => [l.id, l]));
 const usernames = new Set((T.get('users') ?? []).map((u) => u.username));
 for (const { source, ...l } of localSongs) {
+  // a song deleted in Partsheet (lib/server/edit.ts deleteSong): its entry only keeps the id taken
+  if (l.deleted) continue;
   if (l.owner && !usernames.has(l.owner)) throw new Error(`local-songs.json: song ${l.id} has owner ${l.owner}, who is not a user in the dump`);
   const song = [...live, ...extra].find((s) => Number(s.id) === l.id);
   if (song) Object.assign(song, l.owner ? { ...l, owner: { username: l.owner } } : l);

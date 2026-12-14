@@ -35,7 +35,7 @@
 		<div class="slova">
 			<!-- a new editor for each song: SongEditor keeps what is typed in its own state, so the next song must not reuse it -->
 			{#key data.id}
-			<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}?text">
+			<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}?text" deletable={data.deletable}>
 				{#snippet actions()}
 					{#if data.waiting}
 						<button class="btn" name="overene" value="on" bind:this={done}>Overené – ďalšia <kbd>Ctrl Enter</kbd></button>

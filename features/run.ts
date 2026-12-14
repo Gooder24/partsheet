@@ -42,6 +42,16 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `Prvý riadok piesne ${title}`);
 	}
 }
+// mazanie.spec.ts: tester's song made in Partsheet, to be deleted
+{
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
+		VALUES (990010, 'Na vymazanie', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Riadok na vymazanie', 'Riadok na vymazanie', 0)`).run(tester);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990010, 'Na vymazanie', 'Tester', 'Riadok na vymazanie');
+	// and one of tester's songs from spevnik.mustangy.sk, which Partsheet does not delete
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
+		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Starý riadok', 'Starý riadok', 0)`).run(tester);
+}
 d.close();
 // a session for tester, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);

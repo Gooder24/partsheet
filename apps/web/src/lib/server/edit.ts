@@ -19,7 +19,7 @@ export type SongEdit = {
 // the fields as the old site's songs are written, which scripts/sync-live.mjs lays over them
 type Entry = { id: number; title?: string; artist?: string | null; content?: string; owner?: string; fixed?: boolean;
 	tags?: string; difficulty?: Difficulty | null; instruments?: string; youtube_link?: string | null; is_nsfw?: number; is_public?: number; capo?: number;
-	create_date?: string; modified_date?: string; source?: string };
+	create_date?: string; modified_date?: string; source?: string; deleted?: boolean };
 
 const DIFFICULTIES = new Set<string>(['easy', 'normal', 'hard']);
 // youtube.com/watch?v=…, youtu.be/…, music.youtube.com, with or without https://
@@ -119,6 +119,36 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		db.close();
 	}
 	return id;
+}
+
+/** Whether a song was made in Partsheet, not taken from spevnik.mustangy.sk (whose songs the sync brings back). */
+export const ownSong = (id: number) => id >= FIRST_NEW;
+
+/** Deletes a song made in Partsheet. Its entry in local-songs.json becomes { id, deleted: true }: the sync leaves it
+ * out and a new song does not get its id, which notes and songbooks may still name. */
+export function deleteSong(user: User, id: number) {
+	if (!ownSong(id)) throw new Error(`song ${id} is from spevnik.mustangy.sk`);
+	const entries = readOverlay();
+	const db = new DatabaseSync(dbFile);
+	try {
+		db.exec('BEGIN IMMEDIATE');
+		const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
+		if (old) db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
+		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
+		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
+		db.prepare('DELETE FROM songs WHERE id = ?').run(id);
+		const gone: Entry = { id, deleted: true, modified_date: now(), source: `vymazané v Partsheete: ${user.username}, ${now()}` };
+		const at = entries.findIndex((e) => e.id === id);
+		if (at >= 0) entries[at] = gone;
+		else entries.push(gone);
+		writeOverlay(entries);
+		db.exec('COMMIT');
+	} catch (e) {
+		if (db.isTransaction) db.exec('ROLLBACK');
+		throw e;
+	} finally {
+		db.close();
+	}
 }
 
 export const ownerOf = (id: number) => one<{ owner_id: number | null }>('SELECT owner_id FROM songs WHERE id = ?', id)?.owner_id ?? null;

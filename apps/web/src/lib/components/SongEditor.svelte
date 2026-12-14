@@ -17,9 +17,10 @@
 	import Lock from '~icons/iconoven/lock';
 
 	type Choices = { instruments: string[]; tags: { name: string; color: string | null }[] };
-	// `actions`: more buttons next to Uložiť, inside the form (kontrola's „Overené – ďalšia“)
-	let { song, choices, category = 'Duchovné', error = null, cancel, actions }:
-		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string; actions?: Snippet } = $props();
+	// `actions`: more buttons next to Uložiť, inside the form (kontrola's „Overené – ďalšia“); `deletable`: the song was
+	// made in Partsheet, so its page offers „Vymazať pieseň“ (the form's action gets vymazat=on)
+	let { song, choices, category = 'Duchovné', error = null, cancel, actions, deletable = false }:
+		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string; actions?: Snippet; deletable?: boolean } = $props();
 
 	// what is typed, kept when the server sends the form back with an error
 	const start = untrack(() => song);
@@ -163,6 +164,10 @@
 		<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
 		{@render actions?.()}
 		<a class="btn" href={cancel}>Zrušiť</a>
+		{#if deletable}
+			<button class="btn del" name="vymazat" value="on" disabled={saving}
+				onclick={(e) => { if (!confirm(`Vymazať pieseň ${song.title}? Vráti sa len zo zálohy.`)) e.preventDefault(); }}>Vymazať pieseň</button>
+		{/if}
 	</div>
 </form>
 

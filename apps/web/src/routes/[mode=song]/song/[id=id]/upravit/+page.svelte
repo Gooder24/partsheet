@@ -12,5 +12,5 @@
 <main class="edit">
 	<h2>Upraviť pieseň</h2>
 	<p class="when">Uložená zmena je hneď v Partsheete. Na spevnik.mustangy.sk sa neprenesie.</p>
-	<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}" />
+	<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}" deletable={data.deletable} />
 </main>

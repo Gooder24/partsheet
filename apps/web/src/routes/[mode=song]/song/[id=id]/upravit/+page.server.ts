@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
-import { cleanEdit, editChoices, ownerOf, saveSong } from '#lib/server/edit.ts';
+import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
 import { song } from '#lib/server/songs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -17,7 +17,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	allowed(locals, url, s.id);
 	return {
-		id: s.id, category: s.category, choices: editChoices(),
+		id: s.id, category: s.category, choices: editChoices(), deletable: ownSong(s.id),
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
@@ -27,7 +27,13 @@ export const actions: Actions = {
 	default: async ({ params, locals, url, request }) => {
 		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');
 		const user = allowed(locals, url, params.id);
-		const edit = cleanEdit(await request.formData());
+		const form = await request.formData();
+		if (form.get('vymazat') === 'on') {
+			if (!ownSong(params.id)) return fail(400, { error: 'Pieseň zo spevnik.mustangy.sk sa tu vymazať nedá.' });
+			deleteSong(user, params.id);
+			redirect(303, `/${params.mode}`);
+		}
+		const edit = cleanEdit(form);
 		if (typeof edit === 'string') return fail(400, { error: edit });
 		saveSong(user, edit, params.id);
 		redirect(303, `/${params.mode}/song/${params.id}`);

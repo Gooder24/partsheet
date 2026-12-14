@@ -121,6 +121,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 /* a field reached with Tab stops above the sticky save bar, not under it */
 .editor input,.editor textarea{scroll-margin-bottom:84px}
 .editor .act{display:flex;gap:10px;position:sticky;bottom:0;z-index:2;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0}
+.editor .act .del{margin-left:auto;color:var(--chyba)}
 /* the songbook editor: name, description and the song search on the left, its chapters and songs in order on the right */
 .book-editor{grid-template-columns:minmax(300px,420px) minmax(0,760px)}
 .book-editor .find > label:first-child,.book-editor .chapters > .f > span{font-size:14px;font-weight:700;color:var(--toner)}
