@@ -19,7 +19,7 @@
 <main class="edit kontrola">
 	<h2>Kontrola s videom</h2>
 	<p class="when">
-		{#if data.waiting}Text je prepísaný z nahrávky. Pusti video, oprav slová, ktoré nesedia, a daj Overené.{:else}Pusti video a porovnaj ho s textom.{/if}
+		{#if data.waiting}Pusti video, oprav slová a akordy, ktoré nesedia, a daj Overené.{:else}Pusti video a porovnaj ho s textom.{/if}
 		{#if data.at}<span class="num">{data.at} / {data.of}</span>{/if}
 	</p>
 	<div class="dvojica">
