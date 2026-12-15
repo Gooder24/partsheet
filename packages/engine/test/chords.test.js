@@ -65,3 +65,10 @@ test('a longer chord pushes only its neighbour; later chords stay over their syl
     // commas and leading spaces are kept
     assert.equal(transposeChordLine('  A, D   E', 2, false), '  H, E   F#');
 });
+
+test("reads and transposes two chords on one beat written as F-G", () => {
+    assert.equal(isChordLine("  F    C  F-G"), true);
+    assert.equal(isChordLine("Ej-haj, slama"), false);
+    assert.equal(transposeChordToken("F-G", 2, false), "G-A");
+    assert.equal(transposeChordLine("G   G7    F-G", 2, false), "A   A7    G-A");
+});

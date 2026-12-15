@@ -50,6 +50,8 @@ export function semitoneToNote(semitone, useInternational) {
 
 export function transposeChordToken(token, steps, useInternational) {
     const m = token.match(CHORD_TOKEN_REGEX);
+    // "F-G", two chords on one beat: each moves
+    if (!m && isChordPair(token)) return token.split("-").map(part => transposeChordToken(part, steps, useInternational)).join("-");
     if (!m) return token;
     const [, openParen, rootLetter, rootAcc, quality, bassLetter, bassAcc, closeParen] = m;
 
@@ -118,7 +120,9 @@ export function isMarkLine(line) {
     return tokens.length > 0 && tokens.every(token => CHORD_MARKER_REGEX.test(token));
 }
 
+const isChordPair = token => token.includes("-") && token.split("-").every(part => CHORD_TOKEN_REGEX.test(part));
+
 export function isChordLine(line) {
     const tokens = String(line ?? "").split(/[\s,]+/).filter(Boolean);
-    return tokens.length > 0 && tokens.every(token => CHORD_TOKEN_REGEX.test(token) || CHORD_MARKER_REGEX.test(token));
+    return tokens.length > 0 && tokens.every(token => CHORD_TOKEN_REGEX.test(token) || CHORD_MARKER_REGEX.test(token) || isChordPair(token));
 }
