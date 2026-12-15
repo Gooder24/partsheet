@@ -240,7 +240,7 @@
 					<button class="btn">Premenovať</button>
 				</form>
 				{#if data.own}
-					<form method="POST" action="?/pustit" use:enhance onsubmit={(e) => { if (!confirm(`Pustiť plátno „${stav.name}“? Obrazovka ukáže nový kód a jej program sa zabudne.`)) e.preventDefault(); }}>
+					<form method="POST" action="?/pustit" use:enhance={({ cancel }) => { if (!confirm(`Pustiť plátno „${stav.name}“? Obrazovka ukáže nový kód a jej program sa zabudne.`)) cancel(); }}>
 						<button class="btn del">Pustiť plátno</button>
 					</form>
 				{:else}

@@ -4,7 +4,7 @@
 // and „Záverečná“ (990021).
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type Page, type Route } from 'playwright-core';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
@@ -281,10 +281,22 @@ try {
 	// Vrátiť návrh puts the draft back, in the editor it is pressed in and in the program
 	await s.goto(`${base}/lyrics/song/990020/slajdy`);
 	ok((await s.getByLabel('Zápis').inputValue()).includes('Nová prvá sloha'), 'Slajdy neukazujú uložený zápis');
-	await s.getByRole('button', { name: 'Vrátiť návrh' }).click();
-	await s.getByText('Toto je návrh z textu piesne').waitFor();
-	ok((await s.getByLabel('Zápis').inputValue()) === draft, 'po Vrátiť návrh ostal v zápise ručný text');
-	ok(!(await s.locator('.act .mk').count()), 'po Vrátiť návrh je zápis označený ako neuložený');
+	// what was typed and not saved goes too, as the question said
+	const backToDraft = async (what: string) => {
+		await s.getByLabel('Zápis').fill('[1]\nRozpísané a neuložené');
+		await s.getByRole('button', { name: 'Vrátiť návrh' }).click();
+		await s.getByText('Toto je návrh z textu piesne').waitFor();
+		await s.waitForFunction((d) => document.querySelector<HTMLTextAreaElement>('textarea[name=text]')?.value === d && !document.querySelector('.act .mk'), draft, { timeout: 5000 })
+			.catch(async () => { throw new Error(`${what}: v zápise ostalo „${await s.getByLabel('Zápis').inputValue()}“`); });
+		ok(!(await s.getByRole('button', { name: 'Vrátiť návrh' }).count()), `${what}: tlačidlo Vrátiť návrh ostalo`);
+	};
+	await backToDraft('Vrátiť návrh po ručnom zápise');
+	// the same when the zápis that was saved is the draft itself
+	await s.getByRole('button', { name: /^Uložiť slajdy/ }).click();
+	await s.waitForURL(/\/lyrics\/song\/990020$/);
+	await s.goto(`${base}/lyrics/song/990020/slajdy`);
+	await s.getByText('Naposledy ich upravil').waitFor();
+	await backToDraft('Vrátiť návrh, keď bol uložený návrh');
 	await m.locator('.slajdy li:nth-child(8)').waitFor();
 	ok((await m.locator('.slajdy .slajd .lab b').allTextContents()).join(' ') === 'Intro 1 R 2 R Medzihra B R', 'program po Vrátiť návrh nejde podľa návrhu');
 	await s.close();
@@ -292,14 +304,32 @@ try {
 	// the code typed in small letters is the same screen; letting it go gives the screen a new code
 	await p.goto(`${base}/premietanie/${kod.toLowerCase()}`);
 	await p.waitForURL(new RegExp(`/premietanie/${kod}$`));
-	p.once('dialog', (d) => void d.accept());
 	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
+	// Zrušiť in the question keeps the screen and its program
+	const sent: string[] = [];
+	p.on('request', (r) => { if (r.method() === 'POST') sent.push(r.url()); });
+	p.once('dialog', (d) => void d.dismiss());
+	await p.getByRole('button', { name: 'Pustiť plátno' }).click();
+	await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+	ok(!sent.some((u) => u.includes('pustit')) && (await fetch(`${base}/platno/${kod}/program.json`)).status === 200 && new URL(p.url()).pathname === `/premietanie/${kod}`,
+		'Zrušiť pri Pustiť plátno plátno pustilo');
+	p.once('dialog', (d) => void d.accept());
 	await p.getByRole('button', { name: 'Pustiť plátno' }).click();
 	await p.waitForURL(/\/premietanie$/);
 	ok(!(await p.getByRole('link', { name: /Kostol/ }).count()), 'pustené plátno ostalo medzi mojimi');
 	await screen.locator('.parovanie .kod').waitFor();
 	const fresh = await screen.locator('.parovanie .kod').textContent();
 	ok(fresh && fresh !== kod && new URL(screen.url()).pathname === `/platno/${fresh}`, `pustené plátno ukazuje kód ${fresh}`);
+
+	// a screen that cannot reach the server when it starts gets its code by itself once it can
+	await screen.evaluate(() => localStorage.removeItem('partsheet.platno'));
+	const down = (r: Route) => (r.request().method() === 'POST' ? r.abort() : r.continue());
+	await box.route('**/platno', down);
+	await screen.goto(`${base}/platno`);
+	await screen.getByText('Plátno sa nevie spojiť so serverom').waitFor();
+	await box.unroute('**/platno', down);
+	await screen.waitForURL(/\/platno\/[A-Z2-9]{6}$/, { timeout: 20000 });
+	await screen.locator('.parovanie .kod').waitFor();
 	ok(!errors.length, `chyby na stránke: ${errors.join('; ')}`);
 } finally {
 	await browser.close();

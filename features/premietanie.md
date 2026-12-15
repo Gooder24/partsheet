@@ -5,8 +5,9 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
 
 - Na obrazovke pri projektore sa po otvorení `/platno` ukáže **kód** zo šiestich znakov. Prihlásený ho zadá v
   **Premietaní** (Pridať plátno) a plátno je odvtedy jeho: nájde ho tam aj nabudúce, s programom, ktorý mu nechal.
-  Obrazovka si kód pamätá, po vypnutí a zapnutí je to isté plátno. Kto plátno pridal, ho aj pustí (Vzhľad a
-  obrazovky, **Pustiť plátno**): obrazovka potom ukáže nový kód a čaká na ďalšieho.
+  Obrazovka si kód pamätá, po vypnutí a zapnutí je to isté plátno. Keď sa pri zapnutí nevie spojiť so serverom,
+  skúša to sama, kým kód nedostane. Kto plátno pridal, ho aj pustí (Vzhľad a obrazovky, **Pustiť plátno**, po
+  potvrdení): obrazovka potom ukáže nový kód a čaká na ďalšieho. Zrušiť v otázke nechá plátno aj program tak.
 - **Program** je rad piesní. Načíta sa zo spevníka (Program zo spevníka, alebo **Premietať** na stránke spevníka), dá
   sa v ňom meniť poradie, vyradiť pieseň a pridať pieseň z knižnice.
 - Pieseň je rad **dlaždíc**, jedna na každé stlačenie **Ďalej**, v poradí, ako sa spieva: opakovaný refrén či bridge
@@ -20,8 +21,8 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
 - **Slajdy** piesne sa upravujú pri piesni (Texty, tlačidlo Slajdy, alebo Upraviť slajdy v ovládači): zápis so
   sekciami `[1]`, `[R]`, `[Medzihra]` a riadkom `Poradie: 1 R 2 R×2`. Po uložení ide premietanie podľa neho, aj na
   plátne, ktoré tú pieseň práve má v programe. Pieseň bez uloženého zápisu sa premieta z návrhu, ktorý vznikne z jej
-  textu (slohy podľa čísel, refrén podľa ®, medzihra podľa „Medzihra:“). **Vrátiť návrh** ručný zápis zahodí a
-  pieseň sa znova premieta z návrhu.
+  textu (slohy podľa čísel, refrén podľa ®, medzihra podľa „Medzihra:“). **Vrátiť návrh** ručný zápis zahodí, aj
+  rozpísaný a neuložený, a pieseň sa znova premieta z návrhu.
 - Vzhľad a obrazovky: pozadie čierne, obrázok alebo video (z adresy, alebo súbor nahratý z tabletu, najviac 200 MB),
   alebo živá kamera zapojená do počítača pri plátne; stmavenie pozadia a veľkosť písma. Každá obrazovka si klávesmi 1, 2 a 3 volí rozloženie: celé plátno, pás
   dole (cez kameru) a pohľad pre kapelu (sekcia, slová, čo ide ďalej, hodiny).

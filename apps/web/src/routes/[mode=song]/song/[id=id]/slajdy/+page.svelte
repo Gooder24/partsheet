@@ -10,12 +10,6 @@
 	let { data, form, params }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
 	let text = $state(form ? form.text : data.text);
-	// Vrátiť návrh changes the zápis under the open page: the editor shows the one that holds now
-	// svelte-ignore state_referenced_locally
-	let held = data.text;
-	$effect.pre(() => {
-		if (data.text !== held) text = held = data.text;
-	});
 	const parsed = $derived(parseSlides(text));
 	const steps = $derived(stepsOf(parsed));
 	const changed = $derived(text.trim() !== data.text.trim());
@@ -40,7 +34,12 @@
 		{#if data.saved}Naposledy ich upravil {data.saved.by}, {day(data.saved.at)}.{:else}Toto je návrh z textu piesne, ešte ho nikto neupravil.{/if}
 	</p>
 	<div class="dve">
-		<form method="POST" action="?/uloz" use:enhance bind:this={saveForm} class="zapis">
+		<form method="POST" action="?/uloz" bind:this={saveForm} class="zapis"
+			use:enhance={({ action }) => async ({ result, update }) => {
+				await update();
+				// Vrátiť návrh: the editor shows the draft that holds now, whatever was typed into it
+				if (action.search === '?/navrh' && result.type === 'redirect') text = data.text;
+			}}>
 			{#if page.url.searchParams.has('spat')}<input type="hidden" name="spat" value={data.back} />{/if}
 			<label class="f"><span>Zápis</span>
 				<textarea name="text" bind:value={text} rows="26" spellcheck="false" autocapitalize="off"></textarea>

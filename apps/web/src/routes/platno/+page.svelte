@@ -6,7 +6,9 @@
 	import { page } from '$app/state';
 
 	let failed = $state(false);
+	let again: ReturnType<typeof setTimeout> | undefined;
 	async function start() {
+		clearTimeout(again);
 		failed = false;
 		let kod: string | null = null;
 		try { kod = localStorage.getItem('partsheet.platno'); } catch { /* no storage: a new code every time */ }
@@ -17,20 +19,25 @@
 				({ kod } = await res.json());
 				try { localStorage.setItem('partsheet.platno', kod!); } catch { /* shown this once */ }
 			} catch {
+				// nobody stands by the projector to press a button: it asks again by itself
 				failed = true;
+				again = setTimeout(start, 5000);
 				return;
 			}
 		}
 		await goto(`/platno/${kod}${page.url.search}`, { replace: true });
 	}
-	onMount(start);
+	onMount(() => {
+		void start();
+		return () => clearTimeout(again);
+	});
 </script>
 
 <svelte:head><title>Plátno, Partsheet</title></svelte:head>
 
 <main class="caka">
 	{#if failed}
-		<p>Plátno sa nevie spojiť so serverom.</p>
+		<p>Plátno sa nevie spojiť so serverom. Skúša to znova samo.</p>
 		<button class="btn" onclick={start}>Skúsiť znova</button>
 	{:else}
 		<p>Pripravujem plátno.</p>
