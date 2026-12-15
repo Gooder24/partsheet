@@ -46,7 +46,8 @@ export function isChordToken(tok: string): boolean {
 	if (/^\/?:?$/.test(tok)) return true;
 	if (/^\d+x$/i.test(tok) || /^x\d+$/i.test(tok)) return true;
 	if (/^[-–—]+$/u.test(tok)) return true;
-	return CHORD.test(tok);
+	// "F-G": two chords on one beat
+	return tok.split('-').every((c) => CHORD.test(c));
 }
 
 /** Is every word on the line a chord? */
