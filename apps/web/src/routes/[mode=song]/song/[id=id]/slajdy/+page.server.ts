@@ -25,10 +25,11 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 };
 
 export const actions: Actions = {
+	// every refusal gives back the text as it was typed: the page shows the reason until that text changes
 	uloz: async ({ params, request, locals, url }) => {
-		if (!locals.user) return fail(401, { text: '', error: 'Najprv sa prihlás.' });
 		const form = await request.formData();
 		const typed = String(form.get('text') ?? '');
+		if (!locals.user) return fail(401, { text: typed, error: 'Najprv sa prihlás.' });
 		if (!song(params.id, locals.user)) return fail(404, { text: typed, error: 'Takú pieseň nemáme.' });
 		const text = cleanSlides(typed);
 		if (!text) return fail(400, { text: typed, error: 'Zápis je prázdny alebo priveľký.' });
@@ -39,10 +40,12 @@ export const actions: Actions = {
 	},
 	// back to the draft made of the song's own text
 	navrh: async ({ params, request, locals, url }) => {
-		if (!locals.user) return fail(401, { text: '', error: 'Najprv sa prihlás.' });
-		if (!song(params.id, locals.user)) return fail(404, { text: '', error: 'Takú pieseň nemáme.' });
+		const form = await request.formData();
+		const typed = String(form.get('text') ?? '');
+		if (!locals.user) return fail(401, { text: typed, error: 'Najprv sa prihlás.' });
+		if (!song(params.id, locals.user)) return fail(404, { text: typed, error: 'Takú pieseň nemáme.' });
 		saveSlides(params.id, null, locals.user.username);
-		const to = back((await request.formData()).get('spat'), url, '');
+		const to = back(form.get('spat'), url, '');
 		redirect(303, url.pathname + (to ? `?spat=${encodeURIComponent(to)}` : ''));
 	}
 };

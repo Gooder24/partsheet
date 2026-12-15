@@ -42,6 +42,8 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 
 	function take(s: Stav) {
 		if (stav && s.rev < stav.rev) return;
+		// someone let the screen go while this page was open on it: its code is no more
+		if (stav?.claimed && !s.claimed) { gone = true; close(); return; }
 		// what was pressed here and not sent yet stays on top of what the server remembers
 		stav = unsent ? { ...s, pos: unsent.pos ?? s.pos, blank: unsent.blank ?? s.blank } : s;
 		if (s.prog !== prog) void loadProgram();

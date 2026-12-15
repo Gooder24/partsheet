@@ -54,6 +54,14 @@ try {
 		}, want, { timeout: 5000 }).catch(async () => { throw new Error(`${what}: na plátne je „${await words()}“, má byť „${want}“`); });
 		return Date.now() - t0;
 	};
+	// a picture of the screen waits until the words that came are whole and the ones that left are gone
+	const screenShot = async (name: string) => {
+		await screen.waitForFunction(() => {
+			const all = [...document.querySelectorAll('.platno .slova')];
+			return all.length <= 1 && all.every((el) => getComputedStyle(el).opacity === '1');
+		});
+		await shot(screen, name);
+	};
 
 	await screen.goto(`${base}/platno`);
 	await screen.waitForURL(/\/platno\/[A-Z2-9]{6}$/);
@@ -94,7 +102,7 @@ try {
 	ok(took < 1000, `text bol na plátne až po ${took} ms`);
 	await p.locator('.slajd[aria-current]').getByText('na plátne').waitFor();
 	await shot(p, '04-ovladac-sloha');
-	await shot(screen, '05-platno-sloha');
+	await screenShot('05-platno-sloha');
 
 	// Ďalej walks the order as it is sung: the refrain again after the second verse, the interlude without words
 	const next = p.getByRole('button', { name: /^Ďalej/ });
@@ -111,7 +119,7 @@ try {
 	await p.locator('.kde').getByText('Medzihra: hrá sa bez slov').waitFor();
 	ok((await p.locator('.slajd[aria-current] .riadky').textContent())?.includes('bez slov'), 'dlaždica medzihry nehovorí bez slov');
 	await shot(p, '06-ovladac-medzihra');
-	await shot(screen, '07-platno-medzihra');
+	await screenShot('07-platno-medzihra');
 
 	// the stage view on another output of the same screen shows the interlude and what comes
 	const stage = await box.newPage();
@@ -134,6 +142,26 @@ try {
 	await p.locator('.slajdy li:nth-child(8) .slajd[aria-current]').waitFor({ timeout: 15000 });
 	await shot(p, '09-ovladac-po-navrate');
 
+	// Ďalej alone, from the start of the song to its end: every step of the order in turn, the refrain three times
+	await p.locator('.piesne li').first().getByRole('button').first().click();
+	await p.locator('.kde').getByText('Pieseň je pripravená').waitFor();
+	await shows('', 'pripravená prvá pieseň');
+	const order = ['', 'Prvá sloha ide takto / a má aj druhý riadok', REF, 'Druhá sloha ide inak / aj ona má druhý riadok', REF, '', 'Toto je bridge / len raz za pieseň', REF];
+	for (const [i, want] of order.entries()) {
+		await next.click();
+		await p.locator(`.slajdy li:nth-child(${i + 1}) .slajd[aria-current]`).waitFor();
+		await shows(want, `Ďalej, ${i + 1}. krok poradia`);
+	}
+	// after the last slide Ďalej makes the next song ready, without words; Späť returns to the last refrain
+	ok((await next.textContent())?.includes('pieseň Záverečná'), 'Ďalej na konci piesne nehovorí, že ide ďalšia pieseň');
+	await next.click();
+	await p.getByRole('heading', { name: 'Záverečná' }).waitFor();
+	await p.locator('.kde').getByText('Pieseň je pripravená').waitFor();
+	await shows('', 'pripravená ďalšia pieseň po konci prvej');
+	await p.getByRole('button', { name: 'Späť' }).click();
+	await p.locator('.slajdy li:nth-child(8) .slajd[aria-current]').waitFor();
+	await shows(REF, 'Späť z ďalšej piesne');
+
 	// hide and show the words
 	await p.getByRole('button', { name: 'Skryť slová' }).click();
 	await shows('', 'skryté slová');
@@ -155,7 +183,7 @@ try {
 	const part = await fetch(base + src, { headers: { range: 'bytes=100-199' } });
 	ok(part.status === 206 && part.headers.get('content-range') === `bytes 100-199/${picture.length}` && (await part.arrayBuffer()).byteLength === 100, 'pozadie sa nedá čítať po častiach');
 	ok((await words()) === REF, 'slová pod pozadím zmizli');
-	await shot(screen, '09b-platno-pozadie');
+	await screenShot('09b-platno-pozadie');
 	// the live camera of the box by the projector
 	await p.locator('#vzhlad').getByRole('button', { name: 'Kamera' }).click();
 	await screen.waitForFunction(() => {
@@ -163,12 +191,29 @@ try {
 		return v instanceof HTMLVideoElement && v.videoWidth > 0 && !v.paused;
 	}, null, { timeout: 15000 });
 	await screen.keyboard.press('2');
-	await shot(screen, '09c-platno-kamera-pas');
+	await screenShot('09c-platno-kamera-pas');
 	await screen.keyboard.press('1');
 	await shot(p, '09d-vzhlad');
 	await p.locator('#vzhlad').getByRole('button', { name: 'Čierna' }).click();
 	await screen.locator('.pozadie').waitFor({ state: 'detached' });
 	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
+
+	// Slajdy on the song's own page opens the same editor; a zápis it refuses says why until the text changes
+	const s = await tablet.newPage();
+	s.on('pageerror', (e) => errors.push(`pieseň: ${e}`));
+	s.on('dialog', (d) => void d.accept());
+	await s.goto(`${base}/lyrics/song/990020`);
+	await s.getByRole('link', { name: 'Slajdy', exact: true }).click();
+	await s.waitForURL(/\/lyrics\/song\/990020\/slajdy$/);
+	const draft = await s.getByLabel('Zápis').inputValue();
+	ok(draft.includes('Poradie: Intro 1 R 2 R Medzihra B R'), 'Slajdy z piesne neukazujú návrh');
+	await s.getByLabel('Zápis').fill('');
+	await s.getByRole('button', { name: /^Uložiť slajdy/ }).click();
+	await s.getByText('Zápis je prázdny').waitFor();
+	await s.getByLabel('Zápis').fill('[1]\nSlovo');
+	await s.getByText('Zápis je prázdny').waitFor({ state: 'detached' });
+	await s.getByRole('link', { name: 'Zrušiť' }).click();
+	await s.waitForURL(/\/lyrics\/song\/990020$/);
 
 	// the slides of the song, changed by hand: the program follows
 	await p.getByRole('link', { name: 'Upraviť slajdy' }).click();
@@ -186,7 +231,7 @@ try {
 	ok((await tiles.nth(1).locator('.riadky').textContent())?.includes('8 taktov organ'), 'poznámka medzihry nie je na dlaždici');
 	await tiles.nth(0).click();
 	await shows('Nová prvá sloha / ručne napísaná', 'plátno po úprave slajdov');
-	await shot(screen, '11-platno-po-uprave');
+	await screenShot('11-platno-po-uprave');
 
 	// the next song, and the screen keeps its code over a restart of the browser page
 	await p.locator('.piesne li').nth(1).getByRole('button').first().click();
@@ -219,6 +264,29 @@ try {
 	await shows('Nová prvá sloha / ručne napísaná', 'Ďalej z mobilu');
 	await m.locator('.slajd[aria-current]').waitFor();
 	await shot(m, '13-mobil');
+
+	// Vrátiť návrh puts the draft back, in the editor it is pressed in and in the program
+	await s.goto(`${base}/lyrics/song/990020/slajdy`);
+	ok((await s.getByLabel('Zápis').inputValue()).includes('Nová prvá sloha'), 'Slajdy neukazujú uložený zápis');
+	await s.getByRole('button', { name: 'Vrátiť návrh' }).click();
+	await s.getByText('Toto je návrh z textu piesne').waitFor();
+	ok((await s.getByLabel('Zápis').inputValue()) === draft, 'po Vrátiť návrh ostal v zápise ručný text');
+	ok(!(await s.locator('.act .mk').count()), 'po Vrátiť návrh je zápis označený ako neuložený');
+	await m.locator('.slajdy li:nth-child(8)').waitFor();
+	ok((await m.locator('.slajdy .slajd .lab b').allTextContents()).join(' ') === 'Intro 1 R 2 R Medzihra B R', 'program po Vrátiť návrh nejde podľa návrhu');
+	await s.close();
+
+	// the code typed in small letters is the same screen; letting it go gives the screen a new code
+	await p.goto(`${base}/premietanie/${kod.toLowerCase()}`);
+	await p.waitForURL(new RegExp(`/premietanie/${kod}$`));
+	p.once('dialog', (d) => void d.accept());
+	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
+	await p.getByRole('button', { name: 'Pustiť plátno' }).click();
+	await p.waitForURL(/\/premietanie$/);
+	ok(!(await p.getByRole('link', { name: /Kostol/ }).count()), 'pustené plátno ostalo medzi mojimi');
+	await screen.locator('.parovanie .kod').waitFor();
+	const fresh = await screen.locator('.parovanie .kod').textContent();
+	ok(fresh && fresh !== kod && new URL(screen.url()).pathname === `/platno/${fresh}`, `pustené plátno ukazuje kód ${fresh}`);
 	ok(!errors.length, `chyby na stránke: ${errors.join('; ')}`);
 } finally {
 	await browser.close();

@@ -9,7 +9,13 @@
 
 	let { data, form, params }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
-	let text = $state(form?.text || data.text);
+	let text = $state(form ? form.text : data.text);
+	// Vrátiť návrh changes the zápis under the open page: the editor shows the one that holds now
+	// svelte-ignore state_referenced_locally
+	let held = data.text;
+	$effect.pre(() => {
+		if (data.text !== held) text = held = data.text;
+	});
 	const parsed = $derived(parseSlides(text));
 	const steps = $derived(stepsOf(parsed));
 	const changed = $derived(text.trim() !== data.text.trim());
@@ -46,7 +52,7 @@
 				<li><code>Poradie: 1 R 2 R B R×2</code> hovorí, ako sa spieva, aj s opakovaním. Bez neho idú sekcie tak, ako sú napísané.</li>
 			</ul>
 			{#each parsed.problems as p}<p class="err" role="alert">{p}</p>{/each}
-			{#if form?.error}<p class="err" role="alert">{form.error}</p>{/if}
+			{#if form?.error && text === form.text}<p class="err" role="alert">{form.error}</p>{/if}
 			<div class="act">
 				<button class="btn pri">Uložiť slajdy{#if changed}<span class="mk">neuložené</span>{/if}</button>
 				<a class="btn" href={data.back}>Zrušiť</a>

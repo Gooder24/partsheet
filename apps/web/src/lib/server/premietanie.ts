@@ -126,15 +126,22 @@ export function claim(code: string, user: User, name: string): string | null {
 	return null;
 }
 
+/** Whether this user may let the screen go: whoever took it over, or an admin. */
+export const ownsScreen = (code: string, user: User) => {
+	const s = screens.get(code);
+	return !!s && (user.admin || s.owner === user.id);
+};
+
 /** Lets a screen go: it shows a new code again and its program is forgotten. */
 export function removeScreen(code: string, user: User): boolean {
 	const s = screens.get(code);
-	if (!s || !(user.admin || s.owner === user.id)) return false;
+	if (!s || !ownsScreen(code, user)) return false;
 	screens.delete(code);
 	persist();
 	dropBackgrounds(code);
 	// the pages still open on it hear that it is gone
 	for (const sub of subs.get(code) ?? []) sub.send({ ...stavOf(s), claimed: false, name: '', rev: s.rev + 1 });
+	subs.delete(code);
 	return true;
 }
 

@@ -239,9 +239,13 @@
 					<label class="f"><span>Meno plátna</span><input bind:value={name} maxlength="60" /></label>
 					<button class="btn">Premenovať</button>
 				</form>
-				<form method="POST" action="?/pustit" use:enhance onsubmit={(e) => { if (!confirm(`Pustiť plátno „${stav.name}“? Obrazovka ukáže nový kód a jej program sa zabudne.`)) e.preventDefault(); }}>
-					<button class="btn del">Pustiť plátno</button>
-				</form>
+				{#if data.own}
+					<form method="POST" action="?/pustit" use:enhance onsubmit={(e) => { if (!confirm(`Pustiť plátno „${stav.name}“? Obrazovka ukáže nový kód a jej program sa zabudne.`)) e.preventDefault(); }}>
+						<button class="btn del">Pustiť plátno</button>
+					</form>
+				{:else}
+					<p class="note">Pustiť plátno môže ten, kto ho pridal.</p>
+				{/if}
 			</section>
 		{/if}
 
