@@ -324,6 +324,8 @@
 	.slajd{width:100%;height:100%;min-height:118px;display:flex;flex-direction:column;gap:8px;text-align:left;background:var(--papier);border:1px solid var(--linka);border-radius:10px;
 		padding:10px 12px 12px;cursor:pointer;color:var(--toner);font:400 15px/1.3 var(--text);transition:border-color var(--pohyb),background var(--pohyb)}
 	.slajd:hover{border-color:var(--sivy)}
+	/* the tile kept in view stops clear of the header above and of the bar with Ďalej below */
+	.slajd{scroll-margin:78px 0 104px;-webkit-tap-highlight-color:transparent}
 	.slajd .lab{display:flex;align-items:baseline;gap:8px}
 	.slajd .lab b{font:800 30px/1 var(--cisla)}
 	.slajd .lab .num{font-size:15px;color:var(--sivy)}
@@ -359,6 +361,10 @@
 		padding:10px 24px calc(10px + env(safe-area-inset-bottom));background:var(--stol);border-top:1px solid var(--linka)}
 	:global(.ps) .lista .btn{height:68px;justify-content:center;font-size:17px}
 	:global(.ps) .lista .btn[aria-pressed=true]{border-color:var(--toner);font-weight:700}
+	/* a phone's own blue flash over the whole button on every press is replaced by a quiet one */
+	:global(.ps) .lista .btn{-webkit-tap-highlight-color:transparent}
+	:global(.ps) .lista .btn:active{border-color:var(--toner)}
+	:global(.ps) .lista .dalej:active{background:#2B3138}
 	:global(.ps) .lista .dalej{justify-content:flex-start;gap:16px;padding:0 22px;min-width:0}
 	.lista .bezsiete{grid-column:1 / -1;margin:0;font-size:14.5px}
 	.lista .dalej b{font:800 30px/1 var(--display)}
@@ -371,6 +377,7 @@
 		.lista{grid-template-columns:1fr 1fr;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 		:global(.ps) .lista .dalej{grid-column:1 / -1}
 		.ovladac{padding-bottom:170px}
+		.slajd{scroll-margin-bottom:178px}
 		.hore h1{font-size:30px}
 	}
 </style>

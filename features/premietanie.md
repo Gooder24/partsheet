@@ -11,7 +11,8 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
   sa v ňom meniť poradie, vyradiť pieseň a pridať pieseň z knižnice.
 - Pieseň je rad **dlaždíc**, jedna na každé stlačenie **Ďalej**, v poradí, ako sa spieva: opakovaný refrén či bridge
   je tam toľkokrát, koľkokrát zaznie. Ťuknutie na dlaždicu ju dá na plátno do sekundy. Dlaždica na plátne je tmavá s
-  nápisom „na plátne“, tá, na ktorú pôjde Ďalej, má nápis „ďalej“.
+  nápisom „na plátne“, tá, na ktorú pôjde Ďalej, má nápis „ďalej“. Na mobile, kde sa dlaždice nezmestia naraz, sa
+  tá na plátne po každom Ďalej posunie tak, aby ju bolo vidieť celú nad lištou s Ďalej.
 - **Medzihra**, predohra a iná sekcia bez slov je dlaždica „bez slov“: kto premieta, ju vidí, na plátne je vtedy len
   pozadie.
 - **Klikátko** zapojené do počítača pri plátne (šípky, PageDown a PageUp, medzerník) posúva slajdy aj vtedy, keď

@@ -11,7 +11,8 @@ const out = process.env.PS_OUT!;
 const ok = (cond: unknown, what: string) => {
 	if (!cond) throw new Error(what);
 };
-const shot = (p: Page, name: string) => p.screenshot({ path: path.join(out, `premietanie-${name}.png`) });
+// a picture shows where a change of colour ends, not the middle of it
+const shot = (p: Page, name: string) => p.screenshot({ path: path.join(out, `premietanie-${name}.png`), animations: 'disabled' });
 
 // a picture of one colour, with bytes after its end so it is larger than one piece of an upload
 function png(w: number, h: number, rgb: [number, number, number], size: number) {
@@ -193,6 +194,7 @@ try {
 	await screen.keyboard.press('2');
 	await screenShot('09c-platno-kamera-pas');
 	await screen.keyboard.press('1');
+	await p.locator('.hore').evaluate((el) => el.scrollIntoView({ block: 'start' }));
 	await shot(p, '09d-vzhlad');
 	await p.locator('#vzhlad').getByRole('button', { name: 'Čierna' }).click();
 	await screen.locator('.pozadie').waitFor({ state: 'detached' });
@@ -260,10 +262,21 @@ try {
 	ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'ovládač na mobile sa posúva do strany');
 	await m.locator('.piesne li').first().getByRole('button').first().tap();
 	await shows('', 'mobil: pripravená prvá pieseň');
-	await mNext.tap();
-	await shows('Nová prvá sloha / ručne napísaná', 'Ďalej z mobilu');
-	await m.locator('.slajd[aria-current]').waitFor();
-	await shot(m, '13-mobil');
+	// on a phone the tiles do not fit above the bar: the one on the screen is scrolled to where it is seen whole,
+	// under the header and above the bar with Ďalej
+	const seen = (n: number) => m.waitForFunction((i) => {
+		const tile = document.querySelector(`.slajdy li:nth-child(${i}) .slajd[aria-current]`)?.getBoundingClientRect();
+		const bar = document.querySelector('.lista')?.getBoundingClientRect();
+		const head = document.querySelector('header.bar')?.getBoundingClientRect();
+		return !!tile && !!bar && !!head && tile.top >= Math.max(0, head.bottom) && tile.bottom <= bar.top;
+	}, n, { timeout: 5000 }).catch(() => { throw new Error(`mobil: ${n}. dlaždicu na plátne nie je celú vidieť`); });
+	const sung = ['Nová prvá sloha / ručne napísaná', '', 'Nová prvá sloha / ručne napísaná', 'Nový refrén', 'Nový refrén'];
+	for (const [i, want] of sung.entries()) {
+		await mNext.tap();
+		await seen(i + 1);
+		await shows(want, `Ďalej z mobilu, ${i + 1}. krok`);
+		if (i === 1) await shot(m, '13-mobil');
+	}
 
 	// Vrátiť návrh puts the draft back, in the editor it is pressed in and in the program
 	await s.goto(`${base}/lyrics/song/990020/slajdy`);
