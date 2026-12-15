@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fromResult, isAudioUrl } from './audio.ts';
 import { detectLanguage, normalizeChord, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
+import { scrapeMladeznicky } from './sources.ts';
 import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, titleLooksTruncated } from './text.ts';
 
 describe('titles and chords', () => {
@@ -30,6 +31,15 @@ describe('titles and chords', () => {
 	});
 	it('collapses a chord grid', () => {
 		expect(formatFinal('| C | C | G | Am |')).toBe('C  G  Am');
+	});
+});
+
+describe('links', () => {
+	it('mladeznickyspevnik.sk keeps the part of a chord in <sup>', () => {
+		const chord = (root: string, sup: string) => `<strong><span>[</span>${root}<sup>${sup}</sup><span>]</span></strong>`;
+		const html = `<h1 id="category">Dobrá novina</h1><div class="accord">${chord('D', '')}Dobrá ${chord('f', '#')}šťastná ${chord('a', '7')}ho${chord('C', 'dim')}dina</div>`;
+		const lines = renderIr(scrapeMladeznicky(html).ir).split('\n');
+		expect(lines[0]!.trim().split(/\s+/)).toEqual(['D', 'F#m', 'Am7', 'Cdim']);
 	});
 });
 

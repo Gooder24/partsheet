@@ -55,8 +55,8 @@ export function scrapeMladeznicky(html: string): Scrape {
 	const node = byClass(root, 'accord');
 	let ir: IrLine[] = [];
 	if (node) {
-		// <strong><span>[</span>C<sup></sup><span>]</span></strong> → \x01C\x01
-		const s = brToNewline(inner(node)).replace(/<strong>\s*<span>\[<\/span>([^<]*)<sup>.*?<\/strong>/gis, '\x01$1\x01');
+		// <strong><span>[</span>f<sup>#</sup><span>]</span></strong> → \x01f#\x01: the sup holds the rest of the chord (#, 7, dim)
+		const s = brToNewline(inner(node)).replace(/<strong>\s*<span>\[<\/span>([^<]*)<sup>(.*?)<\/sup>.*?<\/strong>/gis, (_, root: string, rest: string) => `\x01${root}${stripTags(rest)}\x01`);
 		ir = markedToIr(stripTags(s));
 	}
 	let title = nodeText(root.querySelector('h1#category'));
