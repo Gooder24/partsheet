@@ -56,7 +56,8 @@ export function scrapeMladeznicky(html: string): Scrape {
 	let ir: IrLine[] = [];
 	if (node) {
 		// <strong><span>[</span>f<sup>#</sup><span>]</span></strong> → \x01f#\x01: the sup holds the rest of the chord (#, 7, dim)
-		const s = brToNewline(inner(node)).replace(/<strong>\s*<span>\[<\/span>([^<]*)<sup>(.*?)<\/sup>.*?<\/strong>/gis, (_, root: string, rest: string) => `\x01${root}${stripTags(rest)}\x01`);
+		// only <br> ends a line: the page's own newline after each <br /> would make every line a stanza
+		const s = brToNewline(inner(node).replace(/\n/g, '')).replace(/<strong>\s*<span>\[<\/span>([^<]*)<sup>(.*?)<\/sup>.*?<\/strong>/gis, (_, root: string, rest: string) => `\x01${root}${stripTags(rest)}\x01`);
 		ir = markedToIr(stripTags(s));
 	}
 	let title = nodeText(root.querySelector('h1#category'));

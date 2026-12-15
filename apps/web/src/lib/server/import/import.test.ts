@@ -41,6 +41,20 @@ describe('links', () => {
 		const lines = renderIr(scrapeMladeznicky(html).ir).split('\n');
 		expect(lines[0]!.trim().split(/\s+/)).toEqual(['D', 'F#m', 'Am7', 'Cdim']);
 	});
+	it('mladeznickyspevnik.sk gives stanzas, without the original key, the numbers or a fingering', () => {
+		const html = `<h1 id="category">Pieseň</h1><div class="accord">
+<span>(orig in F)</span><br />
+<span>1. <strong><span>[</span>D<sup></sup><span>]</span></strong>Prvá sloha prvý riadok</span><br />
+<span>&nbsp;&nbsp;&nbsp;&nbsp;prvá sloha druhý riadok</span><br />
+<span>2. Druhá sloha prvý riadok</span><br />
+<span>&nbsp;&nbsp;&nbsp;&nbsp;druhá sloha druhý riadok</span><br />
+<span>Cdim</span><br />
+<span>&nbsp;&nbsp;&nbsp;= xx2323</span><br />
+</div>`;
+		expect(formatFinal(renderIr(scrapeMladeznicky(html).ir))).toBe(
+			'D\nPrvá sloha prvý riadok\nprvá sloha druhý riadok\n\nDruhá sloha prvý riadok\ndruhá sloha druhý riadok'
+		);
+	});
 });
 
 describe('capo and notes', () => {
@@ -58,39 +72,41 @@ describe('the songbook style', () => {
 	const cases: [string, string, string][] = [
 		['markers, no number for a verse sung once, the chorus again only ®',
 			'R:\nC   G\ntext refrénu\n\n1. Sloha\nAm  F\ntext slohy\n\nChorus\nC   G\ntext refrénu',
-			'®:\nC   G\ntext refrénu\n\nSloha\nAm  F\ntext slohy\n\n®'],
-		['R. inline is the chorus mark and its repeat a reference', 'R. Prvý refrén\nC G\ntext\n\nR. Prvý refrén\ntext', '®:\nPrvý refrén\nC G\ntext\n\n®'],
-		['a mark a blank line away stays with its section', '[Chorus]\n\nC G\nPrvý refrén\n\n[Chorus]\n\nPrvý refrén', '®:\nC G\nPrvý refrén\n\n®'],
-		['a different chorus is kept', '[Chorus]\nC G\nPrvý refrén\n\n[Chorus]\nAm F\nIný refrén', '®:\nC G\nPrvý refrén\n\n®:\nAm F\nIný refrén'],
+			'   C   G\n®: text refrénu\n\nSloha\nAm  F\ntext slohy\n®'],
+		['R. inline is the chorus mark and its repeat a reference', 'R. Prvý refrén\nC G\ntext\n\nR. Prvý refrén\ntext', '®: Prvý refrén\nC G\ntext\n®'],
+		['a mark a blank line away stays with its section', '[Chorus]\n\nC G\nPrvý refrén\n\n[Chorus]\n\nPrvý refrén', '   C G\n®: Prvý refrén\n®'],
+		['a different chorus is kept', '[Chorus]\nC G\nPrvý refrén\n\n[Chorus]\nAm F\nIný refrén', '   C G\n®: Prvý refrén\n\n   Am F\n®: Iný refrén'],
 		['verses sung once get no numbers', '1.\nC G\nPrva sloha jedna\n\n2.\nAm F\nDruha sloha dva', 'C G\nPrva sloha jedna\n\nAm F\nDruha sloha dva'],
-		['a repeated verse gets its number, the repeat only the number', '1.\nC G\nAlfa text\n\n2.\nAm F\nBeta text\n\n1.\nC G\nAlfa text', '1.\nC G\nAlfa text\n\nAm F\nBeta text\n\n1.'],
+		['a repeated verse gets its number, the repeat only the number', '1.\nC G\nAlfa text\n\n2.\nAm F\nBeta text\n\n1.\nC G\nAlfa text', '   C G\n1. Alfa text\n\nAm F\nBeta text\n1.'],
 		['an outro repeating a verse is a reference',
 			'[Verse 1]\nC G\nPrvý riadok\nD Am\nDruhý riadok\n\n[Verse 2]\nF G\nIná sloha\nC Am\nIný koniec\n\n[Outro]\nC G\nPrvy riadok\nD Am\nDruhy riadok',
-			'1.\nC G\nPrvý riadok\nD Am\nDruhý riadok\n\nF G\nIná sloha\nC Am\nIný koniec\n\n1.'],
+			'   C G\n1. Prvý riadok\nD Am\nDruhý riadok\n\nF G\nIná sloha\nC Am\nIný koniec\n1.'],
 		['a chorus repeated with a changed word and /: :/ is only ®',
 			'®:\nEm C\nAko sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepaľuj\n\nC G\nChcem byť oddelený, svätý pred Tebou\n\n®:\nEm C\n/: Ako sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepáľ :/',
-			'®:\nEm C\nAko sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepaľuj\n\nC G\nChcem byť oddelený, svätý pred Tebou\n\n®'],
+			'   Em C\n®: Ako sa zlato v ohni prepaľuje,\nD Em\ntak, Bože, moje srdce v ohni prepaľuj\n\nC G\nChcem byť oddelený, svätý pred Tebou\n®'],
 		['an unlabelled song: the block that comes back is the chorus',
 			'G D\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\nAm F\nPrvá sloha o niečom\ninom tu stojí\n\nG D\nTy si môj Pán a Kráľ\nTebe patrí sláva naveky\n\nAm F\nDruhá sloha zas\no niečom ďalšom',
-			'®:\nG D\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\nAm F\nPrvá sloha o niečom\ninom tu stojí\n\n®\n\nAm F\nDruhá sloha zas\no niečom ďalšom'],
+			'   G D\n®: Ty si môj Pán a Kráľ\nTebe patrí sláva\n\nAm F\nPrvá sloha o niečom\ninom tu stojí\n®\n\nAm F\nDruhá sloha zas\no niečom ďalšom'],
 		['different verses stay as they are', 'Am F\nPrvá sloha o niečom\ninom tu stojí\n\nC G\nDruhá sloha je\núplne iná vec', 'Am F\nPrvá sloha o niečom\ninom tu stojí\n\nC G\nDruhá sloha je\núplne iná vec'],
 		['chords alone lose dashes and repeats', 'Medzihra\nC - - G Am Am', 'Medzihra\nC  G  Am'],
 		['Interlude is Medzihra', '[Interlude]\nAm G D G\nAm G D Am7', 'Medzihra\nAm  G  D  G\nAm  G  D  Am7'],
-		['B. and a trailing ® stand on their own lines', 'B. Tell me why\nC G\ntext\n\nkoniec slohy ®', 'B:\nTell me why\nC G\ntext\n\nkoniec slohy\n\n®']
+		['B. stands on its own line, a trailing ® right under its stanza', 'B. Tell me why\nC G\ntext\n\nkoniec slohy ®', 'B:\nTell me why\nC G\ntext\n\nkoniec slohy\n®'],
+		['a song with marks as Karchi writes them stays as it is', '   C\n®: Vánoce, vánoce přicházejí,\nG7            C\nzpívejme přátelé\n\nG\nProč jen děda říct si nedá,\nD7             G\ntluče o stůl v předsíni\n®\n\nNaše teta peče léta\nna vánoce vánočku\n®', '   C\n®: Vánoce, vánoce přicházejí,\nG7            C\nzpívejme přátelé\n\nG\nProč jen děda říct si nedá,\nD7             G\ntluče o stůl v předsíni\n®\n\nNaše teta peče léta\nna vánoce vánočku\n®']
 	];
 	for (const [what, input, out] of cases) it(what, () => expect(formatFinal(input)).toBe(out));
 
 	const chorus = '®:\nEm C\nAko sa zlato v ohni prepaľuje\nD Em\ntak Bože moje srdce v ohni prepáľ\nC G D\nJa túžim chváliť Ťa so srdcom čistým\nktoré hľadí len na Teba';
+	const chorusOut = chorus.replace('®:\nEm C\n', '   Em C\n®: ');
 	it('a two-line piece of the chorus becomes a reference', () => {
-		expect(formatFinal(chorus + '\n\nEm C D\nJa túžim chváliť Ťa so srdcom čistým\nEm\nktoré hľadí len na Teba')).toBe(chorus + '\n\n®');
+		expect(formatFinal(chorus + '\n\nEm C D\nJa túžim chváliť Ťa so srdcom čistým\nEm\nktoré hľadí len na Teba')).toBe(chorusOut + '\n®');
 	});
 	it('a one-line reminder of a longer chorus keeps its words', () => {
-		expect(formatFinal(chorus + '\n\nEm\nktoré hľadí len na Teba')).toBe(chorus + '\n\nEm\nktoré hľadí len na Teba');
+		expect(formatFinal(chorus + '\n\nEm\nktoré hľadí len na Teba')).toBe(chorusOut + '\n\nEm\nktoré hľadí len na Teba');
 	});
 	it('single lines get no verse numbers; the same words in another key keep their chords', () => {
-		const shortLines = '®:\nC G\nIný refrén\n\nEm\nAký si dobrý\n\nG\nAký si dobrý';
+		const shortLines = '   C G\n®: Iný refrén\n\nEm\nAký si dobrý\n\nG\nAký si dobrý';
 		expect(formatFinal(shortLines)).toBe(shortLines);
-		const keyChange = '®:\nC G\nTy si môj Pán a Kráľ\nTebe patrí sláva\n\n®:\nD A\nTy si môj Pán a Kráľ\nTebe patrí sláva';
+		const keyChange = '   C G\n®: Ty si môj Pán a Kráľ\nTebe patrí sláva\n\n   D A\n®: Ty si môj Pán a Kráľ\nTebe patrí sláva';
 		expect(formatFinal(keyChange)).toBe(keyChange);
 	});
 	it('is stable after one call', () => {
@@ -139,7 +155,7 @@ describe('recordings', () => {
 		const song = fromResult({ chordpro: '[G] [D]\n\n®:\n[G]Ježiš, si [D]Kráľ\n\n[Em]Prvá sloha [C]tu\n\n®:\n[G]Ježiš, si [D]Kráľ\n\n/: [B]Volám [H]Abba :/ 4x\n', capo: 2 });
 		expect(song).toMatchObject({
 			ok: true, capo: 2,
-			content: 'G  D\n\n®:\nG         D\nJežiš, si Kráľ\n\nEm         C\nPrvá sloha tu\n\n®\n\n   B     H\n/: Volám Abba :/ 4x'
+			content: 'G  D\n\n   G         D\n®: Ježiš, si Kráľ\n\nEm         C\nPrvá sloha tu\n®\n\n   B     H\n/: Volám Abba :/ 4x'
 		});
 	});
 });

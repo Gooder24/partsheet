@@ -1,7 +1,8 @@
 // The songbook's own style, applied to the output of every import source (php/import/formatter.php on the old
-// site): section marks on a line of their own, verses numbered only when they repeat, the chorus "®:" and later
-// just "®", a repeated verse or chorus written once, long melismas cut to three letters, intro chords without
-// commas.
+// site, with Karchi's marks of December 2026): verses numbered only when they repeat, the chorus "®: " at the start
+// of its first line and later just "®" on the line right under the stanza, a repeated verse alike ("1. " and "1."),
+// other marks on a line of their own, a repeated verse or chorus written once, long melismas cut to three letters,
+// intro chords without commas.
 import { B0, B1, isChordLine, isChordToken, normalizeOutput } from './chords.ts';
 import { ltrim, rtrim, strlen, trim } from './php.ts';
 
@@ -15,6 +16,7 @@ export function isJunkLine(line: string): boolean {
 	if (t === '') return false;
 	if (/^https?:\/\//i.test(t)) return true;
 	if (/^capo\s+\d+$/i.test(t)) return true;
+	if (/^\(orig(inal)?\.?\s+in\s+[A-H][#b]?m?\)$/i.test(t)) return true;
 	if (/\(youtube starts/i.test(t)) return true;
 	return JUNK_WORDS.test(t) || COUNT_IN.test(t);
 }
@@ -40,6 +42,11 @@ function stripJunk(lines: string[]): string[] {
 	const out: string[] = [];
 	for (const line of lines) {
 		if (isJunkLine(line)) continue;
+		// a fingering ("Cdim" and "= xx2323" under it) is no part of the song
+		if (/^\s*=\s*[x\d]{6}\s*$/i.test(line)) {
+			if (out.length && isChordLine(out.at(-1)!)) out.pop();
+			continue;
+		}
 		const g = gridToChords(line);
 		if (g === null) continue;
 		// a reference mark belongs on a line of its own, even when a hand fix left it after the text
@@ -377,9 +384,24 @@ function formatOnce(content: string): string {
 			else chorusSeen.add(p.sigFold);
 		}
 
+		const body = drop ? [] : processBlockLines(p.lines);
+		if (marker !== null && /^(®:?|\d+\.)$/u.test(marker)) {
+			if (!body.length) {
+				// "®" or "1." sung again stands right under the stanza before it
+				if (out.at(-1) === '') out.pop();
+				out.push(marker.replace(/:$/u, ''), '');
+				continue;
+			}
+			// "®:" and "1." open their first sung line; the chord line over it moves right as far
+			const at = !isChordLine(body[0]!) ? 0 : body[1] !== undefined && !isChordLine(body[1]) ? 1 : -1;
+			if (at >= 0) {
+				body[at] = `${marker} ${body[at]}`;
+				if (at === 1) body[0] = ' '.repeat(chars(marker).length + 1) + body[0];
+				marker = null;
+			}
+		}
 		if (marker !== null) out.push(marker);
-		if (!drop) out.push(...processBlockLines(p.lines));
-		out.push('');
+		out.push(...body, '');
 	}
 	return normalizeOutput(out.join('\n'));
 }
