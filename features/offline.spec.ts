@@ -5,8 +5,8 @@ import { chromium, type Page } from 'playwright-core';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
-// editing and signing in need the server (service-worker/index.ts)
-const NEEDS_SERVER = /\/(upravit|noty|nova|novy|import|prihlasenie|odhlasenie)(\?|$)/;
+// editing, signing in and Premietanie need the server (service-worker/index.ts)
+const NEEDS_SERVER = /\/(upravit|noty|nova|novy|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/premietanie(\/|\?|$)/;
 const START = ['/chords', '/lyrics', '/notes', '/manager', '/nastavenia?od=chords'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });

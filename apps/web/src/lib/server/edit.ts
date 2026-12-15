@@ -5,6 +5,7 @@ import { lyricsOf, normalizeContent } from '@partsheet/engine';
 import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
+import { songChanged } from './premietanie.ts';
 
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
@@ -118,6 +119,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	} finally {
 		db.close();
 	}
+	songChanged(id);
 	return id;
 }
 
@@ -149,6 +151,7 @@ export function deleteSong(user: User, id: number) {
 	} finally {
 		db.close();
 	}
+	songChanged(id);
 }
 
 export const ownerOf = (id: number) => one<{ owner_id: number | null }>('SELECT owner_id FROM songs WHERE id = ?', id)?.owner_id ?? null;

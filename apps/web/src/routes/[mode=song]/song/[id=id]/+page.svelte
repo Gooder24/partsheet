@@ -174,6 +174,7 @@
 				{/if}
 				<AutoScroll song={s.id} />
 				{#if data.editable}<a class="btn edit" href="/chords/song/{s.id}/upravit">Upraviť</a>{/if}
+				{#if data.signedIn && params.mode === 'lyrics'}<a class="btn slajdy" href="/lyrics/song/{s.id}/slajdy">Slajdy</a>{/if}
 				<button class="btn sq aa" onclick={() => (panel = !panel)} aria-expanded={panel} aria-controls="zobrazenie" title="Zobrazenie">Aa</button>
 			</div>
 			{#if panel}

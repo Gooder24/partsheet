@@ -19,6 +19,7 @@
 		<p class="when">Zbor Mustangy</p>
 		<ul class="list flat">
 			<li aria-current="page"><span class="t">Prehľad</span><span class="c"></span></li>
+			<li><a class="t" href="/premietanie">Premietanie</a><span class="c"></span></li>
 		</ul>
 		<p class="note">Rebríček, wishlist a nastavenia sú zatiaľ v <a class="lnk" href={OLD}>starom manažéri</a>. Spevník, ktorý založíš alebo zmeníš tu, sa tam neprenesie.</p>
 	</aside>

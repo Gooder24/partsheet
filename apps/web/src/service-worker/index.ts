@@ -1,8 +1,8 @@
 // Makes Partsheet an app that works without a signal. The code is stored on install. The whole songbook (every song
 // in Texty, Akordy and Noty, the libraries, Spevníky with every songbook and its print, Nastavenia) is downloaded into
 // the phone and kept up to date: after the first download only songs that changed are fetched again. Every link the
-// app shows opens the same way without a signal (only editing and signing in need one). Pages are served from the
-// network first and from the kept copy when the network is gone or too slow (a camp, a church basement).
+// app shows opens the same way without a signal (only editing, signing in and Premietanie need one). Pages are served
+// from the network first and from the kept copy when the network is gone or too slow (a camp, a church basement).
 import { self } from '$app/service-worker';
 import { immutable, assets } from '$app/manifest';
 import { version } from '$app/env';
@@ -179,7 +179,15 @@ self.addEventListener('fetch', (event) => {
 		event.waitUntil(caches.open(PAGES).then((c) => c.put(LAST, new Response(seg))));
 	}
 	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
-	if (/\/(upravit|noty|nova|novy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	if (/\/(upravit|noty|nova|novy|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	// Premietanie is live: the controller and a plátno's state and program come from the server, never from a kept
+	// copy (the screen's own page is kept, so the box by the projector starts without a network too); a background
+	// video comes in ranges, which the browser keeps by itself
+	if (/^\/platno\/[^/]+\/(stav|program\.json|pozadie\/.*)$/.test(url.pathname)) return;
+	if (/^\/premietanie(\/|$)/.test(url.pathname)) {
+		if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => offlinePage(request)));
+		return;
+	}
 	if (precached.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) event.respondWith(fromShell(request));
 	else event.respondWith(networkFirst(request));
 });

@@ -52,6 +52,19 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
 		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Starý riadok', 'Starý riadok', 0)`).run(tester);
 }
+// premietanie.spec.ts: a songbook with a song that has a repeated refrain, an interlude and a bridge
+{
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	const first = ['Intro: C G Am F', '', '1. C          G', 'Prvá sloha ide takto', 'Am         F', 'a má aj druhý riadok', '', '®: C       G', 'Toto je refrén piesne',
+		'Am      F', 'spievame ho všetci', '', '2. Druhá sloha ide inak', 'aj ona má druhý riadok', '®:', '', 'Medzihra: C G', '', 'B: Toto je bridge', 'len raz za pieseň', '®:'].join('\n');
+	for (const [id, title, content] of [[990020, 'Premietaná', first], [990021, 'Záverečná', '1. Posledná pieseň omše\nmá jednu slohu']] as const) {
+		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
+			VALUES (?, ?, 'Tester', ?, 1, 0, '2026-12-15', '2026-12-15', ?, ?, 0)`).run(id, title, tester, content, content);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Tester', content);
+	}
+	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
+		VALUES (9901, 'Omša na skúšku', '', ?, 1, '2026-12-15', '2026-12-15', '1-Omša', '1-990020,1-990021,', 2)`).run(tester);
+}
 d.close();
 // a session for tester, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);

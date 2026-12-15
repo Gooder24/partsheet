@@ -24,6 +24,7 @@
 		<ul class="list flat">
 			<li><a class="t" href="/manager">Prehľad</a><span class="c"></span></li>
 			<li aria-current="page"><span class="t">{book.name}</span><span class="c">{songs.length}</span></li>
+			<li><a class="t" href="/premietanie">Premietanie</a><span class="c"></span></li>
 		</ul>
 	</aside>
 	<main>
@@ -33,6 +34,7 @@
 			<p class="print">
 				{#if data.editable}<a class="btn sm" href="/manager/{book.id}/upravit">Upraviť spevník</a>{/if}
 				{#if songs.length}<a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a>{/if}
+				{#if songs.length}<a class="btn sm" href="/premietanie?spevnik={book.id}">Premietať</a>{/if}
 			</p>
 		{/if}
 		{#each book.chapters as c}
