@@ -92,6 +92,10 @@ describe('the songbook style', () => {
 		['Interlude is Medzihra', '[Interlude]\nAm G D G\nAm G D Am7', 'Medzihra\nAm  G  D  G\nAm  G  D  Am7'],
 		['B. stands on its own line, a trailing ® right under its stanza', 'B. Tell me why\nC G\ntext\n\nkoniec slohy ®', 'B:\nTell me why\nC G\ntext\n\nkoniec slohy\n®'],
 		['the chorus mark goes under a chord line with two chords on one beat', '®:\n  F    C  F-G\n/: Ej, slama premilá :/', '     F    C  F-G\n®: /: Ej, slama premilá :/'],
+		['a bare R: after a stanza is ® right under it, the next stanza keeps no number',
+			'®:\nC G\ntext refrénu\n\n2. Druhá sloha\na ešte riadok\nR:\n\n3. Tretia sloha\na posledný riadok\n\nR:',
+			'   C G\n®: text refrénu\n\nDruhá sloha\na ešte riadok\n®\n\nTretia sloha\na posledný riadok\n®'],
+		['Ref. alone is the chorus again', '®:\nC G\ntext refrénu\n\nPrvá sloha\nmá dva riadky\n\nRef.', '   C G\n®: text refrénu\n\nPrvá sloha\nmá dva riadky\n®'],
 		['a song with marks as Karchi writes them stays as it is', '   C\n®: Vánoce, vánoce přicházejí,\nG7            C\nzpívejme přátelé\n\nG\nProč jen děda říct si nedá,\nD7             G\ntluče o stůl v předsíni\n®\n\nNaše teta peče léta\nna vánoce vánočku\n®', '   C\n®: Vánoce, vánoce přicházejí,\nG7            C\nzpívejme přátelé\n\nG\nProč jen děda říct si nedá,\nD7             G\ntluče o stůl v předsíni\n®\n\nNaše teta peče léta\nna vánoce vánočku\n®']
 	];
 	for (const [what, input, out] of cases) it(what, () => expect(formatFinal(input)).toBe(out));

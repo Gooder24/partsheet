@@ -63,7 +63,7 @@ const STARTS_MARKER = new RegExp(`^\\s*${MARKER}`, 'iu');
 const WHOLE_MARKER = new RegExp(`^${MARKER}$`, 'iu');
 const INLINE_MARKER = new RegExp(`^(\\s*)${MARKER}(\\s*)`, 'iu');
 const SECTION_WORD =
-	/^(Medzihra|Mezihra|Intro|Predohra|Solo|Coda|Outro|Bridge|Break|Chorus|Pre[- ]?Chorus|End[- ]?Chorus|Instrumental|Interlude|Refr[eé]n|Ref|Verse(\s*\d+)?|Sloka(\s*\d+)?)$/iu;
+	/^(Medzihra|Mezihra|Intro|Predohra|Solo|Coda|Outro|Bridge|Break|Chorus|Pre[- ]?Chorus|End[- ]?Chorus|Instrumental|Interlude|Refr[eé]n|Ref\.?|Verse(\s*\d+)?|Sloka(\s*\d+)?)$/iu;
 
 /** Is the line a section mark and nothing else ("R:", "2.", "[Chorus]", "Medzihra")? */
 export function isPureMarker(line: string): boolean {
@@ -285,7 +285,8 @@ function formatOnce(content: string): string {
 	for (let i = 0; i < blocks.length; i++) {
 		const only = blocks[i]!.length === 1 ? trim(blocks[i]![0]!) : '';
 		const opens = only !== '' && (only.endsWith(':') || only.startsWith('['));
-		if (opens && isPureMarker(only) && blocks[i + 1]) joined.push([...blocks[i]!, ...blocks[++i]!]);
+		// a mark before a block with a mark of its own ("R:" after a stanza, then "3.") is a repeat, alone
+		if (opens && isPureMarker(only) && blocks[i + 1] && !lineStartsSection(blocks[i + 1]![0]!)) joined.push([...blocks[i]!, ...blocks[++i]!]);
 		else joined.push(blocks[i]!);
 	}
 	blocks = joined;
