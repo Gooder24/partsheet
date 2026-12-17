@@ -10,12 +10,15 @@
 	import '#lib/ds/app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { loadPrefs } from '#lib/prefs.svelte.ts';
 	import { startOffline } from '#lib/offline.svelte.ts';
 	import { applyHide } from '#lib/listParts.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+	// a plátno is an app of its own on a tablet's home screen, with its own manifest (routes/platno/[kod])
+	const platno = $derived(page.route.id === '/platno/[kod]');
 	onMount(() => {
 		loadPrefs();
 		startOffline();
@@ -27,10 +30,12 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<link rel="manifest" href="/manifest.webmanifest" />
 	<link rel="apple-touch-icon" href="/icon-180.png" />
-	<meta name="theme-color" content="#E8ECEC" />
-	<meta name="apple-mobile-web-app-title" content="Partsheet" />
+	{#if !platno}
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<meta name="theme-color" content="#E8ECEC" />
+		<meta name="apple-mobile-web-app-title" content="Partsheet" />
+	{/if}
 </svelte:head>
 
 <div class="ps">{@render children()}</div>

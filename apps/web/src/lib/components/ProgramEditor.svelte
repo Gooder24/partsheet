@@ -14,12 +14,15 @@
 	import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, podrz, riadky, zmenene, type Pridany, type Uprava } from '#lib/program/uprava.ts';
 	import { DLZKY, suhrn, TEMY, TYPY, type Den, type Druh, type Jks, type Minuly, type Piesen, type Polozka, type Typ, type Zadanie } from '#lib/program/typy.ts';
 	import Modlitba from './Modlitba.svelte';
+	import KdeAKto from './KdeAKto.svelte';
+	import type { Vyber } from '#lib/spolocenstva.ts';
 
 	// program: the saved one being changed, nothing for a new one. action: the form action that saves it.
+	// kde: whose it is and where it is sung; stary: an old one that may stay without a community
 	// children: what stands under the save bar (taking the programme off)
 	type Ulozeny = { typ: Typ; den: Den; druh: Druh; dlzka: number; tema: string; meno: string; polozky: Polozka[] };
-	let { dnes, dni, minule, piesne, program = null, error = null, cancel, action, children }: {
-		dnes: string; dni: Den[]; minule: Minuly[]; piesne: Piesen[]; program?: Ulozeny | null; error?: string | null; cancel: string; action?: string; children?: Snippet } = $props();
+	let { dnes, dni, minule, piesne, program = null, error = null, cancel, action, kde, stary = false, children }: {
+		dnes: string; dni: Den[]; minule: Minuly[]; piesne: Piesen[]; program?: Ulozeny | null; error?: string | null; cancel: string; action?: string; kde: Vyber; stary?: boolean; children?: Snippet } = $props();
 
 	const kniha = $derived<Kniha>({ piesne, jks: jks as Jks[], minule });
 	const start = untrack(() => program);
@@ -274,6 +277,7 @@
 			<input id="meno" bind:value={meno} maxlength="120" autocomplete="off" placeholder={menoDna(typ, den)} />
 			<span class="help">Nepovinný, inak sa volá podľa dňa.</span>
 		</div>
+		<KdeAKto {kde} bez={stary} form="prg-form" />
 	</aside>
 	<main class="prg-main">
 		<div class="denh">
@@ -363,7 +367,7 @@
 			{/if}
 		{/if}
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
-		<form class="prg-act" method="POST" {action} bind:this={formular} use:enhance={() => { uklada = true; return async ({ update }) => { await update({ reset: false }); uklada = false; }; }}>
+		<form class="prg-act" id="prg-form" method="POST" {action} bind:this={formular} use:enhance={() => { uklada = true; return async ({ update }) => { await update({ reset: false }); uklada = false; }; }}>
 			<input type="hidden" name="program" value={obsah} />
 			{#if !neslavi}<button class="btn pri" disabled={uklada}>{uklada ? 'Ukladám…' : 'Uložiť program'}<kbd>Ctrl S</kbd></button>{/if}
 			<a class="btn" href={cancel}>Zrušiť</a>

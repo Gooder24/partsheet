@@ -3,12 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
+import { transposeContent } from '@partsheet/engine';
 import { programy } from './programStore.ts';
+import { songbookKeys } from './songbookKeys.ts';
+import { keyOf, stepsTo } from '#lib/key.ts';
+import type { ProgAkordy } from '#lib/akordy.ts';
 import { breakLine, draftSlides, parseSlides, stepsOf, textSteps } from '#lib/slides.ts';
 import { datum } from '#lib/program/den.ts';
 import { MODLITBY } from '#lib/program/modlitby.ts';
 import jks from '#lib/program/jks.json' with { type: 'json' };
-import { DEFAULT_LOOK, type Background, type Look, type Pos, type ProgSong, type Stav } from '#lib/premietanie.ts';
+import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
+import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
 
 // Premietanie keeps two files next to the database, which the sync rebuilds but never touches (as song-notes.json):
 // data/song-slides.json  { "<song id>": { text, by, at } }: the slides of a song once someone fixed them by hand;
@@ -53,7 +58,7 @@ export function saveSlides(songId: number, text: string | null, by: string) {
 // ---- screens ----
 
 type Screen = { code: string; name: string; owner: number | null; created: string; from: string | null; queue: number[]; pos: Pos;
-	blank: boolean; look: Look; rev: number; prog: number };
+	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null };
 type Role = 'platno' | 'ovladac';
 type Sub = { role: Role; send: (s: Stav) => void };
 
@@ -68,7 +73,7 @@ const MAX_QUEUE = 200;
 const screens = new Map<string, Screen>();
 const waitingSince = new Map<string, number>();
 const subs = new Map<string, Set<Sub>>();
-if (fs.existsSync(screensFile)) for (const s of JSON.parse(fs.readFileSync(screensFile, 'utf8')) as Screen[]) screens.set(s.code, { ...s, look: { ...DEFAULT_LOOK, ...s.look } });
+if (fs.existsSync(screensFile)) for (const s of JSON.parse(fs.readFileSync(screensFile, 'utf8')) as Screen[]) screens.set(s.code, { ...s, zariadenie: s.zariadenie ?? null, kniha: s.kniha ?? null, look: { ...DEFAULT_LOOK, ...s.look } });
 
 const persist = () => write(screensFile, [...screens.values()].filter((s) => s.owner !== null));
 export const cleanCode = (raw: string) => {
@@ -76,7 +81,8 @@ export const cleanCode = (raw: string) => {
 	return CODE.test(code) ? code : null;
 };
 
-const stavOf = (s: Screen): Stav => ({ name: s.name, claimed: s.owner !== null, rev: s.rev, prog: s.prog, from: s.from, queue: s.queue, pos: s.pos,
+const miestoOf = (code: string) => { const m = miestoPlatna(code); return m && { id: m.id, meno: m.meno }; };
+const stavOf = (s: Screen): Stav => ({ name: s.name, miesto: miestoOf(s.code), zariadenie: s.zariadenie, kniha: s.kniha, claimed: s.owner !== null, rev: s.rev, prog: s.prog, from: s.from, queue: s.queue, pos: s.pos,
 	blank: s.blank, look: s.look, outputs: [...(subs.get(s.code) ?? [])].filter((x) => x.role === 'platno').length });
 
 function tell(s: Screen) {
@@ -99,7 +105,7 @@ export function newScreen(): string {
 	}
 	let code = '';
 	do code = Array.from(crypto.randomBytes(6), (b) => ALPHABET[b % ALPHABET.length]).join(''); while (screens.has(code));
-	screens.set(code, { code, name: '', owner: null, created: now(), from: null, queue: [], pos: { song: -1, step: -1 }, blank: false, look: { ...DEFAULT_LOOK }, rev: 0, prog: 0 });
+	screens.set(code, { code, name: '', owner: null, created: now(), from: null, queue: [], pos: { song: -1, step: -1 }, blank: false, look: { ...DEFAULT_LOOK }, rev: 0, prog: 0, zariadenie: null, kniha: null });
 	waitingSince.set(code, Date.now());
 	return code;
 }
@@ -109,9 +115,10 @@ export const screenStav = (code: string): Stav | null => {
 	return s ? stavOf(s) : null;
 };
 
-/** The screens someone runs: their own, for an admin everyone's. */
+/** The screens someone runs: their own, for an admin everyone's; the ones of places are listed by their place. */
 export function screensOf(user: User) {
-	return [...screens.values()].filter((s) => s.owner !== null && (user.admin || s.owner === user.id))
+	const kdeSu = new Set([...screens.keys()].filter((code) => miestoPlatna(code)));
+	return [...screens.values()].filter((s) => s.owner !== null && !kdeSu.has(s.code) && (user.admin || s.owner === user.id))
 		.map((s) => ({ code: s.code, name: s.name, songs: s.queue.length, from: s.from, outputs: stavOf(s).outputs, mine: s.owner === user.id }))
 		.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
 }
@@ -130,6 +137,46 @@ export function claim(code: string, user: User, name: string): string | null {
 	return null;
 }
 
+// ---- the screen of a place ----
+
+/** The plátno of a place, made the first time someone needs it. It stays with the place whichever device projects. */
+export function platnoMiesta(miestoId: number, user: User): string | null {
+	const m = miesto(miestoId);
+	if (!m) return null;
+	if (m.platno && screens.has(m.platno)) return m.platno;
+	const code = newScreen(), s = screens.get(code)!;
+	Object.assign(s, { owner: user.id, name: m.meno });
+	waitingSince.delete(code);
+	nastavPlatno(miestoId, code);
+	// the nearest programme or the newest songbook of the place is there from the start, else one its people carry along
+	const tu = new Set(spevnikyKde({ miesto: miestoId }).map((b) => b.id)), smie = new Set(spevnikyPlatna(miestoId)), knihy = songbooksToLoad();
+	const prvy = knihy.find((b) => tu.has(b.id)) ?? knihy.find((b) => smie.has(b.id));
+	changed(s);
+	if (prvy) spevnikZmeneny(prvy.id);
+	return code;
+}
+/** What the place's page says about its projector. */
+export function premietacMiesta(miestoId: number) {
+	const m = miesto(miestoId), s = m?.platno ? screens.get(m.platno) : undefined;
+	return s ? { kod: s.code, zariadenie: s.zariadenie, outputs: stavOf(s).outputs, from: s.from, piesni: s.queue.length } : null;
+}
+/** A screen that shows a code (/platno) becomes the projector of a place: its page goes over to the place's plátno. */
+export function dajMiestu(code: string, miestoId: number, user: User): string | null {
+	const s = screens.get(code), to = s?.owner === null ? platnoMiesta(miestoId, user) : null;
+	if (!s || !to) return 'Obrazovka s takým kódom teraz nečaká. Pozri, či je na nej otvorená stránka /platno, a opíš kód z nej.';
+	for (const sub of subs.get(code) ?? []) sub.send({ ...stavOf(s), presun: to, rev: s.rev + 1 });
+	screens.delete(code);
+	waitingSince.delete(code);
+	subs.delete(code);
+	return null;
+}
+/** The place has another name, or is no more: its plátno follows. */
+export function miestoZmenene(code: string | null, meno: string | null) {
+	const s = code ? screens.get(code) : undefined;
+	if (!s) return;
+	if (meno) { s.name = meno; changed(s); } else zabudni(s);
+}
+
 /** Whether this user may let the screen go: whoever took it over, or an admin. */
 export const ownsScreen = (code: string, user: User) => {
 	const s = screens.get(code);
@@ -139,14 +186,19 @@ export const ownsScreen = (code: string, user: User) => {
 /** Lets a screen go: it shows a new code again and its program is forgotten. */
 export function removeScreen(code: string, user: User): boolean {
 	const s = screens.get(code);
-	if (!s || !ownsScreen(code, user)) return false;
+	// the plátno of a place goes only with the place
+	if (!s || miestoPlatna(code) || !ownsScreen(code, user)) return false;
+	zabudni(s);
+	return true;
+}
+function zabudni(s: Screen) {
+	const { code } = s;
 	screens.delete(code);
 	persist();
 	dropBackgrounds(code);
 	// the pages still open on it hear that it is gone
 	for (const sub of subs.get(code) ?? []) sub.send({ ...stavOf(s), claimed: false, name: '', rev: s.rev + 1 });
 	subs.delete(code);
-	return true;
 }
 
 /** Watches a screen: `send` gets what it shows now and every change, until the returned function is called. */
@@ -188,7 +240,7 @@ export function programOf(code: string): { prog: number; songs: ProgSong[] } | n
 	return { prog: s.prog, songs: songsOf(s) };
 }
 
-function songsOf(s: Screen): ProgSong[] {
+function songsOf(s: Pick<Screen, 'queue' | 'owner'>): ProgSong[] {
 	if (!s.queue.length) return [];
 	const owner = s.owner === null ? null : one<{ id: number; is_admin: number }>('SELECT id, is_admin FROM users WHERE id = ?', s.owner);
 	const rows = new Map(all<{ id: number; title: string; artist: string | null; content: string; public: number; owner_id: number | null }>(
@@ -205,6 +257,72 @@ function songsOf(s: Screen): ProgSong[] {
 	});
 }
 
+/** The songs of a public songbook in the order they are projected in; null when there is no such songbook. */
+function poradie(id: number): { name: string; ids: number[] } | null {
+	const b = one<{ name: string; songs: string }>('SELECT name, songs FROM songbooks WHERE id = ? AND public = 1', id);
+	if (!b) return null;
+	const p = programy().get(id);
+	// a programme goes as it was put together; of a songbook each song once, in its order, as its own page walks it
+	const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + MODLITBY[x.modlitba]?.cislo)] : x.id ? [x.id] : []))
+		: [...new Set(b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1])))];
+	const known = exists(ids);
+	return { name: b.name, ids: ids.filter((x) => known.has(x)).slice(0, MAX_QUEUE) };
+}
+const exists = (ids: number[]) => new Set([...ids.filter((id) => HYMNS.has(id) || PRAYERS.has(id)),
+	...(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : [])]);
+
+// the song on the screen stays the song on the screen when the program around it changes
+function requeue(s: Screen, ids: number[], from: string | null) {
+	const at = kde(ids, kopia(s.queue, s.pos.song), s.pos.song);
+	s.queue = ids.slice(0, MAX_QUEUE);
+	s.from = from;
+	s.pos = at >= 0 ? { song: at, step: s.pos.step } : { song: s.queue.length ? 0 : -1, step: -1 };
+}
+
+/**
+ * A songbook or a programme was saved: every plátno loaded with it takes the new order and stays on the song it
+ * shows, and the empty plátno of its place is loaded with it.
+ */
+export function spevnikZmeneny(id: number) {
+	const b = poradie(id);
+	if (!b) return;
+	for (const s of screens.values()) {
+		const m = s.queue.length ? null : miestoPlatna(s.code);
+		if (s.kniha !== id && !(m && b.ids.length && spevnikyPlatna(m.id).includes(id))) continue;
+		s.kniha = id;
+		requeue(s, b.ids, b.name);
+		changed(s, true);
+	}
+}
+
+/** Everything the plátno of a place can show without the server: its songbooks in their order and their slides. */
+export function zasobaOf(code: string): Zasoba | null {
+	const s = screens.get(code), m = miestoPlatna(code);
+	if (!s || !m) return null;
+	const smie = new Set(spevnikyPlatna(m.id));
+	const knihy = songbooksToLoad().filter((b) => smie.has(b.id)).flatMap((b) => { const p = poradie(b.id); return p?.ids.length ? [{ id: b.id, name: b.name, kedy: b.kedy ?? null, ids: p.ids }] : []; });
+	// what is loaded now is there too, also when it came from a songbook of another place
+	if (s.kniha && s.queue.length && !knihy.some((k) => k.id === s.kniha)) knihy.unshift({ id: s.kniha, name: s.from ?? '', kedy: null, ids: s.queue });
+	const queue = [...new Set(knihy.flatMap((k) => k.ids))];
+	return { knihy, piesne: Object.fromEntries(songsOf({ queue, owner: s.owner }).map((p) => [p.id, p])) };
+}
+
+/** The songs of a screen's program with chords, each in the key its songbook plays it in: what the musicians see. */
+export function akordyOf(code: string): { prog: number; songs: ProgAkordy[] } | null {
+	const s = screens.get(code);
+	if (!s) return null;
+	const keys = s.kniha ? songbookKeys(s.kniha) : {};
+	const ids = s.queue.filter((id) => id > 0);
+	const rows = new Map((ids.length ? all<{ id: number; content: string; capo: number | null }>(`SELECT id, content, capo FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []).map((r) => [r.id, r]));
+	return { prog: s.prog, songs: songsOf(s).map((p) => {
+		const r = rows.get(p.id);
+		// a hymn, a prayer, and a song that is gone or private to someone else have only what is projected
+		if (!r || !p.steps.length) return { id: p.id, title: p.title, artist: p.artist, key: null, kapo: 0, content: p.steps.map((x) => x.lines.join('\n')).join('\n\n') };
+		const steps = keys[p.id] ? stepsTo(r.content, keys[p.id]) : null;
+		return { id: p.id, title: p.title, artist: p.artist, key: keyOf(r.content, steps ?? 0), kapo: steps ? 0 : (r.capo ?? 0), content: steps ? transposeContent(r.content, steps) : r.content };
+	}) };
+}
+
 /** A song or its slides changed: the screens that have it in their program fetch it again. */
 export function songChanged(songId: number) {
 	for (const s of screens.values()) if (s.queue.includes(songId)) changed(s, true);
@@ -214,12 +332,15 @@ const BACKGROUNDS = new Set<Background>(['cierna', 'obrazok', 'video', 'kamera']
 const VIDEO = /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i;
 
 export type Op =
-	| { op: 'set'; pos?: Pos; blank?: boolean }
-	| { op: 'book'; id: number }
+	/** `co` is the song the move was made in, `od` the device that made it when it projects at the place */
+	| { op: 'set'; pos?: Pos; co?: Kopia; blank?: boolean; od?: string }
+	| { op: 'book'; id: number; od?: string }
 	| { op: 'queue'; ids: number[] }
 	| { op: 'add'; id: number }
 	| { op: 'look'; bg?: Background; url?: string; tma?: number; pismo?: number }
-	| { op: 'name'; name: string };
+	| { op: 'name'; name: string }
+	/** `pred`: how many ms ago it was asked for, on a device that had no signal till now */
+	| { op: 'premietac'; id: string; meno: string; pred?: number };
 
 const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
 
@@ -232,15 +353,20 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 	const s = screens.get(code);
 	if (!s) return 'Také plátno nie je.';
 	const o = (raw ?? {}) as Record<string, unknown>;
+	// another device projects here since: what this one did meanwhile without a signal is not for its plátno
+	if (typeof o.od === 'string' && s.zariadenie && s.zariadenie.id !== o.od) return stavOf(s);
 	if (o.op === 'set') {
 		const pos = o.pos as Partial<Pos> | undefined;
 		if (pos) {
 			const song = int(pos.song);
 			const step = int(pos.step);
 			if (song === null || step === null) return 'Neplatné miesto v programe.';
+			const co = o.co as Partial<Kopia> | undefined;
+			const id = int(co?.id);
 			if (!s.queue.length) s.pos = { song: -1, step: -1 };
-			else {
-				const at = Math.min(Math.max(song, 0), s.queue.length - 1);
+			// the order can have changed since the move was made: it goes to its song, and nowhere when that is gone
+			else if (id === null || s.queue.includes(id)) {
+				const at = id === null ? Math.min(Math.max(song, 0), s.queue.length - 1) : kde(s.queue, { id, n: int(co?.n) ?? 0, z: int(co?.z) ?? 0 }, song);
 				s.pos = { song: at, step: Math.min(Math.max(step, -1), songsOf({ ...s, queue: [s.queue[at]] })[0].steps.length) };
 			}
 		}
@@ -248,27 +374,25 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		changed(s);
 		return stavOf(s);
 	}
-	if (!user) return 'Na toto sa treba prihlásiť.';
-	const exists = (ids: number[]) => new Set([...ids.filter((id) => HYMNS.has(id) || PRAYERS.has(id)),
-		...(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : [])]);
-	// the song on the screen stays the song on the screen when the program around it changes
-	const requeue = (ids: number[], from: string | null) => {
-		const current = s.queue[s.pos.song];
-		// a prayer or a song can be in the program twice: the one that is on is the nearest
-		const at = current === undefined ? -1 : ids.reduce((best, id, i) => (id === current && (best < 0 || Math.abs(i - s.pos.song) < Math.abs(best - s.pos.song)) ? i : best), -1);
-		s.queue = ids.slice(0, MAX_QUEUE);
-		s.from = from;
-		s.pos = at >= 0 ? { song: at, step: s.pos.step } : { song: s.queue.length ? 0 : -1, step: -1 };
-	};
+	if (o.op === 'premietac') {
+		// the device that projects at the place from now on; the code is enough, as for a clicker
+		const id = String(o.id ?? '');
+		if (s.owner === null || !/^[\w-]{8,60}$/.test(id)) return 'Neznáme zariadenie.';
+		const kedy = Date.now() - Math.max(0, Number(o.pred) || 0);
+		// another one was turned on here after this one, only this one could not say so sooner
+		if (s.zariadenie && s.zariadenie.id !== id && (s.zariadenie.kedy ?? 0) > kedy) return stavOf(s);
+		s.zariadenie = { id, meno: String(o.meno ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'zariadenie', kedy };
+		changed(s);
+		return stavOf(s);
+	}
+	// the tablet by the altar picks among the songbooks of its own place without signing in
+	const m = o.op === 'book' ? miestoPlatna(code) : null;
+	if (!user && !(m && spevnikyPlatna(m.id).includes(int(o.id) ?? 0))) return 'Na toto sa treba prihlásiť.';
 	if (o.op === 'book') {
-		const b = one<{ name: string; songs: string }>('SELECT name, songs FROM songbooks WHERE id = ? AND public = 1', int(o.id) ?? 0);
+		const b = poradie(int(o.id) ?? 0);
 		if (!b) return 'Taký spevník nemáme.';
-		const p = programy().get(int(o.id) ?? 0);
-		// a programme goes as it was put together; of a songbook each song once, in its order, as its own page walks it
-		const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + MODLITBY[x.modlitba]?.cislo)] : x.id ? [x.id] : []))
-			: [...new Set(b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1])))];
-		const known = exists(ids);
-		requeue(ids.filter((id) => known.has(id)), b.name);
+		requeue(s, b.ids, b.name);
+		s.kniha = int(o.id);
 		s.pos = { song: s.queue.length ? 0 : -1, step: -1 };
 		s.blank = false;
 		changed(s, true);
@@ -276,7 +400,8 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		const ids = Array.isArray(o.ids) ? o.ids.map(Number).filter((n) => Number.isInteger(n) && n !== 0) : null;
 		if (!ids) return 'Program neprišiel celý, skús to znova.';
 		const known = exists(ids);
-		requeue(ids.filter((id) => known.has(id)), s.from);
+		requeue(s, ids.filter((id) => known.has(id)), s.from);
+		s.kniha = null;
 		changed(s, true);
 	} else if (o.op === 'add') {
 		const id = int(o.id) ?? 0;
@@ -284,7 +409,8 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		// right after the song that is on now: that is where someone adds a song during the mass
 		const ids = s.queue.slice();
 		ids.splice(s.pos.song + 1, 0, id);
-		requeue(ids, s.from);
+		requeue(s, ids, s.from);
+		s.kniha = null;
 		changed(s, true);
 	} else if (o.op === 'look') {
 		const look = { ...s.look };

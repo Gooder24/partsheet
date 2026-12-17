@@ -8,6 +8,8 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
   Obrazovka si kód pamätá, po vypnutí a zapnutí je to isté plátno. Keď sa pri zapnutí nevie spojiť so serverom,
   skúša to sama, kým kód nedostane. Kto plátno pridal, ho aj pustí (Vzhľad a obrazovky, **Pustiť plátno**, po
   potvrdení): obrazovka potom ukáže nový kód a čaká na ďalšieho. Zrušiť v otázke nechá plátno aj program tak.
+- Plátno môže patriť **miestu** (kostol, klubovňa): potom ide s miestom, nie s jedným zariadením, a **Premietať** pri
+  jeho spevníku ide rovno naň (spolocenstva.md). Keď sú na plátne práve slová, iný program sa načíta až po potvrdení.
 - **Program** je rad piesní. Načíta sa zo spevníka (Program zo spevníka, alebo **Premietať** na stránke spevníka), dá
   sa v ňom meniť poradie, vyradiť pieseň a pridať pieseň z knižnice.
 - Pieseň je rad **dlaždíc**, jedna na každé stlačenie **Ďalej**, v poradí, ako sa spieva: opakovaný refrén či bridge

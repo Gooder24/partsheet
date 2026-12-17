@@ -9,12 +9,15 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import KdeAKto from './KdeAKto.svelte';
 	import { fold, termsOf } from '#lib/search.ts';
+	import type { Vyber } from '#lib/spolocenstva.ts';
 
 	// known: title and artist of the songs already in the songbook; the rest come with the search index.
 	// action: the form action that saves, when the page has more than one
 	// hidden: songs of the songbook that Partsheet does not have (other categories of the old site); they stay in it
-	let { book, known, error = null, cancel, action, hidden = 0 }: { book: EditedSongbook; known: Known; error?: string | null; cancel: string; action?: string; hidden?: number } = $props();
+	// kde: whose the songbook is and where it is sung (KdeAKto); bez: an old one that may stay without a community
+	let { book, known, error = null, cancel, action, hidden = 0, kde, bez = false }: { book: EditedSongbook; known: Known; error?: string | null; cancel: string; action?: string; hidden?: number; kde: Vyber; bez?: boolean } = $props();
 
 	const start = untrack(() => book);
 	let name = $state(start.name);
@@ -116,6 +119,7 @@
 	<div class="fields">
 		<label class="f"><span>Názov</span><input name="name" bind:value={name} required maxlength="120" autocomplete="off" onkeydown={noEnter} /></label>
 		<label class="f"><span>Popis</span><input name="description" bind:value={description} maxlength="500" autocomplete="off" onkeydown={noEnter} placeholder="na čo spevník je, napríklad Polnočná 2026" /></label>
+		<KdeAKto {kde} {bez} />
 		<div class="f find">
 			<label for="book-find">Pridať pieseň</label>
 			<input id="book-find" type="search" bind:value={q} autocomplete="off" placeholder="názov, interpret alebo slová z textu"

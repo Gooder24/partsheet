@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
+	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
+	import KdePatri from '#lib/components/KdePatri.svelte';
 	import ProgramView from '#lib/components/ProgramView.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
 	import { bookList, rememberList, unique } from '#lib/songList.ts';
@@ -19,26 +21,19 @@
 
 <Header mode="manager" list />
 <div class="shell">
-	<aside class="lists">
-		<h2>Spevníky</h2>
-		<p class="when">Zbor Mustangy</p>
-		<ul class="list flat">
-			<li><a class="t" href="/manager">Prehľad</a><span class="c"></span></li>
-			<li aria-current="page"><span class="t">{book.name}</span><span class="c">{songs.length}</span></li>
-			<li><a class="t" href="/premietanie">Premietanie</a><span class="c"></span></li>
-		</ul>
-	</aside>
+	<SpevnikyNav kniha={{ meno: book.name, piesni: songs.length }} />
 	<main class:prg-main={!!data.program}>
 		{#if data.program}
-			<ProgramView program={data.program} editable={data.editable} />
+			<ProgramView program={data.program} editable={data.editable} kam={data.kam} />
 		{:else}
 			<h2>{book.name}</h2>
 			<p class="when">{[book.description, `${songs.length} ${n(songs.length)}`, book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
+			<KdePatri kam={data.kam} />
 			{#if songs.length || data.editable}
 				<p class="print">
 					{#if data.editable}<a class="btn sm" href="/manager/{book.id}/upravit">Upraviť spevník</a>{/if}
 					{#if songs.length}<a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a>{/if}
-					{#if songs.length}<a class="btn sm" href="/premietanie?spevnik={book.id}">Premietať</a>{/if}
+					{#if songs.length}<a class="btn sm" href="/premietanie?spevnik={book.id}">Premietať{data.kam?.miesto ? `: ${data.kam.miesto.meno}` : ''}</a>{/if}
 				</p>
 			{/if}
 			{#each book.chapters as c}
@@ -52,3 +47,5 @@
 		{/if}
 	</main>
 </div>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

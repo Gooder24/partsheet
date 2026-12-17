@@ -9,11 +9,11 @@
 <svelte:head><title>Upraviť {data.program.name}, Partsheet</title></svelte:head>
 
 <Header mode="manager" />
-<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} program={data.program} error={form?.error} cancel="/manager/{data.program.id}" action="?/ulozit">
-	<form class="prg-prec" method="POST" action="?/odstranit"
+<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} program={data.program} error={form?.error} cancel="/manager/{data.program.id}" action="?/ulozit" kde={data.kde} stary={data.bez}>
+	{#if data.odstrani}<form class="prg-prec" method="POST" action="?/odstranit"
 		onsubmit={(e) => { if (!confirm(`Odstrániť program ${data.program.name}? Piesne v Partsheete ostanú.`)) e.preventDefault(); }}>
 		<button class="btn">Odstrániť program</button>
-	</form>
+	</form>{/if}
 </ProgramEditor>
 
 <!-- avoid-ai-design-ignore-file: K7 — :focus-visible is global in lib/ds/app.css -->

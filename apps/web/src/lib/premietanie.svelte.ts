@@ -1,12 +1,42 @@
 // One live connection to a plátno, for the screen's page and for the controller. Moves are made here first and
 // sent after: a press of Ďalej shows at once, and a screen without a network keeps going through the program it
 // holds (the clicker by the projector). What was pressed meanwhile is sent when the server answers again.
-import { nextPos, prevPos, type Pos, type ProgSong, type Stav } from './premietanie.ts';
+import { kde, kopia, nextPos, prevPos, type Kopia, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from './premietanie.ts';
 
-type Move = { pos?: Pos; blank?: boolean };
-type Kept = { stav: Stav; program: ProgSong[]; prog: number };
+// `co` is the song of `pos`, which finds it again when the order changed meanwhile; `kniha` is a songbook picked on
+// the screen itself; `kedy` says since when the move waits
+type Move = { pos?: Pos; co?: Kopia; blank?: boolean; kniha?: number; kedy?: number };
+type Kept = { stav: Stav; program: ProgSong[]; prog: number; unsent?: Move | null };
+// a move kept over a reload is sent only while the same Mass can still be on, not at the next one
+const STILL_ON = 3 * 60 * 60 * 1000;
+// everything the place's plátno can show, in a cache the worker's updates leave alone (service-worker/index.ts)
+export const PLATNA = 'platna';
 
-export function connect(kod: string, role: 'platno' | 'ovladac') {
+// ---- which device this is ----
+
+const ZARIADENIE = 'partsheet.zariadenie', PREMIETAC = 'partsheet.premietac', PREVZIAT = 'partsheet.prevziat';
+const citaj = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const pis = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* no storage: this once */ } };
+/** This browser, the same one every time it opens the page. */
+export function toto(): Zariadenie {
+	let id = citaj(ZARIADENIE);
+	if (!id) pis(ZARIADENIE, (id = Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('')));
+	const ua = navigator.userAgent;
+	// an iPad says it is a Mac, only its screen can be touched
+	const meno = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'mobil s Androidom' : 'tablet s Androidom')
+		: /CrOS/.test(ua) ? 'Chromebook' : /Windows/.test(ua) ? 'počítač s Windowsom' : /Macintosh/.test(ua) ? 'Mac' : 'počítač s Linuxom';
+	return { id, meno };
+}
+/** Whether this device projects at the plátno; remembered until another place's plátno takes it. */
+export const premietam = (kod: string) => citaj(PREMIETAC) === kod;
+export const budemPremietat = (kod: string | null) => pis(PREMIETAC, kod);
+/** Since when this device wants the plátno and has not told the server yet (no signal); null when it has nothing to say. */
+export const chcemOd = (kod: string) => { const [k, t] = (citaj(PREVZIAT) ?? '').split(' '); return k === kod ? Number(t) || null : null; };
+export const chcem = (kod: string, od: number | null) => pis(PREVZIAT, od === null ? null : `${kod} ${od}`);
+
+/** `od`: this device when it projects at the place, so that its moves end when another one took the place over; null
+ *  while it is still to become the projector, the moves wait for that. */
+export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od: () => string | null | undefined = () => undefined) {
 	const KEY = `partsheet.platno.${kod}`;
 	let stav = $state<Stav | null>(null);
 	let program = $state<ProgSong[]>([]);
@@ -21,11 +51,18 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 	let sending = false;
 	let source: EventSource | null = null;
 	let retry: ReturnType<typeof setInterval> | undefined;
+	let zasoba = $state.raw<Zasoba | null>(null);
+	let stiahnute = $state<string | null>(null);
+	let sklad: ReturnType<typeof setInterval> | undefined;
+	// the songbooks of the place were stored since the server last answered again
+	let cerstva = false;
+	// songs of the program that have not come yet
+	let cakaju = new Set<number>();
 
 	// the screen remembers its program and its place across a reload without a network; a controller needs the server anyway
 	const keep = () => {
 		if (role !== 'platno' || !stav) return;
-		try { localStorage.setItem(KEY, JSON.stringify({ stav, program, prog } satisfies Kept)); } catch { /* no storage: nothing kept */ }
+		try { localStorage.setItem(KEY, JSON.stringify({ stav, program, prog, unsent } satisfies Kept)); } catch { /* no storage: nothing kept */ }
 	};
 
 	async function loadProgram() {
@@ -34,42 +71,122 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 			if (res.status === 404) { gone = true; close(); return; }
 			if (!res.ok) return;
 			const body: { prog: number; songs: ProgSong[] } = await res.json();
+			// a songbook was picked here meanwhile: this is the one before it
+			if (unsent?.kniha) return;
 			program = body.songs;
 			prog = body.prog;
+			cakaju = new Set();
 			keep();
 		} catch { /* no network: the program held here goes on */ }
 	}
 
+	// everything the place has, so the next Mass can be picked and projected in a church without a signal
+	async function loadZasoba() {
+		const path = `/platno/${kod}/zasoba.json`;
+		const cache = await globalThis.caches?.open(PLATNA).catch(() => null);
+		if (!zasoba) {
+			const kept = await cache?.match(path);
+			if (kept) [zasoba, stiahnute] = [await kept.json(), kept.headers.get('date')];
+		}
+		try {
+			const res = await fetch(path, { cache: 'no-store' });
+			if (!res.ok) return;
+			const copy = new Response(await res.clone().text(), { headers: { 'content-type': 'application/json', date: new Date().toUTCString() } });
+			zasoba = await res.json();
+			cerstva = true;
+			await cache?.put(path, copy);
+			if (cache) stiahnute = new Date().toUTCString();
+		} catch { /* no network: the copy stays */ }
+	}
+
+	// a move that waited this long belongs to a Mass that is over
+	const zahodStare = () => { if (unsent && Date.now() - (unsent.kedy ?? 0) > STILL_ON) unsent = null; };
+
 	function take(s: Stav) {
 		if (stav && s.rev < stav.rev) return;
+		zahodStare();
+		// a songbook picked here waits to be sent: until then the screen goes by it, not by what the server has
+		if (unsent?.kniha && stav) {
+			stav = { ...s, kniha: stav.kniha, from: stav.from, queue: stav.queue, pos: stav.pos, blank: stav.blank };
+			return keep();
+		}
 		// someone let the screen go while this page was open on it: its code is no more
 		if (stav?.claimed && !s.claimed) { gone = true; close(); return; }
 		// what was pressed here and not sent yet stays on top of what the server remembers
-		stav = unsent ? { ...s, pos: unsent.pos ?? s.pos, blank: unsent.blank ?? s.blank } : s;
-		if (s.prog !== prog) void loadProgram();
+		let pos = s.pos;
+		if (unsent?.pos) {
+			const song = unsent.co ? kde(s.queue, unsent.co, unsent.pos.song) : unsent.pos.song;
+			if (song >= 0) pos = { song, step: unsent.pos.step };
+		}
+		stav = unsent ? { ...s, pos, blank: unsent.blank ?? s.blank } : s;
+		if (s.prog !== prog) {
+			// the songs held here go into the new order at once: a place in it must not show another song until they come
+			const mam = new Map([...Object.values(zasoba?.piesne ?? {}), ...program].map((p) => [p.id, p]));
+			const teraz = s.queue[pos.song];
+			if (teraz === undefined || mam.has(teraz)) {
+				program = s.queue.map((id) => mam.get(id) ?? { id, title: '', artist: null, steps: [], drafted: false, problems: [] });
+				cakaju = new Set(s.queue.filter((id) => !mam.has(id)));
+			}
+			void loadProgram();
+			if (role === 'platno' && s.miesto) void loadZasoba();
+		}
 		keep();
 	}
 
 	async function flush() {
-		if (sending || !unsent) return;
+		zahodStare();
+		const kto = od();
+		if (sending || !unsent || kto === null) return;
 		sending = true;
 		const sent = unsent;
+		const post = (op: object) => fetch(`/platno/${kod}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
 		try {
-			const res = await fetch(`/platno/${kod}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'set', ...sent }) });
+			if (sent.kniha) {
+				const res = await post({ op: 'book', id: sent.kniha, od: kto });
+				if (res.status === 404) { gone = true; close(); return; }
+				if (res.status >= 500) throw new Error(String(res.status));
+				// loaded, or no longer to be had: either way only the place in it is left to send
+				if (unsent?.kniha === sent.kniha) unsent = res.ok ? { ...unsent, kniha: undefined } : null;
+				const now = res.ok ? res : await fetch(`/platno/${kod}/stav?raz`, { cache: 'no-store' });
+				if (now.ok) take(await now.json());
+				return;
+			}
+			const res = await post({ op: 'set', pos: sent.pos, co: sent.co, blank: sent.blank, od: kto });
 			if (res.status === 404) { gone = true; close(); return; }
 			if (!res.ok) throw new Error(String(res.status));
 			if (unsent === sent) unsent = null;
 			take(await res.json());
-		} catch { /* sent again when the stream opens or the timer fires */ } finally {
+		} catch (e) {
+			// sent again when the stream opens or the timer fires; a stream that only looks open is found out here
+			// (fetch throws a TypeError when the server was not reached at all)
+			if (online && e instanceof TypeError) listen();
+		} finally {
 			sending = false;
+			if (unsent && unsent !== sent) void flush();
 		}
-		if (unsent && unsent !== sent) void flush();
 	}
 
 	function move(m: Move) {
 		if (!stav) return;
 		stav = { ...stav, ...m };
-		unsent = { ...unsent, ...m };
+		unsent = { ...unsent, ...m, ...(m.pos && { co: kopia(stav.queue, m.pos.song) }), kedy: Date.now() };
+		keep();
+		void flush();
+	}
+
+	// without its slides a song would be left by one press; they are on the way while the server answers
+	const mamSlajdy = (s: Stav) => !online || !s.queue.length || (program.length > 0 && !cakaju.has(s.queue[s.pos.song]));
+
+	/** Loads a songbook of the place on the screen itself, also without a network. */
+	function pick(id: number) {
+		const k = zasoba?.knihy.find((x) => x.id === id);
+		if (!k || !stav) return;
+		program = k.ids.flatMap((x) => zasoba!.piesne[x] ?? []);
+		prog = -1;
+		cakaju = new Set();
+		const pos = { song: program.length ? 0 : -1, step: -1 };
+		stav = { ...stav, kniha: id, from: k.name, queue: program.map((p) => p.id), pos, blank: false };
+		unsent = { kniha: id, pos, co: kopia(stav.queue, 0), blank: false, kedy: Date.now() };
 		keep();
 		void flush();
 	}
@@ -99,9 +216,28 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 					stav = kept.stav;
 					program = kept.program;
 					prog = kept.prog;
+					unsent = kept.unsent ?? null;
+					zahodStare();
 				}
 			} catch { /* a broken copy: wait for the server */ }
+			void loadZasoba();
+			sklad = setInterval(() => void loadZasoba(), 10 * 60 * 1000);
 		}
+		listen();
+		retry = setInterval(() => {
+			// after an error page (the server restarts, the tunnel is down) the browser gives up for good
+			if (source?.readyState === EventSource.CLOSED) listen();
+			void flush();
+			// the songs of this program did not come the first time
+			if (online && stav && stav.prog !== prog) void loadProgram();
+		}, 3000);
+		addEventListener('online', listen);
+		addEventListener('offline', listen);
+		document.addEventListener('visibilitychange', woke);
+	}
+	function listen() {
+		source?.close();
+		cerstva = false;
 		source = new EventSource(`/platno/${kod}/stav?ako=${role}`);
 		source.addEventListener('stav', (e) => {
 			online = true;
@@ -110,18 +246,25 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 		source.onopen = () => {
 			online = true;
 			void flush();
+			// the signal is back: the place can have other songbooks by now
+			if (role === 'platno' && !cerstva) void loadZasoba();
 		};
 		// the browser connects again by itself; a screen that is gone answers 404 for good, which only a request shows
 		source.onerror = () => {
-			online = false;
+			online = cerstva = false;
 			void loadProgram();
 		};
-		retry = setInterval(() => void flush(), 3000);
 	}
+	// a tablet that slept has a stream that only looks open
+	const woke = () => { if (document.visibilityState === 'visible') listen(); };
 	function close() {
 		source?.close();
 		source = null;
 		clearInterval(retry);
+		clearInterval(sklad);
+		removeEventListener('online', listen);
+		removeEventListener('offline', listen);
+		document.removeEventListener('visibilitychange', woke);
 		online = false;
 	}
 
@@ -131,13 +274,19 @@ export function connect(kod: string, role: 'platno' | 'ovladac') {
 		get online() { return online; },
 		get gone() { return gone; },
 		get error() { return error; },
+		/** the songbooks of the place and when they were stored here, null while they are not */
+		get zasoba() { return zasoba; },
+		get stiahnute() { return stiahnute; },
+		pick,
 		open,
 		close,
 		go: (pos: Pos) => move({ pos, blank: false }),
-		next: () => stav && move({ pos: nextPos(program, stav.pos), blank: false }),
-		prev: () => stav && move({ pos: prevPos(program, stav.pos), blank: false }),
+		next: () => stav && mamSlajdy(stav) && move({ pos: nextPos(program, stav.pos), blank: false }),
+		prev: () => stav && mamSlajdy(stav) && move({ pos: prevPos(program, stav.pos), blank: false }),
 		blank: (on: boolean) => move({ blank: on }),
 		ask,
+		/** sends the moves that waited */
+		posli: () => void flush(),
 		forget: () => { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }
 	};
 }

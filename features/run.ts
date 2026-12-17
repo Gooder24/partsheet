@@ -29,7 +29,7 @@ const db = path.join(dir, 'features.sqlite');
 const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db.mjs'), db], { stdio: 'inherit' });
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
-d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07')");
+d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07'), ('druhy', 'Druhý človek', '', '2026-12-17')");
 // kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video)
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
@@ -109,12 +109,23 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		{ miesto: 'pridane1', nazov: 'Pieseň', druh: 'jks', id: -317, t: 'Ctíme túto Sviatosť slávnu', a: 'JKS 317', min: 4 }
 	] } }));
 }
+// a songbook and a programme need a community: tester has one, so the editors have it picked (program.spec.ts); the
+// songbooks made above stay without a place
+{
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	fs.writeFileSync(path.join(dir, 'spolocenstva.json'), JSON.stringify({
+		spolocenstva: [{ id: 1, meno: 'Zbor na skúšku', popis: '', clenovia: [{ id: tester, spravca: true }], pozvanka: 'skusobnapozvanka', vytvoril: tester, kedy: '2026-12-17 10:00:00' }],
+		miesta: [], spevniky: { 9902: { spolocenstvo: 1, miesto: null } }
+	}));
+}
 d.close();
-// a session for tester, signed with this database's secret as lib/server/auth.ts signs one
+// sessions for tester and for another person, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);
 fs.writeFileSync(path.join(dir, 'session-secret'), secret.toString('hex'), { mode: 0o600 });
-const payload = `${Buffer.from('tester').toString('base64url')}.${Math.floor(Date.now() / 1000) + 3600}`;
-const cookie = `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('base64url')}`;
+const session = (username: string) => {
+	const payload = `${Buffer.from(username).toString('base64url')}.${Math.floor(Date.now() / 1000) + 3600}`;
+	return `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('base64url')}`;
+};
 
 const port = await new Promise<number>((resolve) => {
 	const s = net.createServer().listen(0, '127.0.0.1', () => {
@@ -137,7 +148,7 @@ try {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 	for (const spec of specs) {
-		const r = spawnSync(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: cookie, PS_OUT: out } });
+		const r = spawnSync(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } });
 		console.log(`${r.status === 0 ? 'ok  ' : 'FAIL'} ${spec}`);
 		if (r.status !== 0) failed++;
 	}

@@ -1,11 +1,13 @@
 <script lang="ts">
+	import KdePatri from './KdePatri.svelte';
+	import type { Kam } from '#lib/spolocenstva.ts';
 	import '#lib/ds/program.css';
 	import { denTyzdna, datum, FARBY } from '#lib/program/den.ts';
 	import { suhrn, TYPY, type Den, type Polozka, type Typ } from '#lib/program/typy.ts';
 	import Modlitba from './Modlitba.svelte';
 
 	// a saved programme on its page: every place in its order, a song opens with the keys of this programme
-	let { program, editable }: { program: { id: number; name: string; typ: Typ; den: Den; polozky: Polozka[]; owner: string | null }; editable: boolean } = $props();
+	let { program, editable, kam = null }: { program: { id: number; name: string; typ: Typ; den: Den; polozky: Polozka[]; owner: string | null }; editable: boolean; kam?: Kam } = $props();
 	const piesne = $derived(program.polozky.some((x) => x.druh === 'piesen'));
 	const premietat = $derived(piesne || program.polozky.some((x) => x.druh === 'jks' || x.druh === 'modlitba'));
 </script>
@@ -17,13 +19,14 @@
 		<p class="when">{[!program.name.startsWith(TYPY[program.typ]) && TYPY[program.typ], `${denTyzdna(program.den.d)} ${datum(program.den.d)}`, program.name !== program.den.nazov && program.den.nazov, suhrn(program.polozky, program.typ), program.owner && `spravuje ${program.owner}`].filter(Boolean).join(' · ')}</p>
 	</div>
 </div>
+<KdePatri {kam} />
 {#if editable || premietat}
 	<p class="print">
 		{#if editable}<a class="btn sm" href="/manager/{program.id}/program">Upraviť program</a>{/if}
 		{#if premietat}
 			<a class="btn sm" href="/manager/{program.id}/tlac?mod=lyrics">Texty na tlač</a>
 			<a class="btn sm" href="/manager/{program.id}/tlac?mod=chords">Akordy na tlač</a>
-			<a class="btn sm" href="/premietanie?spevnik={program.id}">Premietať</a>
+			<a class="btn sm" href="/premietanie?spevnik={program.id}">Premietať{kam?.miesto ? `: ${kam.miesto.meno}` : ''}</a>
 		{/if}
 	</p>
 {/if}

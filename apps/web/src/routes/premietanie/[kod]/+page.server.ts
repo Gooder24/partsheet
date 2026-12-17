@@ -11,7 +11,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 	if (!kod || !stav?.claimed) redirect(303, '/premietanie');
 	// one address for a screen, however its code was typed
 	if (kod !== params.kod) redirect(307, `/premietanie/${kod}${url.search}`);
-	return { kod, name: stav.name, own: ownsScreen(kod, locals.user), books: songbooksToLoad(), book: Number(url.searchParams.get('spevnik')) || null, host: url.host };
+	return { kod, name: stav.name, own: !stav.miesto && ownsScreen(kod, locals.user), books: songbooksToLoad(), book: Number(url.searchParams.get('spevnik')) || null, host: url.host };
 };
 
 export const actions: Actions = {

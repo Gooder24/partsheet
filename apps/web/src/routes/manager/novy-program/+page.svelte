@@ -9,4 +9,4 @@
 <svelte:head><title>Nová omša alebo chvály, Partsheet</title></svelte:head>
 
 <Header mode="manager" />
-<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} error={form?.error} cancel="/manager" />
+<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} error={form?.error} cancel="/manager" kde={data.kde} />

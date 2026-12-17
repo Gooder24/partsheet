@@ -1,8 +1,10 @@
 <script lang="ts">
 	import '#lib/ds/program.css';
 	import Header from '#lib/components/Header.svelte';
+	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { datum, FARBY } from '#lib/program/den.ts';
+	import { PRENOSNY } from '#lib/spolocenstva.ts';
 	import { TYPY } from '#lib/program/typy.ts';
 	import Lock from '~icons/iconoven/lock';
 	import { page } from '$app/state';
@@ -20,15 +22,9 @@
 
 <Header mode="manager" list />
 <div class="shell">
-	<aside class="lists">
-		<h2>Spevníky</h2>
-		<p class="when">Zbor Mustangy</p>
-		<ul class="list flat">
-			<li aria-current="page"><span class="t">Prehľad</span><span class="c"></span></li>
-			<li><a class="t" href="/premietanie">Premietanie</a><span class="c"></span></li>
-		</ul>
+	<SpevnikyNav teraz="/manager">
 		<p class="note">Rebríček, wishlist a nastavenia sú zatiaľ v <a class="lnk" href={OLD}>starom manažéri</a>. Spevník, ktorý založíš alebo zmeníš tu, sa tam neprenesie.</p>
-	</aside>
+	</SpevnikyNav>
 	<main>
 		<h1 class="page">Prehľad</h1>
 		{#if page.data.user}<p class="add"><a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a> <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
@@ -41,7 +37,7 @@
 					<tbody>
 						{#each programy as p (p.id)}
 							<tr>
-								<td class="nm"><a href="/manager/{p.id}"><i class="farba" style:--lit={FARBY[p.farba] ?? '#FFFFFF'} title={p.farba}></i><b>{p.name}</b></a>{#if !p.name.startsWith(TYPY[p.typ])}<span>{TYPY[p.typ]}</span>{/if}</td>
+								<td class="nm"><a href="/manager/{p.id}"><i class="farba" style:--lit={FARBY[p.farba] ?? '#FFFFFF'} title={p.farba}></i><b>{p.name}</b></a>{#if !p.name.startsWith(TYPY[p.typ])}<span>{TYPY[p.typ]}</span>{/if}{#if p.kam}<span>{p.kam.miesto?.meno ?? PRENOSNY}</span>{/if}</td>
 								<td class="num">{datum(p.d)}</td>
 								<td class="wide">{p.obsah}</td>
 							</tr>
@@ -57,7 +53,7 @@
 					<tbody>
 						{#each data.books as b (b.id)}
 							<tr>
-								<td class="nm"><a href="/manager/{b.id}"><b>{b.name}</b></a><span>{b.description.replace(/\s+/g, ' ')}</span></td>
+								<td class="nm"><a href="/manager/{b.id}"><b>{b.name}</b></a><span>{b.description.replace(/\s+/g, ' ')}</span>{#if b.kam}<span>{b.kam.spolocenstvo.meno}, {b.kam.miesto?.meno ?? PRENOSNY}</span>{/if}</td>
 								<td class="num r">{b.song_count}</td>
 								<td class="num r wide">{b.chapters}</td>
 								<td class="v">{#if !b.public}<span title="len pre skupinu"><Lock width="17" height="17" aria-label="len pre skupinu" /></span>{/if}</td>

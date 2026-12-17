@@ -6,7 +6,10 @@ import type { RequestHandler } from './$types';
 // What a plátno shows, live: a stream of its state (text/event-stream) for the screen's own page and for every
 // controller, and POST for a move. The stream sends the whole state at once and again after every change.
 export const GET: RequestHandler = ({ params, url }) => {
-	if (!screenStav(params.kod)) error(404, 'Také plátno nie je.');
+	const teraz = screenStav(params.kod);
+	if (!teraz) error(404, 'Také plátno nie je.');
+	// ?raz: the state as it is now, without a stream
+	if (url.searchParams.has('raz')) return json(teraz, { headers: { 'cache-control': 'no-store' } });
 	const enc = new TextEncoder();
 	let off: (() => void) | null = null;
 	let beat: ReturnType<typeof setInterval> | undefined;
@@ -21,7 +24,7 @@ export const GET: RequestHandler = ({ params, url }) => {
 				// the page went away between two messages
 				try { controller.enqueue(enc.encode(chunk)); } catch { stop(); }
 			};
-			off = subscribe(params.kod, url.searchParams.get('ako') === 'ovladac' ? 'ovladac' : 'platno', (s: Stav) => push(`event: stav\ndata: ${JSON.stringify(s)}\n\n`));
+			off = subscribe(params.kod, /^(ovladac|hudobnik)$/.test(url.searchParams.get('ako') ?? '') ? 'ovladac' : 'platno', (s: Stav) => push(`event: stav\ndata: ${JSON.stringify(s)}\n\n`));
 			if (!off) return controller.close();
 			// a proxy drops a stream that says nothing; a comment line keeps it open
 			beat = setInterval(() => push(': tu\n\n'), 20_000);

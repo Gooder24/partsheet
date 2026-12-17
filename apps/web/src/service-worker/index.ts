@@ -10,6 +10,11 @@ import { version } from '$app/env';
 const SHELL = `shell-${version}`;
 // pages hold the data format of this build, so they go with it; a new build downloads the songbook again
 const PAGES = `pages-${version}`;
+// what the plátno of a place projects without a signal (its songbooks, its background picture): data of no one build,
+// so a new build leaves it (lib/premietanie.svelte.ts keeps it)
+const PLATNA = 'platna';
+// the pages of a plátno that a tablet or the box by the projector starts from; they survive a cleaning of the download
+const PLATNO = /^\/platno(\/[A-Z0-9]{6}(\/hudobnik)?)?(\/__data\.json)?$/;
 // a slow network waits this long before a kept copy is shown instead
 const PATIENCE = 4000;
 // after the network failed or ran out of patience, pages come from the phone at once for this long: the start
@@ -38,17 +43,34 @@ const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isOthe
 /** Cache key of a page or its data: SvelteKit's own query parameters vary per navigation, the data does not. */
 function keyOf(input: string | URL) {
 	const url = new URL(input, self.location.origin);
-	for (const k of [...url.searchParams.keys()]) if (k.startsWith('x-sveltekit-')) url.searchParams.delete(k);
+	// and a plátno is the same page whatever it was opened with (?premietac, ?ako)
+	for (const k of [...url.searchParams.keys()]) if (k.startsWith('x-sveltekit-') || PLATNO.test(url.pathname)) url.searchParams.delete(k);
 	return url.pathname + url.search;
 }
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(SHELL).then((c) => c.addAll([...precached])).then(() => self.skipWaiting()));
+	event.waitUntil(caches.open(SHELL).then((c) => c.addAll([...precached])).then(movePlatna).then(() => self.skipWaiting()));
 });
+
+/** The plátno pages kept with the build before, fetched again for this one: a tablet that met a new build at home still
+ *  starts in a church without a signal. One that cannot be fetched now stops the install, the old build goes on. */
+async function movePlatna() {
+	const now = await caches.open(PAGES);
+	for (const key of await caches.keys()) {
+		if (key === PAGES || !key.startsWith('pages-')) continue;
+		for (const r of await (await caches.open(key)).keys()) {
+			const path = new URL(r.url).pathname;
+			if (!PLATNO.test(path)) continue;
+			const res = await fetch(path, { cache: 'no-store' });
+			if (res.ok) await now.put(path, res);
+			else if (res.status >= 500) throw new Error(`${res.status} ${path}`);
+		}
+	}
+}
 
 self.addEventListener('activate', (event) => {
 	event.waitUntil((async () => {
-		for (const key of await caches.keys()) if (key !== SHELL && key !== PAGES) await caches.delete(key);
+		for (const key of await caches.keys()) if (key !== SHELL && key !== PAGES && key !== PLATNA) await caches.delete(key);
 		await self.clients.claim();
 	})());
 	sync();
@@ -83,6 +105,20 @@ function marked(res: Response, mark: string | null | undefined) {
 	const headers = new Headers(res.headers);
 	headers.set('x-download', mark);
 	return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/** A plátno's background picture: a new one has a new address, so the kept one never grows old; the one before goes. */
+async function background(request: Request) {
+	const cache = await caches.open(PLATNA);
+	const hit = await cache.match(request);
+	if (hit) return hit;
+	const res = await fetch(request);
+	if (res.status === 200) {
+		const dir = request.url.replace(/[^/]+$/, '');
+		for (const r of await cache.keys()) if (r.url.startsWith(dir)) await cache.delete(r);
+		await cache.put(request, res.clone());
+	}
+	return res;
 }
 
 async function networkFirst(request: Request) {
@@ -181,10 +217,12 @@ self.addEventListener('fetch', (event) => {
 	// signing in and editing (a song, its notes, a programme) need the server; a kept copy would show an old form
 	if (/\/(upravit|noty|nova|novy|novy-program|program|zaradenie|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	// Premietanie is live: the controller and a plátno's state and program come from the server, never from a kept
-	// copy (the screen's own page is kept, so the box by the projector starts without a network too); a background
-	// video comes in ranges, which the browser keeps by itself
-	if (/^\/platno\/[^/]+\/(stav|program\.json|pozadie\/.*)$/.test(url.pathname)) return;
-	if (/^\/premietanie(\/|$)/.test(url.pathname)) {
+	// copy (the screen's own page is kept, so the box by the projector starts without a network too, and keeps the
+	// place's songbooks itself); a background picture is kept, a video comes in ranges, which the browser keeps by itself
+	if (/^\/platno\/[^/]+\/pozadie\/.*\.(jpe?g|png|webp|avif)$/.test(url.pathname)) return event.respondWith(background(request));
+	if (/^\/platno\/[^/]+\/(stav|(program|zasoba|akordy)\.json|manifest\.webmanifest|pozadie\/.*)$/.test(url.pathname)) return;
+	// communities and places are only for whoever is signed in now
+	if (/^\/(premietanie|spolocenstva|miesta|pozvanka)(\/|$)/.test(url.pathname)) {
 		if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => offlinePage(request)));
 		return;
 	}
@@ -243,6 +281,7 @@ async function download() {
 		const path = keyOf(r.url);
 		const id = songOf(path);
 		const book = bookOf(path);
+		if (PLATNO.test(path)) continue;
 		if (!DOWNLOADED.test(path) || (id && !ids.has(Number(id))) || (book && !books.includes(Number(book)))) await cache.delete(r);
 	}
 	const todo: number[] = [];

@@ -10,7 +10,7 @@
 	import { page } from '$app/state';
 	import Header from '#lib/components/Header.svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
-	import { LAYOUTS, nextPos, stepAt, upcoming, type Background } from '#lib/premietanie.ts';
+	import { LAYOUTS, nextPos, stepAt, upcoming, type Background, type Stav } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,10 +25,17 @@
 	// the tile the next press goes to, when it is in this song
 	const nextStep = $derived.by(() => { const to = nextPos(program, pos); return to.song === pos.song ? to.step : -2; });
 
+	// another program than the one the plátno is in the middle of: the people in the church would lose their words
+	async function nacitaj(id: number) {
+		const teraz = await fetch(`/platno/${data.kod}/stav?raz`, { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<Stav>) : null), () => null);
+		if (teraz?.outputs && teraz.pos.step >= 0 && !teraz.blank && teraz.kniha !== id && !confirm(`Na plátne sú práve slová${teraz.from ? ` z programu ${teraz.from}` : ''}. Načítať iný program?`)) return;
+		if (teraz?.kniha === id && teraz.pos.step >= 0) return;
+		await live.ask({ op: 'book', id });
+	}
 	onMount(() => {
 		live.open();
 		// opened from a songbook's Premietať: that songbook is the program
-		if (data.book) void live.ask({ op: 'book', id: data.book }).then(() => goto(page.url.pathname, { replace: true, reset: false }));
+		if (data.book) void nacitaj(data.book).then(() => goto(page.url.pathname, { replace: true, reset: false }));
 		return live.close;
 	});
 	$effect(() => {
@@ -129,14 +136,15 @@
 <Header mode="manager" />
 <div class="shell ovladac">
 	<aside class="program">
-		<a class="btn sm" href="/premietanie">Všetky plátna</a>
+		<p class="kam-ist"><a class="btn sm" href="/premietanie">Všetky plátna</a> <a class="btn sm" href="/platno/{data.kod}/hudobnik">Pre hudobníkov</a></p>
 		<h2>{stav?.name ?? data.name}</h2>
 		<p class="when">
 			<span class="mk" class:zive={!!stav?.outputs}>{outputs || 'Pripájam'}</span>
+			{#if stav?.miesto}<span>{stav.zariadenie ? `Premieta ${stav.zariadenie.meno}. ` : ''}<a class="lnk" href="/miesta/{stav.miesto.id}">{stav.zariadenie ? 'Premietať z iného zariadenia' : 'Vybrať, čo tu premieta'}</a></span>{/if}
 		</p>
 
 		<label class="f zdroj"><span>Program zo spevníka</span>
-			<select onchange={(e) => { const id = Number(e.currentTarget.value); e.currentTarget.value = ''; if (id) void live.ask({ op: 'book', id }); }}>
+			<select onchange={(e) => { const id = Number(e.currentTarget.value); e.currentTarget.value = ''; if (id) void nacitaj(id); }}>
 				<option value="">{stav?.from ? `${stav.from} (načítať iný)` : 'Vyber spevník'}</option>
 				{#if data.books.some((b) => b.kedy)}
 					<optgroup label="Omše a chvály">{#each data.books.filter((b) => b.kedy) as b (b.id)}<option value={b.id}>{b.name}{b.kedy && !b.name.includes(b.kedy) ? `, ${b.kedy}` : ''}</option>{/each}</optgroup>
@@ -247,7 +255,7 @@
 						<button class="btn del">Pustiť plátno</button>
 					</form>
 				{:else}
-					<p class="note">Pustiť plátno môže ten, kto ho pridal.</p>
+					<p class="note">{stav.miesto ? 'Toto plátno patrí miestu a ostáva mu.' : 'Pustiť plátno môže ten, kto ho pridal.'}</p>
 				{/if}
 			</section>
 		{/if}
@@ -293,6 +301,7 @@
 	.ovladac{padding-bottom:110px}
 	.program{display:flex;flex-direction:column;gap:12px}
 	.program > .btn{align-self:flex-start}
+	.kam-ist{display:flex;flex-wrap:wrap;gap:8px}
 	.program .when{display:flex;flex-direction:column;gap:6px;margin:0}
 	.mk{align-self:flex-start;border:1.5px dashed var(--linka);border-radius:9px;padding:4px 9px;font-size:14px;color:var(--sivy)}
 	.mk.zive{border-style:solid;border-color:var(--toner);color:var(--toner);font-weight:700}

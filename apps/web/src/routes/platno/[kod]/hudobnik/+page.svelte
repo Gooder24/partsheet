@@ -1,0 +1,129 @@
+<script lang="ts">
+	// What the musicians have in front of them while the plátno shows the words: the whole song with chords in the key
+	// the songbook plays it in, the lines being sung marked, and what comes next. It follows the plátno by itself; a
+	// song opened by hand stays until the way back is pressed. It never moves the plátno.
+	import { onMount, tick } from 'svelte';
+	import { connect } from '#lib/premietanie.svelte.ts';
+	import { stepAt, upcoming } from '#lib/premietanie.ts';
+	import { akordovy, riadkySlajdu, type ProgAkordy } from '#lib/akordy.ts';
+	import { keepAwake } from '#lib/wakeLock.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	// svelte-ignore state_referenced_locally
+	const live = connect(data.kod, 'hudobnik');
+	const stav = $derived(live.stav);
+	let akordy = $state.raw<{ prog: number; songs: ProgAkordy[] } | null>(null);
+	let nacitava = -1;
+	$effect(() => {
+		if (!stav || stav.prog === akordy?.prog || nacitava === stav.prog) return;
+		const prog = (nacitava = stav.prog);
+		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })
+			.catch(() => { /* asked again with the next change */ }).finally(() => { if (nacitava === prog) nacitava = -1; });
+	});
+
+	// the song opened by hand, null while the page goes with the plátno
+	let vlastna = $state<number | null>(null);
+	const hra = $derived(stav?.pos.song ?? -1);
+	const i = $derived(vlastna ?? hra);
+	const song = $derived(akordy?.songs[i]);
+	const ide = $derived(vlastna === null || vlastna === hra);
+	const step = $derived(stav && ide ? stepAt(live.program, stav.pos) : null);
+	const then = $derived(stav ? upcoming(live.program, stav.pos) : null);
+	const dalsia = $derived(akordy?.songs[hra + 1]);
+	const lines = $derived(song?.content.replace(/\r\n?/g, '\n').split('\n') ?? []);
+	const teraz = $derived(riadkySlajdu(lines, step));
+	const prvy = $derived(teraz.size ? Math.min(...teraz) : -1);
+
+	const PISMO = 'partsheet.hudobnik.pismo';
+	let px = $state(20);
+	const zvacsi = (o: number) => {
+		px = Math.min(40, Math.max(12, px + o));
+		try { localStorage.setItem(PISMO, String(px)); } catch { /* this once */ }
+	};
+	let list = $state<HTMLElement>();
+	// the lines being sung stay in the upper third, a new song starts at its top
+	$effect(() => {
+		void i;
+		void list?.scrollTo({ top: 0 });
+	});
+	$effect(() => {
+		const at = prvy;
+		if (at < 0) return;
+		void tick().then(() => {
+			const el = list?.querySelector<HTMLElement>(`[data-r="${at}"]`);
+			if (el && list) list.scrollTo({ top: el.offsetTop - list.clientHeight * 0.28, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+		});
+	});
+	onMount(() => {
+		let kept = 0;
+		try { kept = Number(localStorage.getItem(PISMO)); } catch { /* the default */ }
+		px = kept >= 12 && kept <= 40 ? kept : innerWidth < 600 ? 14 : 20;
+		live.open();
+		const spi = keepAwake();
+		return () => { live.close(); spi(); };
+	});
+	const ukaz = (k: number) => { if (akordy?.songs[k]) vlastna = k === hra ? null : k; };
+	const onkeydown = (e: KeyboardEvent) => {
+		if (e.altKey || e.ctrlKey || e.metaKey) return;
+		if (e.key === 'ArrowRight' || e.key === 'PageDown') ukaz(i + 1);
+		else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ukaz(i - 1);
+		else if (e.key === 'Escape') vlastna = null;
+		else if (e.key === '+') zvacsi(1);
+		else if (e.key === '-') zvacsi(-1);
+		else return;
+		e.preventDefault();
+	};
+</script>
+
+<svelte:head><title>{stav?.name || data.name}, pre hudobníkov, Partsheet</title></svelte:head>
+<svelte:window {onkeydown} />
+
+<div class="hud">
+	<header>
+		<div class="co">
+			<h1>{song?.title ?? (live.gone ? 'Toto plátno už nie je' : stav && !stav.queue.length ? 'Program je prázdny' : 'Načítavam')}</h1>
+			<p>{#if song}{#if song.key}<b class="key">{song.key}</b>{/if}{#if song.kapo}<span>kapo {song.kapo}</span>{/if}<span>{i + 1}. z {akordy!.songs.length}</span>{/if}
+				{#if !live.online}<span class="bez" role="status">bez spojenia, skúšam znova</span>{/if}</p>
+		</div>
+		<div class="ovl">
+			<button class="btn" disabled={i <= 0} onclick={() => ukaz(i - 1)}>Predošlá</button>
+			<button class="btn" disabled={!akordy || i >= akordy.songs.length - 1} onclick={() => ukaz(i + 1)}>Ďalšia</button>
+			<button class="btn aa" aria-label="Menšie písmo" onclick={() => zvacsi(-2)}>A−</button>
+			<button class="btn aa" aria-label="Väčšie písmo" onclick={() => zvacsi(2)}>A+</button>
+		</div>
+	</header>
+	{#if !ide && akordy?.songs[hra]}<button class="spat" onclick={() => (vlastna = null)}>Späť na pieseň, ktorá sa premieta: <b>{akordy.songs[hra].title}</b></button>{/if}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (the keyboard scrolls it) -->
+	<main bind:this={list} tabindex="0" aria-label="Akordy">
+		{#if song}<pre style="font-size:{px}px">{#each lines as line, r}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/each}</pre>{/if}
+	</main>
+	<footer>
+		<p><span>Na plátne</span> {#if stav?.blank}<b>slová sú skryté</b>{:else if step || (stav && stepAt(live.program, stav.pos))}<b>{stepAt(live.program, stav!.pos)!.label}</b>{:else}<b>zatiaľ bez slov</b>{/if}</p>
+		<p class="potom"><span>Ďalej</span> <b>{then?.step ? then.step.label : then?.song ? 'ďalšia pieseň' : 'koniec'}</b>{#if then?.step?.lines.length}{' '}{then.step.lines[0]}{/if}</p>
+		{#if dalsia}<p class="potom"><span>Potom</span> <b>{dalsia.title}</b>{#if dalsia.key}{' '}v {dalsia.key}{/if}</p>{/if}
+	</footer>
+</div>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
+<style>
+	.hud{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--stol);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+	header{grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 20px;border-bottom:4px solid var(--akordy)}
+	.co{flex:1 1 220px;min-width:0}
+	h1{font:800 30px/1.05 var(--display)}
+	.co p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:15.5px;color:var(--sivy);margin-top:5px}
+	.key{background:var(--akordy);color:var(--toner);border-radius:6px;padding:2px 9px;font:800 19px/1.2 var(--display)}
+	.bez{color:var(--chyba);font-weight:700}
+	.ovl{display:flex;flex-wrap:wrap;gap:8px}
+	.ovl .btn{height:46px}
+	.spat{grid-row:2;min-height:48px;border:0;background:var(--toner);color:#fff;font:400 16px/1.3 var(--text);padding:8px 20px;text-align:left;cursor:pointer}
+	main{grid-row:3;position:relative;overflow:auto;background:var(--papier);padding:20px;outline-offset:-3px;-webkit-overflow-scrolling:touch}
+	pre{font-family:var(--mono);line-height:1.32;width:max-content;min-width:100%}
+	.r{display:block;padding:0 8px;margin:0 -8px;border-radius:4px}
+	.r b{color:var(--akordy-tlac)}
+	.teraz{background:color-mix(in srgb,var(--akordy) 32%,white)}
+	footer{grid-row:4;display:flex;flex-wrap:wrap;gap:6px 34px;border-top:1px solid var(--linka);padding:12px 20px;font-size:16px;line-height:1.35}
+	footer span{color:var(--sivy)}
+	.potom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	@media (max-width:600px){header{padding:10px 14px}.ovl .btn{flex:1;justify-content:center}main{padding:14px}footer{padding:10px 14px}h1{font-size:25px}}
+</style>

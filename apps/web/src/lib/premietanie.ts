@@ -27,7 +27,19 @@ export type Stav = {
 	look: Look;
 	/** how many screens show this plátno right now */
 	outputs: number;
+	/** the place this plátno belongs to, null for one that is nobody's place (claimed by its code alone) */
+	miesto: { id: number; meno: string } | null;
+	/** the one device that projects at the place; another that was it before says so and waits */
+	zariadenie: Zariadenie | null;
+	/** the songbook or programme it is loaded with, null once someone changed the songs by hand */
+	kniha: number | null;
+	/** a waiting screen was given to a place: it goes to this plátno and projects there */
+	presun?: string;
 };
+/** `kedy`: when it became the projector, in ms. */
+export type Zariadenie = { id: string; meno: string; kedy?: number };
+/** Everything the plátno of a place can be loaded with, kept in the device that projects (premietanie.svelte.ts). */
+export type Zasoba = { knihy: { id: number; name: string; kedy: string | null; ids: number[] }[]; piesne: Record<number, ProgSong> };
 export type Layout = 'plne' | 'dole' | 'kapela';
 export const LAYOUTS: { id: Layout; label: string; hint: string }[] = [
 	{ id: 'plne', label: 'Plátno', hint: 'Slová na stred celej obrazovky' },
@@ -55,6 +67,23 @@ export function prevPos(program: ProgSong[], pos: Pos): Pos {
 	if (pos.step > -1) return { song: pos.song, step: Math.min(pos.step, stepsAt(program, pos.song)) - 1 };
 	if (pos.song > 0) return { song: pos.song - 1, step: stepsAt(program, pos.song - 1) - 1 };
 	return pos;
+}
+
+/** Which song a place in the program is, so that it is found again when the order changes: its id and, as a song or
+ *  a prayer can be there more times, which of them it is. */
+export type Kopia = { id: number; n: number; z: number };
+const miesta = (queue: number[], id: number) => queue.flatMap((x, i) => (x === id ? [i] : []));
+export function kopia(queue: number[], song: number): Kopia | undefined {
+	const id = queue[song];
+	if (id === undefined) return undefined;
+	const kde = miesta(queue, id);
+	return { id, n: kde.indexOf(song), z: kde.length };
+}
+/** Where it is in the order now; when there are more or fewer of them than before, the nearest one; -1 when it is gone. */
+export function kde(queue: number[], k: Kopia | undefined, song: number): number {
+	const tam = k ? miesta(queue, k.id) : [];
+	if (k && tam.length === k.z && tam[k.n] !== undefined) return tam[k.n];
+	return tam.reduce((best, i) => (best < 0 || Math.abs(i - song) < Math.abs(best - song) ? i : best), -1);
 }
 
 /** The slide at a place, null before a song, after it and outside the program. */

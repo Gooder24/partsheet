@@ -11,6 +11,7 @@ import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
 import { zaradeniePiesne } from '#lib/server/zaradenie.ts';
 import { kamSaHodi } from '#lib/program/typy.ts';
 import { defaultPart } from '#lib/notes/parts.ts';
+import { upraviSpevnik } from '#lib/server/spolocenstva.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
@@ -23,7 +24,7 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script
 	const book = Number(url.searchParams.get('spevnik')) ? songbook(Number(url.searchParams.get('spevnik')), locals.user) : null;
-	const list: SongList | null = book && bookList(book, canEdit(locals.user, book.ownerId));
+	const list: SongList | null = book && bookList(book, upraviSpevnik(locals.user, book.ownerId, book.id));
 	// a song opened without a list (a link, the app's history) walks the whole library
 	const walked = list && neighbours(list, s.id) ? list : null;
 	const around = neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id);
@@ -42,7 +43,7 @@ export const actions: Actions = {
 		const book = songbook(Number(form.get('spevnik')), locals.user);
 		const steps = Number(form.get('steps'));
 		if (!s || !book || !book.chapters.some((c) => c.songs.some((x) => x.id === s.id))) return fail(404, { error: 'Táto pieseň v tom spevníku nie je.' });
-		if (!canEdit(locals.user, book.ownerId)) return fail(403, { error: 'Tóniny ukladá ten, kto spevník spravuje.' });
+		if (!upraviSpevnik(locals.user, book.ownerId, book.id)) return fail(403, { error: 'Tóniny ukladá ten, kto spevník spravuje.' });
 		if (!Number.isInteger(steps)) return fail(400, { error: 'Neplatná tónina.' });
 		const key = keyOf(s.content, normalSteps(steps));
 		if (!key) return fail(400, { error: 'Pieseň nemá akordy, nie je čo uložiť.' });

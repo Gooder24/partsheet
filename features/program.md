@@ -15,6 +15,7 @@ Program omše, adorácie, večerných alebo ranných chvál. Na **Spevníky** (P
 - Pri hudobnom poriadku omše, ktorého text sa líši od misála, je upozornenie.
 - **Chvály a adorácia** majú dĺžku, modlitby s textom, ticho a Božie slovo. Pieseň, ktorá by po predošlej skočila do
   vzdialenej tóniny, sa posunie o najviac celý tón a program povie prečo; otvorená z programu je v tej tónine.
+- Program patrí **spoločenstvu** a miestu, kde bude; bez miesta je prenosný (spolocenstva.md).
 - Uložený program je na Prehľade, najbližší hore. Dá sa znova otvoriť na úpravu s tým istým obsahom, vytlačiť (Texty,
   Akordy; s modlitbami a číslami JKS v poradí, ako idú) a premietať (číslo JKS je na plátne ako číslo a názov,
   modlitba po častiach).
