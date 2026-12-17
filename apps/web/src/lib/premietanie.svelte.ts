@@ -74,6 +74,8 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 			const body: { prog: number; songs: ProgSong[] } = await res.json();
 			// a songbook was picked here meanwhile: this is the one before it
 			if (unsent?.kniha) return;
+			// the program changed again before this one came: the timer asks for the new one
+			if (stav && body.prog < stav.prog) return;
 			program = body.songs;
 			prog = body.prog;
 			cakaju = new Set();
@@ -122,7 +124,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 		stav = unsent ? { ...s, pos, blank: unsent.blank ?? s.blank } : s;
 		if (s.prog !== prog) {
 			// the songs held here go into the new order at once: a place in it must not show another song until they come
-			const mam = new Map([...Object.values(zasoba?.piesne ?? {}), ...program].map((p) => [p.id, p]));
+			const mam = new Map([...Object.values(zasoba?.piesne ?? {}), ...program.filter((p) => !cakaju.has(p.id))].map((p) => [p.id, p]));
 			const teraz = s.queue[pos.song];
 			if (teraz === undefined || mam.has(teraz)) {
 				program = s.queue.map((id) => mam.get(id) ?? { id, title: '', artist: null, steps: [], drafted: false, problems: [] });
@@ -177,7 +179,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 	}
 
 	// without its slides a song would be left by one press; they are on the way while the server answers
-	const mamSlajdy = (s: Stav) => !online || !s.queue.length || (program.length > 0 && !cakaju.has(s.queue[s.pos.song]));
+	const mamSlajdy = (s: Stav) => !online || !s.queue.length || (program[s.pos.song]?.id === s.queue[s.pos.song] && !cakaju.has(s.queue[s.pos.song]));
 
 	/** Loads a songbook of the place on the screen itself, also without a network. */
 	function pick(id: number) {

@@ -273,8 +273,8 @@ try {
 	await daj([990021]);
 	await p.getByRole('heading', { level: 1, name: 'Záverečná' }).waitFor();
 	let pusti = () => {};
-	const brana = new Promise<void>((r) => (pusti = r));
-	const pyta = p.waitForRequest('**/program.json');
+	let brana = new Promise<void>((r) => (pusti = r));
+	let pyta = p.waitForRequest('**/program.json');
 	await p.route('**/program.json', async (r) => { await brana; await r.continue(); });
 	await daj([990020]);
 	await pyta;
@@ -285,6 +285,22 @@ try {
 	rovne((await stav()).pos, { song: 0, step: -1 }, 'ovládač posunul program, ktorý ešte nemal');
 	await p.keyboard.press('ArrowRight');
 	await p.waitForFunction(async (u) => (await (await fetch(u)).json()).pos.step === 0, `${base}/platno/${kod}/stav?raz`);
+	// the same when the new program keeps the song that is on and brings another one after it
+	brana = new Promise<void>((r) => (pusti = r));
+	pyta = p.waitForRequest('**/program.json');
+	const naKonci = (await (await p.request.get(`${base}/platno/${kod}/program.json`)).json() as { songs: { steps: unknown[] }[] }).songs[0].steps.length - 1;
+	await p.request.post(`${base}/platno/${kod}/stav`, { data: { op: 'set', pos: { song: 0, step: naKonci } } });
+	await daj([990020, 990102, 990021]);
+	await pyta;
+	for (let i = 0; i < 3; i++) {
+		await p.keyboard.press('ArrowRight');
+		await p.waitForTimeout(300);
+	}
+	rovne((await stav()).pos, { song: 1, step: -1 }, 'ovládač preskočil pieseň, ktorá ešte neprišla');
+	pusti();
+	await p.locator('.slajdy .slajd').filter({ hasText: 'Vchádzame s radosťou do tvojho domu' }).waitFor();
+	await p.keyboard.press('ArrowRight');
+	await p.waitForFunction(async (u) => { const { pos } = await (await fetch(u)).json(); return pos.song === 1 && pos.step === 0; }, `${base}/platno/${kod}/stav?raz`);
 	await p.unroute('**/program.json');
 
 	// ---- who was taken out changes nothing any more; without the community the songbook stays ----
