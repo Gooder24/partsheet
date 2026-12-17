@@ -2,7 +2,8 @@
 // PHP gave, so the port writes a song as the old import did.
 import { describe, expect, it } from 'vitest';
 import { fromResult, isAudioUrl } from './audio.ts';
-import { detectLanguage, normalizeChord, renderIr } from './chords.ts';
+import { isChordLine as engineIsChordLine } from '@partsheet/engine';
+import { detectLanguage, isChordLine, normalizeChord, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { readWorship, scrape4334, scrapeMladeznicky, worshipId } from './sources.ts';
 import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, titleLooksTruncated } from './text.ts';
@@ -25,6 +26,13 @@ describe('titles and chords', () => {
 		expect(normalizeChord('B')).toBe('B');
 		expect(normalizeChord('H')).toBe('H');
 		expect(normalizeChord('A#')).toBe('B');
+	});
+	it('knows the rarer spellings the sites use, and the songbook knows them too', () => {
+		expect(normalizeChord('A\\C#')).toBe('A/C#');
+		expect(normalizeChord('(d')).toBe('(Dm');
+		for (const c of ['A\\C#', 'G\\H', '(d', 'Es', 'As', 'D7/9', 'A7/4', 'Dm7/4', 'D5+', 'A4sus']) {
+			expect([c, isChordLine(normalizeChord(c)), engineIsChordLine(normalizeChord(c))]).toEqual([c, true, true]);
+		}
 	});
 	it('rejects a title glued from chords', () => {
 		expect(titleLooksTruncated('Tlieskanie + G e h A')).toBe(true);

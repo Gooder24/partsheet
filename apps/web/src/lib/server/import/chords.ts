@@ -19,10 +19,11 @@ export const B1 = `(?!${W})`;
 
 /**
  * Turns one chord into the songbook's form: a lowercase root is minor (c# → C#m), "mi" is "m" (Dmi → Dm),
- * A#/Bb is B. With english, a bare B means B natural and becomes H, as tab sites from English write it.
+ * A#/Bb is B, a bass after a backslash (A\C#) comes after a slash. With english, a bare B means B natural and becomes H, as tab sites from English write it.
  */
 export function normalizeChord(chord: string, english = false): string {
-	chord = trim(chord);
+	chord = trim(chord).replaceAll('\\', '/');
+	if (chord.startsWith('(')) return '(' + normalizeChord(chord.slice(1), english);
 	if (chord === '' || chord === 'N.C.' || chord.toUpperCase() === 'NC') return chord;
 	const m = /^([A-Ha-h])([#b]?)(.*)$/su.exec(chord);
 	if (!m) return chord;
@@ -36,7 +37,8 @@ export function normalizeChord(chord: string, english = false): string {
 	return root + rest;
 }
 
-const CHORD = /^[A-Ha-h][#b]?(m|mi|maj|min|dim|aug|sus|add|M)?\d*(sus\d)?(add\d+)?(\/[A-Ha-h][#b]?)?[)(\d]*$/u;
+// also "(G" opening a bracket, Es and As, D7/9, D5+ and A4sus; the engine, which shows and transposes, knows the same
+const CHORD = /^\(?([A-Ha-h][#b]?|[AE]s(?!us))(m|mi|maj|min|dim|aug|sus|add|M)?(\d+(\/\d{1,2})?)?(sus\d*)?(add\d+)?\+?(\/[A-Ha-h][#b]?)?[)(\d]*$/u;
 
 /** Does the token look like a chord, or like what stands among chords (N.C., %, /: :/, 2x, dashes)? */
 export function isChordToken(tok: string): boolean {

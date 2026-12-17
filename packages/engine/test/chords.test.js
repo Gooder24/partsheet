@@ -66,6 +66,11 @@ test('a longer chord pushes only its neighbour; later chords stay over their syl
     assert.equal(transposeChordLine('  A, D   E', 2, false), '  H, E   F#');
 });
 
+test("reads D7/9, A7/4 and D5+ as one chord and keeps its added notes when transposing", () => {
+    assert.equal(isChordLine("D7/9   A7/4  D5+"), true);
+    assert.equal(transposeChordLine("D7/9   A7/4  D5+", 2, false), "E7/9   H7/4  E5+");
+});
+
 test("reads and transposes two chords on one beat written as F-G", () => {
     assert.equal(isChordLine("  F    C  F-G"), true);
     assert.equal(isChordLine("Ej-haj, slama"), false);
