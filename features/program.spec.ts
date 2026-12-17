@@ -2,7 +2,7 @@
 // tester's songs 990101 to 990119, sorted to the places of a Mass and of an evening of worship. The days are found by
 // their names, so the check holds in any week of the year.
 import path from 'node:path';
-import { chromium, type Page } from 'playwright-core';
+import { chromium, type Dialog, type Page } from 'playwright-core';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
@@ -109,6 +109,30 @@ try {
 	rovne(await riadky(), pripravene, 'program otvorený na úpravu nie je ten uložený');
 	await p.getByRole('button', { name: 'Vrátiť: Poďakovanie' }).waitFor();
 	await p.waitForTimeout(500);
+	// a song another line has moves here, that line gets a new proposal, and it can be taken back
+	const moja = (await piesen('Vstup'))!;
+	await rd('Záver').click({ position: { x: 20, y: 12 } });
+	await p.keyboard.press('Enter');
+	await p.getByLabel('Hľadať pieseň').fill(moja);
+	await p.keyboard.press('Enter');
+	await p.getByRole('status').getByText('z miesta Vstup').waitFor();
+	// it is said where the person is, at the end of the programme
+	const oznam = (await p.getByRole('status').boundingBox())!, naZavere = (await rd('Záver').boundingBox())!;
+	ok(oznam.y >= 60 && oznam.y + oznam.height <= naZavere.y && naZavere.y + naZavere.height <= 768, `oznam o presune je na ${oznam.y}, Záver na ${naZavere.y}`);
+	ok((await piesen('Záver')) === moja && (await piesen('Vstup')) !== moja, `presunutá pieseň je na Vstupe ${await piesen('Vstup')} a na Závere ${await piesen('Záver')}`);
+	rovne((await riadky()).filter(([kde]) => !['Vstup', 'Záver'].includes(kde)), pripravene.filter(([kde]) => !['Vstup', 'Záver'].includes(kde)), 'presun piesne zmenil aj iný riadok');
+	await p.getByRole('button', { name: 'Vrátiť moje zmeny' }).click();
+	rovne(await riadky(), pripravene, 'presun piesne sa nevrátil');
+	// the other mode makes a new proposal: leaving a saved programme with it asks too
+	await p.getByRole('radio', { name: 'Liturgické' }).click();
+	await p.locator('.prg .rd.jks').nth(1).waitFor();
+	pyta = '';
+	p.once('dialog', (d) => { pyta = d.message(); void d.dismiss(); });
+	await p.getByRole('link', { name: 'Zrušiť' }).click();
+	await p.waitForTimeout(300);
+	ok(pyta.includes('nie je uložený'), `odchod z uloženého programu s iným módom sa nepýta: ${pyta}`);
+	await p.getByRole('button', { name: 'Vrátiť moje zmeny' }).click();
+	rovne(await riadky(), pripravene, 'iný mód sa nevrátil');
 	await rd('Obetovanie').click({ position: { x: 20, y: 12 } });
 	await p.keyboard.press('Enter');
 	await p.getByLabel('Hľadať pieseň').fill('klaniam');
@@ -268,9 +292,16 @@ try {
 	ok((await p.goto(`${base}/manager/${chvaly}`))?.status() === 200, 'po Zrušiť je program preč');
 	await p.goto(`${base}/manager/${chvaly}/program`);
 	await p.waitForTimeout(800);
-	p.once('dialog', (d) => void d.accept());
+	// with a change nobody saved in it: one question is enough
+	await rd('Otvorenie').click({ position: { x: 20, y: 12 } });
+	await p.keyboard.press('Delete');
+	await rd('Otvorenie').waitFor({ state: 'detached' });
+	const otazky: string[] = [], odpovedz = (d: Dialog) => { otazky.push(d.type()); void d.accept(); };
+	p.on('dialog', odpovedz);
 	await p.getByRole('button', { name: 'Odstrániť program' }).click();
 	await p.waitForURL((u) => u.pathname === '/manager');
+	p.off('dialog', odpovedz);
+	rovne(otazky, ['confirm'], 'odstránenie programu sa pýta inak ako raz');
 	ok(!(await p.locator('table.programy').getByText('Chvály na skúšku').count()), 'odstránený program je na Prehľade');
 	ok((await p.goto(`${base}/manager/${chvaly}`))?.status() === 404, 'odstránený program sa otvorí');
 	ok((await p.goto(base + href!.replace(/\?.*/, '')))?.status() === 200, 's programom zmizla aj pieseň');

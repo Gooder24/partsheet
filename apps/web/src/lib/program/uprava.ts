@@ -20,7 +20,42 @@ export interface Uprava {
 export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [], navrhnute: new Map() };
 export const zmenene = (u: Uprava) => !!(u.rucne.size || u.vynechane.size || u.pridane.length);
 /** The change `u` of the programme `l` on the screen, with the songs a person did not touch held where they are. */
-export const podrz = (u: Uprava, l: readonly Polozka[]): Uprava => ({ ...u, navrhnute: new Map([...u.navrhnute, ...l.flatMap((x): [string, number][] => (x.id && !x.rucne ? [[x.miesto, x.id]] : []))]) });
+export function podrz(u: Uprava, l: readonly Polozka[]): Uprava {
+	// a place that is not on the screen (left out, or too long for the length) comes back with its song, unless another one has it now
+	const mimo = [...u.navrhnute].filter(([m, id]) => !l.some((x) => x.miesto === m || x.id === id));
+	return { ...u, navrhnute: new Map([...mimo, ...l.flatMap((x): [string, number][] => (x.id && !x.rucne ? [[x.miesto, x.id]] : []))]) };
+}
+
+/** The song `id` or another version of it. */
+const taIsta = (kniha: Kniha, id: number) => {
+	const dv = kniha.piesne.find((p) => p.id === id)?.dvojniky ?? [];
+	return (x?: number) => x !== undefined && (x === id || dv.includes(x));
+};
+/** The line that has this song now, apart from the one at `okrem` and from what the rite itself puts there (JKS 317 before
+ *  the blessing): a song picked for another place comes from it. */
+export const kdeJe = (kniha: Kniha, l: readonly Polozka[], id: number, okrem: string) => l.find((x) => x.miesto !== okrem && x.mozno && taIsta(kniha, id)(x.id));
+/** Takes an added line out; what was added under it goes under the line `pred`. */
+export const bezRiadka = (u: Uprava, miesto: string, pred: string): Uprava => ({ ...u, pridane: u.pridane.filter((p) => p.miesto !== miesto).map((p) => (p.po === miesto ? { ...p, po: pred } : p)) });
+/** A song is in a programme once: a place a person gave it before is open to a proposal again, a line they added with it goes. */
+function uvolni(kniha: Kniha, u: Uprava, id: number, okrem: string): Uprava {
+	const ta = taIsta(kniha, id);
+	let v: Uprava = { ...u, rucne: new Map([...u.rucne].filter(([m, x]) => m === okrem || !ta(x.id))) };
+	for (const { miesto } of u.pridane) {
+		const p = v.pridane.find((x) => x.miesto === miesto)!;
+		if (miesto !== okrem && ta(p.id)) v = bezRiadka(v, miesto, p.po);
+	}
+	return v;
+}
+/** A person's song for a place of the programme or for a line they added. */
+export function daj(kniha: Kniha, u: Uprava, miesto: string, id: number): Uprava {
+	const v = uvolni(kniha, u, id, miesto);
+	return v.pridane.some((p) => p.miesto === miesto) ? { ...v, pridane: v.pridane.map((p) => (p.miesto === miesto ? { ...p, id } : p)) } : { ...v, rucne: new Map(v.rucne).set(miesto, { id }) };
+}
+/** A line added under another one. */
+export function pridaj(kniha: Kniha, u: Uprava, novy: Pridany): Uprava {
+	const v = { ...u, pridane: [novy, ...u.pridane] };
+	return novy.id ? uvolni(kniha, v, novy.id, novy.miesto) : v;
+}
 
 /** A song or a hymn as something to choose, undefined when nobody here may see it. */
 function kandidat(kniha: Kniha, id: number): Kandidat | undefined {
@@ -55,7 +90,7 @@ export function riadky(kniha: Kniha, z: Zadanie, u: Uprava, zname: readonly Polo
 		return { ...x, rucne: true, ...(v.k !== undefined ? { k: v.k, pk: x.k } : {}) };
 	};
 	const l = zostav(kniha, z, {
-		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m) && !u.vynechane.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute,
+		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute,
 		pridane: u.pridane.map((p) => ({ po: p.po, x: p.modlitba
 			? { miesto: p.miesto, nazov: 'Modlitba', druh: 'modlitba' as const, modlitba: p.modlitba, t: MODLITBY[p.modlitba].t, preco: [], min: MODLITBY[p.modlitba].min, rucne: true as const }
 			: polozka(p.miesto, 'Pieseň', { id: p.id! }) }))

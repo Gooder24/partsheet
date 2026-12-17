@@ -166,10 +166,10 @@ const inyText = (p: Piesen) => p.zhoda !== undefined && p.zhoda < 90;
 
 /** The Ordinary stays the same for a month, so people learn it: the setting a saved Mass of the month has, else the one
  *  that comes first this month. */
-export function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie): Kandidat[] {
+export function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie, pouzite: Set<number>): Kandidat[] {
 	const mesiac = z.den.d.slice(0, 7), o = z.den.obdobie;
 	const vMesiaci = kniha.minule.filter((m) => m.d.startsWith(mesiac)).sort((a, b) => a.d.localeCompare(b.d));
-	const l = kniha.piesne.filter((p) => p.ord === ord && !p.sukromna && (!p.obdobia.length || p.obdobia.includes(o)) && !(o === 'post' && p.aleluja)).map((p) => {
+	const l = kniha.piesne.filter((p) => p.ord === ord && !p.sukromna && !uzJe(p, pouzite) && (!p.obdobia.length || p.obdobia.includes(o)) && !(o === 'post' && p.aleluja)).map((p) => {
 		const preco: string[] = [], bola = vMesiaci.filter((m) => m.piesne.includes(p.id)).pop()?.d;
 		let b = 20 * nahoda(`${mesiac}:${p.id}`) - (p.naKontrolu ? 4 : 0);
 		if (bola) { b += 60; preco.push(`rovnaká ako ${kratko(bola)}`); }
@@ -298,7 +298,7 @@ const PRAZDNE: Record<Cast, string> = { vstup: 'Vstupná pieseň', obetovanie: '
 /** Everything that may stand at a place, best first. `pred` is the key of the song right before it. */
 export function kandidati(kniha: Kniha, m: Miesto, z: Zadanie, pouzite: Set<number>, pred: string | null = null): Kandidat[] {
 	if (m.cast) return kandidatiCast(kniha, m.cast, z, pouzite);
-	if (m.ord) return kandidatiOrd(kniha, m.ord, z);
+	if (m.ord) return kandidatiOrd(kniha, m.ord, z, pouzite);
 	if (m.rola) return kandidatiRola(kniha, m.rola, z, pouzite, pred);
 	return [];
 }
@@ -318,11 +318,11 @@ export interface Zmeny {
 /** Puts a programme together: every place takes its best song, around what a person changed. */
 export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane = new Set(), pridane = [], navrhnute = new Map() }: Zmeny = {}): Polozka[] {
 	const out: Polozka[] = [], pouzite = new Set<number>([...rucne.values(), ...pridane.map((p) => p.x)].flatMap((r) => (r.id ? [r.id] : [])));
-	// a place nobody touched keeps its song, so no other place may take it
+	// a place nobody touched keeps its song, also while it is left out, so no other place may take it
 	const drzi = new Map<string, number>();
 	for (const { miesto } of miesta(z)) {
 		const id = navrhnute.get(miesto);
-		if (id && !rucne.has(miesto) && !vynechane.has(miesto) && !pouzite.has(id)) { drzi.set(miesto, id); pouzite.add(id); }
+		if (id && !rucne.has(miesto) && !pouzite.has(id)) { drzi.set(miesto, id); pouzite.add(id); }
 	}
 	let pred: string | null = null;
 	const zarad = (x: Polozka) => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { den } from '#lib/server/kalendar.ts';
 import type { Jks, Piesen, Zadanie } from './typy.ts';
 import type { Kniha } from './navrh.ts';
-import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, podrz, riadky, type Uprava } from './uprava.ts';
+import { BEZ_ZMENY, daj, dalsia, kdeJe, najdiPiesen, otvor, podrz, pridaj, riadky, type Uprava } from './uprava.ts';
 import jks from './jks.json' with { type: 'json' };
 
 const piesen = (id: number, x: Partial<Piesen> = {}): Piesen => ({
@@ -55,6 +55,57 @@ describe('changing a proposal', () => {
 		const l = riadky(kniha, omsa, podrz(s({ rucne: new Map([['vstup', { id }]]) }), pred));
 		expect(l.flatMap((x, i) => (x.id === pred[i].id ? [] : [x.miesto]))).toEqual(['vstup', 'prijimanie']);
 		expect(new Set(l.flatMap((x) => x.id ?? [])).size).toBe(l.filter((x) => x.id).length);
+	});
+	it('keeps the song of a place left out for the time it comes back', () => {
+		const pred = riadky(kniha, omsa, BEZ_ZMENY), id = miesto(pred, 'prijimanie').id!;
+		const bez = podrz(s({ rucne: new Map([['prijimanie', { id }]]), vynechane: new Set(['prijimanie']) }), pred), l = riadky(kniha, omsa, bez);
+		const ine = podrz(daj(kniha, bez, 'vstup', miesto(l, 'prijimanie2').id!), l), po = riadky(kniha, omsa, ine);
+		expect(po.some((x) => x.id === id)).toBe(false);
+		const spat = riadky(kniha, omsa, podrz({ ...ine, vynechane: new Set() }, po));
+		expect(spat.filter((x) => x.miesto !== 'prijimanie').map((x) => x.id)).toEqual(po.map((x) => x.id));
+		expect(miesto(spat, 'prijimanie').id).toBe(id);
+	});
+	describe('a song picked for another place moves there', () => {
+		const raz = (l: ReturnType<typeof riadky>) => expect(new Set(l.flatMap((x) => x.id ?? [])).size).toBe(l.filter((x) => x.id).length);
+		const navrh = riadky(kniha, omsa, BEZ_ZMENY), otvorena = otvor(kniha, omsa, navrh), id = miesto(navrh, 'podakovanie').id!;
+		const zmeny = (l: ReturnType<typeof riadky>) => l.flatMap((x) => (x.id === navrh.find((y) => y.miesto === x.miesto)?.id ? [] : [x.miesto]));
+		it('in a saved programme', () => {
+			const l = riadky(kniha, omsa, podrz(daj(kniha, otvorena, 'vstup', id), navrh), navrh);
+			expect(miesto(l, 'vstup').id).toBe(id);
+			expect(zmeny(l)).toEqual(['vstup', 'podakovanie']);
+			raz(l);
+		});
+		it('from a place that was left out, which comes back with another one', () => {
+			const bez = { ...otvorena, vynechane: new Set(['podakovanie']) };
+			const l = riadky(kniha, omsa, { ...daj(kniha, bez, 'vstup', id), vynechane: new Set() }, navrh);
+			expect(miesto(l, 'vstup').id).toBe(id);
+			raz(l);
+		});
+		it('also from the Ordinary', () => {
+			const kyrie: Kniha = { ...kniha, piesne: [...kniha.piesne, piesen(60, { ord: 'kyrie', casti: [] }), piesen(61, { ord: 'kyrie', casti: [] })] };
+			const pred = riadky(kyrie, omsa, BEZ_ZMENY), k = miesto(pred, 'kyrie').id!, l = riadky(kyrie, omsa, podrz(daj(kyrie, BEZ_ZMENY, 'vstup', k), pred));
+			expect([miesto(l, 'vstup').id, miesto(l, 'kyrie').id]).toEqual([k, k === 60 ? 61 : 60]);
+		});
+		it('as another version of the same song', () => {
+			const dve: Kniha = { ...kniha, piesne: kniha.piesne.map((p) => (p.id === 1 ? { ...p, dvojniky: [2] } : p.id === 2 ? { ...p, dvojniky: [1] } : p)) };
+			const l = riadky(dve, omsa, daj(dve, s({ rucne: new Map([['vstup', { id: 1 }]]) }), 'zaver', 2));
+			expect(miesto(l, 'zaver').id).toBe(2);
+			expect(l.some((x) => x.id === 1)).toBe(false);
+		});
+		it('to an added line and from one', () => {
+			const u = pridaj(kniha, pridaj(kniha, otvorena, { miesto: 'pridane1', po: 'vstup', id }), { miesto: 'pridane2', po: 'pridane1', modlitba: 'duch' }), l = riadky(kniha, omsa, u, navrh);
+			expect(l.slice(0, 3).map((x) => [x.miesto, x.id])).toEqual([['vstup', navrh[0].id], ['pridane1', id], ['pridane2', undefined]]);
+			raz(l);
+			expect(kdeJe(kniha, l, id, 'zaver')?.miesto).toBe('pridane1');
+			const spat = riadky(kniha, omsa, daj(kniha, u, 'zaver', id), navrh);
+			expect(spat.slice(0, 2).map((x) => x.miesto)).toEqual(['vstup', 'pridane2']);
+			expect(miesto(spat, 'zaver').id).toBe(id);
+			raz(spat);
+		});
+		it('and an added line can get another one', () => {
+			const l = riadky(kniha, omsa, daj(kniha, pridaj(kniha, otvorena, { miesto: 'pridane1', po: 'vstup', id }), 'pridane1', -250), navrh);
+			expect(miesto(l, 'pridane1').id).toBe(-250);
+		});
 	});
 	it('puts the same song back with a place that was left out', () => {
 		const pred = riadky(kniha, omsa, BEZ_ZMENY), bez = podrz(s({ vynechane: new Set(['vstup']) }), pred), l = riadky(kniha, omsa, bez);

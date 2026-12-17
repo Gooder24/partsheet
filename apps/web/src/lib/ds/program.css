@@ -60,7 +60,8 @@
 .vyberac .nie{color:var(--sivy);cursor:default}
 .pod{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .prg-main > .note{margin:12px 0 0;max-width:72ch}
-.sprava{background:var(--papier);border:1.5px solid var(--toner);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15.5px;line-height:1.4}
+/* it speaks of a change further down or up than the row someone stands on, so it stays in sight, under the header */
+.sprava{position:sticky;top:74px;z-index:2;background:var(--papier);border:1.5px solid var(--toner);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15.5px;line-height:1.4}
 .prg-act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;bottom:0;z-index:3;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0;margin-top:16px}
 .prg-prec{margin-top:28px}
 .suhrn{font-size:15px}
@@ -75,6 +76,7 @@
 .programy{margin-bottom:34px}
 .programy .farba{display:inline-block;width:10px;height:20px;margin-right:10px;vertical-align:-4px}
 .rd,.vyberac{scroll-margin:80px 0 84px}
+.sprava ~ .prg .rd,.sprava ~ .prg .vyberac{scroll-margin-top:146px}
 @media (max-width:1180px){.klavesy{display:none}}
 @media (hover:none){.akcie{visibility:visible}}
 @media (max-width:900px){
@@ -92,6 +94,7 @@
   .rd[aria-current] .akcie{display:flex}
   .ps .akcie .btn{height:42px;padding:0 16px;font-size:15.5px}
   .ps .akcie .btn.ik{width:42px;padding:0;margin-left:auto}
+  .sprava ~ .prg .rd,.sprava ~ .prg .vyberac{scroll-margin-top:166px}
   .prg-act .btn{height:48px}
   .prg-act kbd{display:none}
   .prg-act{flex-wrap:nowrap}

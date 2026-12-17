@@ -11,7 +11,7 @@
 	import { bez, datum, denTyzdna, FARBY, kbs, klucDna, menoDna, najdiDen, oDni, pravidla } from '#lib/program/den.ts';
 	import { miesta, zakaz, type Kniha } from '#lib/program/navrh.ts';
 	import { MODLITBY } from '#lib/program/modlitby.ts';
-	import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, podrz, riadky, zmenene, type Pridany, type Uprava } from '#lib/program/uprava.ts';
+	import { BEZ_ZMENY, bezRiadka, daj, dalsia, kdeJe, najdiPiesen, otvor, podrz, pridaj, riadky, zmenene, type Uprava } from '#lib/program/uprava.ts';
 	import { DLZKY, suhrn, TEMY, TYPY, type Den, type Druh, type Jks, type Minuly, type Piesen, type Polozka, type Typ, type Zadanie } from '#lib/program/typy.ts';
 	import Modlitba from './Modlitba.svelte';
 	import KdeAKto from './KdeAKto.svelte';
@@ -131,18 +131,18 @@
 		spat = null;
 		sprava = v ? '' : 'Inú vhodnú pieseň na toto miesto spevník nemá. Cez Vybrať dáš hocijakú.';
 		vyber = null;
-		if (v) u = podrz({ ...u, rucne: new Map(u.rucne).set(m, v) }, l);
+		if (v) u = podrz(daj(kniha, u, m, v.id), l);
 		naRiadok(m);
 	}
 	function vynechaj(m: string) {
 		const i = l.findIndex((x) => x.miesto === m), pred = l[i - 1]?.miesto ?? '';
-		// a line added after this one moves to the line above
-		const pridane = u.pridane.filter((p) => p.miesto !== m).map((p) => (p.po === m ? { ...p, po: pred } : p));
-		u = podrz({ ...u, pridane, vynechane: u.pridane.some((p) => p.miesto === m) ? u.vynechane : new Set(u.vynechane).add(m) }, l);
+		spat = null;
+		sprava = '';
+		u = podrz({ ...bezRiadka(u, m, pred), vynechane: u.pridane.some((p) => p.miesto === m) ? u.vynechane : new Set(u.vynechane).add(m) }, l);
 		vyber = null;
 		naRiadok((l[i] ?? l[i - 1])?.miesto);
 	}
-	const vratMiesto = (m: string) => { u = podrz({ ...u, vynechane: new Set([...u.vynechane].filter((x) => x !== m)) }, l); naRiadok(m); };
+	const vratMiesto = (m: string) => { spat = null; sprava = ''; u = podrz({ ...u, vynechane: new Set([...u.vynechane].filter((x) => x !== m)) }, l); naRiadok(m); };
 
 	// ---- the picker: another song for a row, or a line to add under it ----
 	let vyber = $state<{ miesto: string; co: 'piesen' | 'modlitba'; pridat: boolean } | null>(null);
@@ -165,14 +165,14 @@
 		if (!vyber) return;
 		const { miesto, co, pridat } = vyber, id = piesneOk[i]?.k.id, modlitba = modlitbyOk[i]?.[0];
 		if (co === 'modlitba' ? !modlitba : !id) return;
-		spat = null;
-		sprava = '';
+		const kam = pridat ? `pridane${Math.max(0, ...u.pridane.map((p) => Number(p.miesto.slice(7)) || 0)) + 1}` : miesto;
+		// a song that stood elsewhere moves here, and that can be taken back
+		const bola = id && kdeJe(kniha, l, id, kam);
+		spat = bola ? teraz() : null;
+		sprava = !bola ? '' : bola.miesto.startsWith('pridane') ? 'Pieseň sa presunula z pridaného riadka, ten je preč.' : `Pieseň sa presunula z miesta ${bola.nazov}, to dostalo nový návrh.`;
 		vyber = null;
-		if (!pridat) { u = podrz({ ...u, rucne: new Map(u.rucne).set(miesto, { id: id! }) }, l); return void naRiadok(miesto); }
-		const n = Math.max(0, ...u.pridane.map((p) => Number(p.miesto.slice(7)) || 0)) + 1;
-		const novy: Pridany = { miesto: `pridane${n}`, po: miesto, ...(co === 'modlitba' ? { modlitba } : { id }) };
-		u = podrz({ ...u, pridane: [novy, ...u.pridane] }, l);
-		naRiadok(novy.miesto);
+		u = podrz(pridat ? pridaj(kniha, u, { miesto: kam, po: miesto, ...(co === 'modlitba' ? { modlitba } : { id }) }) : daj(kniha, u, kam, id!), l);
+		naRiadok(kam);
 	}
 	async function klavesVyberu(e: KeyboardEvent) {
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -198,10 +198,12 @@
 	// ---- saving ----
 	let formular: HTMLFormElement;
 	let uklada = $state(false);
-	const zmeneny = $derived(zmenene(u) || !!meno);
+	let odstranuje = $state(false);
+	// a new programme is worth a question once a person touched it, a saved one as soon as it is not what was saved
+	const zmeneny = $derived(!!program || zmenene(u) || !!meno);
 	const obsah = $derived(JSON.stringify({ typ, den: klucDna(den), druh, dlzka, tema, meno, polozky: l.map(({ miesto, nazov, druh, id, modlitba, t, a, k, pk, min }) => ({ miesto, nazov, druh, id, modlitba, t, a, k, pk, min })) }));
 	const naZaciatku = untrack(() => obsah);
-	const neulozene = $derived(zmeneny && obsah !== naZaciatku && !uklada);
+	const neulozene = $derived(zmeneny && obsah !== naZaciatku && !uklada && !odstranuje);
 	// a link in the app or Back asks here, closing the tab asks by itself (beforeunload below)
 	beforeNavigate((kam) => { if (neulozene && kam.type !== 'leave' && !confirm('Program nie je uložený. Odísť a zahodiť ho?')) kam.cancel(); });
 	function klaves(e: KeyboardEvent) {
@@ -279,7 +281,8 @@
 		</div>
 		<KdeAKto {kde} bez={stary} form="prg-form" />
 	</aside>
-	<main class="prg-main">
+	<!-- the form that takes the programme off (children) has asked by itself; the one that saves is handled by enhance -->
+	<main class="prg-main" onsubmit={(e) => { if (!e.defaultPrevented) odstranuje = true; }}>
 		<div class="denh">
 			<i class="farba" style:--lit={FARBY[den.farba] ?? '#FFFFFF'} title={den.farba}></i>
 			<div>
