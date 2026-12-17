@@ -1,7 +1,9 @@
 <script lang="ts">
 	// What the musicians have in front of them while the plátno shows the words: the whole song with chords in the key
 	// the songbook plays it in, the lines being sung marked, and what comes next. It follows the plátno by itself; a
-	// song opened by hand stays until the way back is pressed. It never moves the plátno.
+	// song opened by hand stays until the way back is pressed. With „Vediem plátno“ on, the one who plays moves the
+	// plátno from here (keys, a clicker or Ďalej and Späť), so the chords and the words never part; Predošlá and Ďalšia
+	// still only look at another song and leave the plátno where it is.
 	import { onMount, tick } from 'svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { stepAt, upcoming } from '#lib/premietanie.ts';
@@ -64,9 +66,27 @@
 		return () => { live.close(); spi(); };
 	});
 	const ukaz = (k: number) => { if (akordy?.songs[k]) vlastna = k === hra ? null : k; };
+
+	// this device moves the plátno; remembered for this plátno until it is switched off
+	// svelte-ignore state_referenced_locally
+	const VEDIE = `partsheet.hudobnik.vedie.${data.kod}`;
+	let vedie = $state(false);
+	onMount(() => { try { vedie = localStorage.getItem(VEDIE) === '1'; } catch { /* off */ } });
+	const prepni = () => {
+		vedie = !vedie;
+		try { if (vedie) localStorage.setItem(VEDIE, '1'); else localStorage.removeItem(VEDIE); } catch { /* this once */ }
+	};
+	// from where the plátno is, also when another song was open here
+	const dalej = () => { vlastna = null; live.next(); };
+	const spat = () => { vlastna = null; live.prev(); };
+
 	const onkeydown = (e: KeyboardEvent) => {
 		if (e.altKey || e.ctrlKey || e.metaKey) return;
-		if (e.key === 'ArrowRight' || e.key === 'PageDown') ukaz(i + 1);
+		// space on a focused button presses it
+		const naTlacidle = e.target instanceof HTMLElement && !!e.target.closest('button');
+		if (vedie && (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !naTlacidle))) dalej();
+		else if (vedie && (e.key === 'ArrowLeft' || e.key === 'PageUp')) spat();
+		else if (e.key === 'ArrowRight' || e.key === 'PageDown') ukaz(i + 1);
 		else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ukaz(i - 1);
 		else if (e.key === 'Escape') vlastna = null;
 		else if (e.key === '+') zvacsi(1);
@@ -87,6 +107,11 @@
 				{#if !live.online}<span class="bez" role="status">bez spojenia, skúšam znova</span>{/if}</p>
 		</div>
 		<div class="ovl">
+			<button class="btn" class:zap={vedie} aria-pressed={vedie} onclick={prepni}>Vediem plátno</button>
+			{#if vedie}
+				<button class="btn" disabled={!stav?.queue.length} onclick={spat}>Späť</button>
+				<button class="btn pri" disabled={!stav?.queue.length} onclick={dalej}>Ďalej</button>
+			{/if}
 			<button class="btn" disabled={i <= 0} onclick={() => ukaz(i - 1)}>Predošlá</button>
 			<button class="btn" disabled={!akordy || i >= akordy.songs.length - 1} onclick={() => ukaz(i + 1)}>Ďalšia</button>
 			<button class="btn aa" aria-label="Menšie písmo" onclick={() => zvacsi(-2)}>A−</button>
@@ -116,6 +141,7 @@
 	.bez{color:var(--chyba);font-weight:700}
 	.ovl{display:flex;flex-wrap:wrap;gap:8px}
 	.ovl .btn{height:46px}
+	.ovl .zap{background:var(--akordy);border-color:var(--akordy);color:var(--toner);font-weight:700}
 	.spat{grid-row:2;min-height:48px;border:0;background:var(--toner);color:#fff;font:400 16px/1.3 var(--text);padding:8px 20px;text-align:left;cursor:pointer}
 	main{grid-row:3;position:relative;overflow:auto;background:var(--papier);padding:20px;outline-offset:-3px;-webkit-overflow-scrolling:touch}
 	pre{font-family:var(--mono);line-height:1.32;width:max-content;min-width:100%}

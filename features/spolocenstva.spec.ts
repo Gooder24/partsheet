@@ -130,6 +130,35 @@ try {
 	await hud.getByRole('button', { name: /^Späť na pieseň/ }).click();
 	await hud.getByRole('heading', { name: 'Premietaná' }).waitFor();
 
+	// ---- the musician leads the plátno: a key or the clicker moves the words and the marked lines together ----
+	const vediem = hud.getByRole('button', { name: 'Vediem plátno' });
+	await vediem.click();
+	rovne(await vediem.getAttribute('aria-pressed'), 'true', 'Vediem plátno je zapnuté');
+	await hud.keyboard.press('PageUp');
+	await naPlatne(notebook, 'Prvá sloha ide takto', 'notebook, keď hudobník stlačil PageUp');
+	await hud.locator('.r.teraz').getByText('Prvá sloha ide takto').waitFor();
+	// looking at another song still leaves the plátno alone; Ďalej goes on from what is on the plátno
+	await hud.getByRole('button', { name: 'Ďalšia' }).click();
+	await hud.getByRole('heading', { name: 'Záverečná' }).waitFor();
+	await hud.waitForTimeout(600);
+	await naPlatne(notebook, 'Prvá sloha ide takto', 'notebook, keď vedúci hudobník len nazrel');
+	await hud.getByRole('button', { name: 'Ďalej', exact: true }).click();
+	await hud.getByRole('heading', { name: 'Premietaná' }).waitFor();
+	await naPlatne(notebook, 'Toto je refrén piesne', 'notebook po Ďalej hudobníka');
+	await hud.locator('.r.teraz').getByText('Toto je refrén piesne').waitFor();
+	// remembered after a reload; switched off, the keys only look again
+	await hud.reload();
+	await hud.locator('.r.teraz').first().waitFor();
+	rovne(await vediem.getAttribute('aria-pressed'), 'true', 'Vediem plátno po načítaní');
+	await shot(hud, '05b-hudobnik-vedie');
+	await vediem.click();
+	await hud.keyboard.press('ArrowRight');
+	await hud.getByRole('heading', { name: 'Záverečná' }).waitFor();
+	await hud.waitForTimeout(600);
+	await naPlatne(notebook, 'Toto je refrén piesne', 'notebook, keď hudobník bez vedenia listuje');
+	await hud.keyboard.press('Escape');
+	await hud.getByRole('heading', { name: 'Premietaná' }).waitFor();
+
 	// ---- a tablet without an account takes the place over; the notebook says so, also after it is turned on again ----
 	const tablet = await clovek('tablet', undefined, { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true });
 	await tablet.goto(`${base}/platno/${kod}?premietac`);

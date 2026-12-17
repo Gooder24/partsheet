@@ -15,6 +15,9 @@ to každý prihlásený sám.
 - **Premietať** pri spevníku s miestom pošle jeho piesne v jeho poradí na premietač toho miesta, bez vyberania plátna.
 - **Pre hudobníkov:** stránka plátna pre toho, kto hrá. Vidí celú pieseň s akordmi v tónine spevníka, riadky, ktoré sú práve na
   plátne, a čo ide ďalej. Ide s plátnom sama; keď si otvorí inú pieseň, plátnom to nepohne.
+  **Vediem plátno** na nej zapne, že kto hrá, posúva aj plátno: šípka vpravo, PageDown, medzerník, klikač alebo Ďalej
+  posunie slová aj podfarbené riadky naraz, vľavo, PageUp a Späť naspäť. Predošlá a Ďalšia aj potom len nazrú do inej
+  piesne. Zariadenie si to pamätá pre to plátno, kým to nevypne.
 - **Tablet premieta sám** (Safari zrkadlené na televízor alebo projektor, bez prihlásenia): ťuknutie vpravo je Ďalej,
   vľavo Späť, ťuknutie na horný okraj otvorí ponuku s omšami a spevníkmi miesta.
 - **Bez internetu:** keď ponuka píše „Pripravené aj bez internetu“, tablet sa bez siete otvorí nanovo, dá sa v ňom vybrať
