@@ -267,6 +267,26 @@ try {
 	await naPlatne(notebook, 'Idem do sveta s tvojím slovom', 'notebook znova');
 	await tablet.getByText('premieta iné zariadenie').waitFor();
 
+	// ---- the controller on a slow link: Ďalej pressed before the new program came does not skip its song ----
+	const daj = (ids: number[]) => p.request.post(`${base}/platno/${kod}/stav`, { data: { op: 'queue', ids } }).then((r) => ok(r.ok(), `program ${ids}: ${r.status()}`));
+	await p.goto(`${base}/premietanie/${kod}`);
+	await daj([990021]);
+	await p.getByRole('heading', { level: 1, name: 'Záverečná' }).waitFor();
+	let pusti = () => {};
+	const brana = new Promise<void>((r) => (pusti = r));
+	const pyta = p.waitForRequest('**/program.json');
+	await p.route('**/program.json', async (r) => { await brana; await r.continue(); });
+	await daj([990020]);
+	await pyta;
+	await p.keyboard.press('ArrowRight');
+	await p.keyboard.press('ArrowRight');
+	pusti();
+	await p.getByRole('heading', { level: 1, name: 'Premietaná' }).waitFor();
+	rovne((await stav()).pos, { song: 0, step: -1 }, 'ovládač posunul program, ktorý ešte nemal');
+	await p.keyboard.press('ArrowRight');
+	await p.waitForFunction(async (u) => (await (await fetch(u)).json()).pos.step === 0, `${base}/platno/${kod}/stav?raz`);
+	await p.unroute('**/program.json');
+
 	// ---- who was taken out changes nothing any more; without the community the songbook stays ----
 	await p.goto(`${base}/spolocenstva/1`);
 	await p.waitForTimeout(500);

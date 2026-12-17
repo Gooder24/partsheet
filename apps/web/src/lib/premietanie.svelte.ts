@@ -56,6 +56,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 	let sklad: ReturnType<typeof setInterval> | undefined;
 	// the songbooks of the place were stored since the server last answered again
 	let cerstva = false;
+	let pocuvaOd = 0;
 	// songs of the program that have not come yet
 	let cakaju = new Set<number>();
 
@@ -126,7 +127,8 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 			if (teraz === undefined || mam.has(teraz)) {
 				program = s.queue.map((id) => mam.get(id) ?? { id, title: '', artist: null, steps: [], drafted: false, problems: [] });
 				cakaju = new Set(s.queue.filter((id) => !mam.has(id)));
-			}
+			// the song that is on is not here yet: nothing rather than the slides of the program before it
+			} else program = [];
 			void loadProgram();
 			if (role === 'platno' && s.miesto) void loadZasoba();
 		}
@@ -159,7 +161,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 		} catch (e) {
 			// sent again when the stream opens or the timer fires; a stream that only looks open is found out here
 			// (fetch throws a TypeError when the server was not reached at all)
-			if (online && e instanceof TypeError) listen();
+			if (online && e instanceof TypeError && Date.now() - pocuvaOd > 3000) listen();
 		} finally {
 			sending = false;
 			if (unsent && unsent !== sent) void flush();
@@ -238,6 +240,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od
 	function listen() {
 		source?.close();
 		cerstva = false;
+		pocuvaOd = Date.now();
 		source = new EventSource(`/platno/${kod}/stav?ako=${role}`);
 		source.addEventListener('stav', (e) => {
 			online = true;
