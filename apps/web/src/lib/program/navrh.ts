@@ -311,11 +311,19 @@ export interface Zmeny {
 	vynechane?: ReadonlySet<string>;
 	/** lines they added, each after the place it names ('' is the beginning) */
 	pridane?: readonly { po: string; x: Polozka }[];
+	/** the song each other place showed when they made the change: it stays there as long as it may */
+	navrhnute?: ReadonlyMap<string, number>;
 }
 
 /** Puts a programme together: every place takes its best song, around what a person changed. */
-export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane = new Set(), pridane = [] }: Zmeny = {}): Polozka[] {
+export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane = new Set(), pridane = [], navrhnute = new Map() }: Zmeny = {}): Polozka[] {
 	const out: Polozka[] = [], pouzite = new Set<number>([...rucne.values(), ...pridane.map((p) => p.x)].flatMap((r) => (r.id ? [r.id] : [])));
+	// a place nobody touched keeps its song, so no other place may take it
+	const drzi = new Map<string, number>();
+	for (const { miesto } of miesta(z)) {
+		const id = navrhnute.get(miesto);
+		if (id && !rucne.has(miesto) && !vynechane.has(miesto) && !pouzite.has(id)) { drzi.set(miesto, id); pouzite.add(id); }
+	}
 	let pred: string | null = null;
 	const zarad = (x: Polozka) => {
 		// in worship one song flows into the next, so it may move by a tone; a key decided before (pk) stays
@@ -334,7 +342,10 @@ export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane 
 		if (r) zarad({ ...r, nazov: m.nazov });
 		else if (m.pevne) zarad({ preco: [], ...m.pevne, miesto: m.miesto, nazov: m.nazov });
 		else {
-			const k: Kandidat | undefined = kandidati(kniha, m, z, pouzite, pred)[0];
+			const id = drzi.get(m.miesto);
+			if (id) pouzite.delete(id);
+			const l = kandidati(kniha, m, z, pouzite, pred);
+			const k: Kandidat | undefined = l.find((x) => x.id === id && !(x.p && uzJe(x.p, pouzite))) ?? l[0];
 			if (k) pouzite.add(k.id);
 			zarad(naPolozku(m, k, m.cast ? PRAZDNE[m.cast] : m.nazov));
 		}

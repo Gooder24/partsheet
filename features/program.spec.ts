@@ -61,9 +61,10 @@ try {
 	// Enter on the day left the keyboard on the first row: down to Obetovanie and on, Space gives another song
 	ok(await rd('Vstup').evaluate((r) => r === document.activeElement), 'po výbere dňa nie je klávesnica na prvom riadku');
 	for (let i = 0; i < 10; i++) await p.keyboard.press('ArrowDown');
-	const pred = await piesen('Prijímanie');
+	const pred = await piesen('Prijímanie'), ostatne = async () => (await riadky()).filter(([kde]) => kde !== 'Prijímanie'), predTym = await ostatne();
 	await p.keyboard.press('Space');
 	await p.waitForFunction((t) => document.querySelector('.prg .rd[data-m=prijimanie] .tit b')?.textContent !== t, pred);
+	rovne(await ostatne(), predTym, 'iná pieseň na Prijímaní zmenila aj iný riadok');
 	// Enter opens the picker, a number finds the hymn
 	await rd('Záver').click({ position: { x: 20, y: 12 } });
 	await p.keyboard.press('Enter');

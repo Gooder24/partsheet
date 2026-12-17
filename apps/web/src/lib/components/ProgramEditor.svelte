@@ -11,7 +11,7 @@
 	import { bez, datum, denTyzdna, FARBY, kbs, klucDna, menoDna, najdiDen, oDni, pravidla } from '#lib/program/den.ts';
 	import { miesta, zakaz, type Kniha } from '#lib/program/navrh.ts';
 	import { MODLITBY } from '#lib/program/modlitby.ts';
-	import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, riadky, zmenene, type Pridany, type Uprava } from '#lib/program/uprava.ts';
+	import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, podrz, riadky, zmenene, type Pridany, type Uprava } from '#lib/program/uprava.ts';
 	import { DLZKY, suhrn, TEMY, TYPY, type Den, type Druh, type Jks, type Minuly, type Piesen, type Polozka, type Typ, type Zadanie } from '#lib/program/typy.ts';
 	import Modlitba from './Modlitba.svelte';
 
@@ -75,7 +75,7 @@
 		const von = [...u.rucne].flatMap(([m, v]) => { const p = piesne.find((y) => y.id === v.id), preco = p ? zakaz(p, x) : ''; return preco ? [{ m, veta: `${p!.title} (${preco})` }] : []; });
 		spat = von.length ? teraz() : null;
 		sprava = von.length ? `Z programu vypadlo: ${von.map((y) => y.veta).join(', ')}.` : '';
-		if (von.length) u = { ...u, rucne: new Map([...u.rucne].filter(([m]) => !von.some((y) => y.m === m))) };
+		u = { ...u, rucne: new Map([...u.rucne].filter(([m]) => !von.some((y) => y.m === m))), navrhnute: new Map() };
 		vyber = null;
 		den = x;
 	}
@@ -128,18 +128,18 @@
 		spat = null;
 		sprava = v ? '' : 'Inú vhodnú pieseň na toto miesto spevník nemá. Cez Vybrať dáš hocijakú.';
 		vyber = null;
-		if (v) u = { ...u, rucne: new Map(u.rucne).set(m, v) };
+		if (v) u = podrz({ ...u, rucne: new Map(u.rucne).set(m, v) }, l);
 		naRiadok(m);
 	}
 	function vynechaj(m: string) {
 		const i = l.findIndex((x) => x.miesto === m), pred = l[i - 1]?.miesto ?? '';
 		// a line added after this one moves to the line above
 		const pridane = u.pridane.filter((p) => p.miesto !== m).map((p) => (p.po === m ? { ...p, po: pred } : p));
-		u = { ...u, pridane, vynechane: u.pridane.some((p) => p.miesto === m) ? u.vynechane : new Set(u.vynechane).add(m) };
+		u = podrz({ ...u, pridane, vynechane: u.pridane.some((p) => p.miesto === m) ? u.vynechane : new Set(u.vynechane).add(m) }, l);
 		vyber = null;
 		naRiadok((l[i] ?? l[i - 1])?.miesto);
 	}
-	const vratMiesto = (m: string) => { u = { ...u, vynechane: new Set([...u.vynechane].filter((x) => x !== m)) }; naRiadok(m); };
+	const vratMiesto = (m: string) => { u = podrz({ ...u, vynechane: new Set([...u.vynechane].filter((x) => x !== m)) }, l); naRiadok(m); };
 
 	// ---- the picker: another song for a row, or a line to add under it ----
 	let vyber = $state<{ miesto: string; co: 'piesen' | 'modlitba'; pridat: boolean } | null>(null);
@@ -165,10 +165,10 @@
 		spat = null;
 		sprava = '';
 		vyber = null;
-		if (!pridat) { u = { ...u, rucne: new Map(u.rucne).set(miesto, { id: id! }) }; return void naRiadok(miesto); }
+		if (!pridat) { u = podrz({ ...u, rucne: new Map(u.rucne).set(miesto, { id: id! }) }, l); return void naRiadok(miesto); }
 		const n = Math.max(0, ...u.pridane.map((p) => Number(p.miesto.slice(7)) || 0)) + 1;
 		const novy: Pridany = { miesto: `pridane${n}`, po: miesto, ...(co === 'modlitba' ? { modlitba } : { id }) };
-		u = { ...u, pridane: [novy, ...u.pridane] };
+		u = podrz({ ...u, pridane: [novy, ...u.pridane] }, l);
 		naRiadok(novy.miesto);
 	}
 	async function klavesVyberu(e: KeyboardEvent) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { den } from '#lib/server/kalendar.ts';
 import type { Jks, Piesen, Zadanie } from './typy.ts';
 import type { Kniha } from './navrh.ts';
-import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, riadky, type Uprava } from './uprava.ts';
+import { BEZ_ZMENY, dalsia, najdiPiesen, otvor, podrz, riadky, type Uprava } from './uprava.ts';
 import jks from './jks.json' with { type: 'json' };
 
 const piesen = (id: number, x: Partial<Piesen> = {}): Piesen => ({
@@ -39,6 +39,27 @@ describe('changing a proposal', () => {
 		}
 		expect(boli.size).toBeGreaterThan(8);
 		expect(dalsia(kniha, omsa, riadky(kniha, omsa, BEZ_ZMENY), 'zalm')).toBeNull();
+	});
+	for (const [z, m] of [[omsa, 'prijimanie'], [chvaly, 'chvala']] as const) it(`changes one place and leaves the others as they are: ${z.typ}`, () => {
+		const ine = (l: ReturnType<typeof riadky>) => l.filter((x) => x.miesto !== m).map((x) => [x.miesto, x.id]);
+		let u: Uprava = BEZ_ZMENY, l = riadky(kniha, z, u);
+		const pred = ine(l);
+		for (let i = 0; i < 12; i++) {
+			u = podrz({ ...u, rucne: new Map([[m, dalsia(kniha, z, l, m)!]]) }, l);
+			l = riadky(kniha, z, u);
+			expect(ine(l)).toEqual(pred);
+		}
+	});
+	it('finds another song only for the place whose song a person took elsewhere', () => {
+		const pred = riadky(kniha, omsa, BEZ_ZMENY), id = miesto(pred, 'prijimanie').id!;
+		const l = riadky(kniha, omsa, podrz(s({ rucne: new Map([['vstup', { id }]]) }), pred));
+		expect(l.flatMap((x, i) => (x.id === pred[i].id ? [] : [x.miesto]))).toEqual(['vstup', 'prijimanie']);
+		expect(new Set(l.flatMap((x) => x.id ?? [])).size).toBe(l.filter((x) => x.id).length);
+	});
+	it('puts the same song back with a place that was left out', () => {
+		const pred = riadky(kniha, omsa, BEZ_ZMENY), bez = podrz(s({ vynechane: new Set(['vstup']) }), pred), l = riadky(kniha, omsa, bez);
+		expect(l.map((x) => x.id)).toEqual(pred.slice(1).map((x) => x.id));
+		expect(riadky(kniha, omsa, podrz({ ...bez, vynechane: new Set() }, l)).map((x) => x.id)).toEqual(pred.map((x) => x.id));
 	});
 	it('adds a prayer and a song where they were put', () => {
 		const l = riadky(kniha, omsa, s({ pridane: [{ miesto: 'pridane1', po: 'vstup', modlitba: 'duch' }, { miesto: 'pridane2', po: 'pridane1', id: -250 }, { miesto: 'pridane3', po: '', id: 3 }, { miesto: 'pridane4', po: 'nikde', id: 4 }] })).map((x) => x.miesto);

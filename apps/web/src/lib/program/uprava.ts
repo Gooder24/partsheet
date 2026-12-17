@@ -14,9 +14,13 @@ export interface Uprava {
 	rucne: ReadonlyMap<string, Volba>;
 	vynechane: ReadonlySet<string>;
 	pridane: readonly Pridany[];
+	/** what the places they did not touch showed at their last change (podrz): a change of one place leaves the others be */
+	navrhnute: ReadonlyMap<string, number>;
 }
-export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [] };
+export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [], navrhnute: new Map() };
 export const zmenene = (u: Uprava) => !!(u.rucne.size || u.vynechane.size || u.pridane.length);
+/** The change `u` of the programme `l` on the screen, with the songs a person did not touch held where they are. */
+export const podrz = (u: Uprava, l: readonly Polozka[]): Uprava => ({ ...u, navrhnute: new Map([...u.navrhnute, ...l.flatMap((x): [string, number][] => (x.id && !x.rucne ? [[x.miesto, x.id]] : []))]) });
 
 /** A song or a hymn as something to choose, undefined when nobody here may see it. */
 function kandidat(kniha: Kniha, id: number): Kandidat | undefined {
@@ -51,7 +55,7 @@ export function riadky(kniha: Kniha, z: Zadanie, u: Uprava, zname: readonly Polo
 		return { ...x, rucne: true, ...(v.k !== undefined ? { k: v.k, pk: x.k } : {}) };
 	};
 	const l = zostav(kniha, z, {
-		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m) && !u.vynechane.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane,
+		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m) && !u.vynechane.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute,
 		pridane: u.pridane.map((p) => ({ po: p.po, x: p.modlitba
 			? { miesto: p.miesto, nazov: 'Modlitba', druh: 'modlitba' as const, modlitba: p.modlitba, t: MODLITBY[p.modlitba].t, preco: [], min: MODLITBY[p.modlitba].min, rucne: true as const }
 			: polozka(p.miesto, 'Pieseň', { id: p.id! }) }))
@@ -111,7 +115,7 @@ export function otvor(kniha: Kniha, z: Zadanie, polozky: readonly Polozka[]): Up
 		if (!kde.has(x.miesto)) pridane.push({ miesto: x.miesto, po: polozky[i - 1]?.miesto ?? '', ...(x.modlitba ? { modlitba: x.modlitba } : { id: x.id }) });
 		else if (x.id && !kde.get(x.miesto)!.pevne) rucne.set(x.miesto, { id: x.id });
 	}
-	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || p.modlitba) };
+	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || p.modlitba), navrhnute: new Map() };
 	// a key the proposal would not give was set by a person on the song's page: it stays
 	for (const x of polozky) {
 		const v = rucne.get(x.miesto);
