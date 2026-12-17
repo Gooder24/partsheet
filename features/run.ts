@@ -136,8 +136,8 @@ const port = await new Promise<number>((resolve) => {
 const base = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['serve.js'], {
 	cwd: web,
-	// no recordings service: a run that needs one fails at once instead of waiting on asus
-	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: 'http://127.0.0.1:9' },
+	// no recordings service and no old site for passwords: a run that needs one fails at once instead of going out
+	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: 'http://127.0.0.1:9', SPEVNIK_URL: 'http://127.0.0.1:9' },
 	stdio: ['ignore', 'ignore', 'inherit']
 });
 let failed = 0;

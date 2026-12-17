@@ -77,6 +77,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .ps .err{color:var(--chyba);font-size:15px;font-weight:700}
 .login{display:flex;flex-direction:column;gap:14px;max-width:420px}
 .login .btn{align-self:flex-start}
+.settings > .inde{max-width:420px;margin:16px 0 0}
 .lists ~ main .add{margin:-4px 0 14px}
 .lists ~ main h1.page + .add{margin-top:8px}
 .edit{padding:30px 24px 80px;max-width:1500px}
