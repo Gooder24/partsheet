@@ -1,0 +1,227 @@
+# slávenie z romcalu|rok A/B/C (prázdne: vo všetkých rokoch rovnaké)|o čom je evanjelium|témy, podľa ktorých sa vyberajú piesne (src/lib/program/zaradenie.ts)
+mary_mother_of_god||Pastieri našli Máriu, Jozefa a dieťa|maria,narodenie,pokoj
+second_sunday_after_christmas||Slovo sa telom stalo|narodenie,svetlo,slovo
+epiphany_of_the_lord||Klaňanie mudrcov|narodenie,svetlo,kral
+conversion_of_saint_paul_the_apostle||Choďte do celého sveta|povolanie,poslanie,svati
+presentation_of_the_lord||Simeon: svetlo na osvietenie pohanov|svetlo,maria,obeta
+ash_wednesday||Almužna, modlitba a pôst v skrytosti|pokanie,milosrdenstvo,modlitba
+thursday_after_ash_wednesday||Vziať každý deň svoj kríž|kriz,pokanie,dovera
+friday_after_ash_wednesday||Pôst, keď im vezmú ženícha|pokanie,sluzba
+saturday_after_ash_wednesday||Povolanie Léviho|povolanie,pokanie,milosrdenstvo
+chair_of_saint_peter_the_apostle||Ty si Peter|svati,jednota,pastier
+joseph_spouse_of_mary||Jozef prijíma Máriu|svati,rodina,dovera,sluzba
+holy_thursday_v||Umývanie nôh|eucharistia,laska,sluzba
+holy_thursday||Duch Pána je nado mnou|duch,poslanie
+friday_of_the_passion_of_the_lord||Umučenie Pána podľa Jána|kriz,obeta,laska
+annunciation_of_the_lord||Zvestovanie Panne Márii|maria,dovera
+easter_sunday||Prázdny hrob|vzkriesenie,radost,chvala
+easter_monday||Ženy stretnú Vzkrieseného|vzkriesenie,radost
+easter_tuesday||Mária Magdaléna pri hrobe|vzkriesenie,radost,tuzba
+easter_wednesday||Učeníci z Emauz|vzkriesenie,eucharistia,slovo
+easter_thursday||Vzkriesený uprostred učeníkov|vzkriesenie,pokoj,poslanie
+easter_friday||Zázračný rybolov pri Tiberiadskom mori|vzkriesenie,dovera,eucharistia
+easter_saturday||Choďte do celého sveta|vzkriesenie,poslanie
+divine_mercy_sunday||Pokoj vám, Tomášova viera|milosrdenstvo,vzkriesenie,dovera,pokoj
+mark_evangelist||Choďte do celého sveta|svati,poslanie,slovo
+philip_and_james_apostles||Ja som cesta, pravda a život|svati,dovera,poslanie
+matthias_apostle||Vy ste moji priatelia|svati,laska,povolanie
+nativity_of_john_the_baptist||Jeho meno je Ján|svati,povolanie,svetlo
+peter_and_paul_apostles||Ty si Peter|svati,poslanie,jednota
+visitation_of_mary||Mária navštívi Alžbetu|maria,radost,sluzba
+thomas_apostle||Pán môj a Boh môj|svati,dovera
+cyril_constantine_the_philosopher_monk_and_methodius_michael_of_thessaloniki_bishop||Choďte, učte všetky národy|poslanie,slovo,svati
+benedict_of_nursia_abbot||Opustili sme všetko a išli za tebou|svati,povolanie,modlitba
+mary_magdalene||Mária Magdaléna pri hrobe|svati,vzkriesenie,tuzba
+bridget_of_sweden_religious||Ja som vinič|svati,jednota
+james_apostle||Môžete piť kalich?|svati,sluzba,obeta
+gorazd_of_moravia_and_companions||Podobenstvo o kúkoli|svati,slovo
+transfiguration_of_the_lord||Premenenie na vrchu|svetlo,chvala,slovo
+lawrence_of_rome_deacon||Pšeničné zrno|svati,obeta
+bartholomew_apostle||Uvidíte otvorené nebo|svati,povolanie
+exaltation_of_the_holy_cross||Syn človeka musí byť vyzdvihnutý|kriz,laska,obeta
+our_lady_of_sorrows||Hľa, tvoja matka|maria,kriz,dovera
+matthew_apostle||Poď za mnou, Matúš|svati,povolanie,milosrdenstvo
+michael_gabriel_and_raphael_archangels||Boží anjeli budú vystupovať a zostupovať|svati,chvala
+luke_evangelist||Žatva je veľká|svati,poslanie
+simon_and_jude_apostles||Vyvolenie Dvanástich|svati,povolanie
+all_saints||Blahoslavenstvá|svati,radost,nadej
+commemoration_of_all_the_faithful_departed||V dome môjho Otca je veľa príbytkov|nadej,milosrdenstvo,dovera
+dedication_of_the_lateran_basilica||Chrám jeho tela|jednota,chvala
+andrew_apostle||Poďte za mnou|svati,povolanie
+advent_december_24||Zachariášov chválospev|prichod,nadej
+advent_december_24_v||Narodenie Pána v Betleheme|narodenie,svetlo,pokoj
+nativity_of_the_lord||Slovo sa telom stalo|narodenie,svetlo,radost,chvala
+stephen_the_first_martyr||Budú vás nenávidieť pre moje meno|svati,dovera,kriz
+john_apostle||Ján uvidel a uveril|svati,vzkriesenie
+holy_innocents_martyrs||Útek do Egypta|svati,kriz,rodina
+immaculate_conception_of_the_blessed_virgin_mary||Zvestovanie Panne Márii|maria,dovera,radost
+catherine_of_siena_virgin||Zjavil si to maličkým|svati,laska,dovera
+teresa_benedicta_of_the_cross_stein_virgin||Desať panien|svati,nadej
+assumption_of_the_blessed_virgin_mary||Velebí moja duša Pána|maria,chvala,nadej
+nativity_of_the_blessed_virgin_mary||Narodenie Ježišovej Matky|maria,radost
+baptism_of_the_lord|A|Toto je môj milovaný Syn|krst,duch,povolanie
+ordinary_time_2_sunday|A|Hľa, Boží Baránok|obeta,duch,poslanie
+sunday_of_the_word_of_god|A|Ľud bývajúci v tme uvidel veľké svetlo|svetlo,povolanie,slovo
+ordinary_time_4_sunday|A|Blahoslavenstvá|radost,nadej,pokoj
+ordinary_time_5_sunday|A|Vy ste soľ zeme a svetlo sveta|svetlo,sluzba,poslanie
+ordinary_time_6_sunday|A|Prišiel som Zákon naplniť|slovo,pokoj,laska
+lent_1_sunday|A|Pokúšanie na púšti|pokanie,slovo,dovera
+lent_2_sunday|A|Premenenie na vrchu|svetlo,dovera,povolanie
+lent_3_sunday|A|Samaritánka pri studni|tuzba,krst,duch
+ordinary_time_8_sunday|A|Nebuďte ustarostení o život|dovera,pokoj,stvorenie
+lent_4_sunday|A|Uzdravenie slepého od narodenia|svetlo,uzdravenie,krst
+lent_5_sunday|A|Vzkriesenie Lazára|vzkriesenie,nadej,dovera
+palm_sunday_of_the_passion_of_the_lord|A|Umučenie Pána podľa Matúša|kriz,kral,obeta
+easter_time_3_sunday|A|Učeníci z Emauz|vzkriesenie,eucharistia,slovo
+easter_time_4_sunday|A|Ja som brána k ovciam|pastier,dovera,povolanie
+easter_time_5_sunday|A|Ja som cesta, pravda a život|dovera,nadej,jednota
+easter_time_6_sunday|A|Nenechám vás ako siroty|duch,laska,nadej
+ascension_of_the_lord|A|Ja som s vami po všetky dni|poslanie,kral,radost
+easter_time_7_sunday|A|Otče, osláv svojho Syna|modlitba,jednota,chvala
+pentecost_sunday|A|Prijmite Ducha Svätého|duch,poslanie,jednota,pokoj
+our_lord_jesus_christ_the_eternal_high_priest|A|Nie ako ja chcem, ale ako ty|obeta,modlitba,dovera
+most_holy_trinity|A|Boh tak miloval svet|chvala,laska,milosrdenstvo
+most_holy_body_and_blood_of_christ|A|Moje telo je pravý pokrm|eucharistia,vdaka,obeta
+ordinary_time_9_sunday|A|Dom postavený na skale|slovo,dovera,nadej
+most_sacred_heart_of_jesus|A|Som tichý a pokorný srdcom|laska,milosrdenstvo,pokoj
+ordinary_time_10_sunday|A|Povolanie Matúša|milosrdenstvo,povolanie,pokanie
+ordinary_time_11_sunday|A|Žatva je veľká, ale robotníkov málo|poslanie,povolanie,pastier
+ordinary_time_12_sunday|A|Nebojte sa, vy ste hodnotnejší ako vrabce|dovera,poslanie,slovo
+ordinary_time_13_sunday|A|Kto prijíma vás, mňa prijíma|kriz,laska,sluzba
+ordinary_time_14_sunday|A|Poďte ku mne všetci, ktorí sa namáhate|pokoj,dovera,laska
+ordinary_time_15_sunday|A|Rozsievač|slovo,dovera,stvorenie
+ordinary_time_16_sunday|A|Pšenica a kúkoľ|milosrdenstvo,nadej,slovo
+ordinary_time_17_sunday|A|Skrytý poklad a vzácna perla|tuzba,radost,dovera
+ordinary_time_18_sunday|A|Rozmnoženie chlebov|eucharistia,milosrdenstvo,vdaka
+ordinary_time_19_sunday|A|Ježiš kráča po vode|dovera,pokoj,stvorenie
+ordinary_time_20_sunday|A|Viera kanaánskej ženy|dovera,uzdravenie,modlitba
+ordinary_time_21_sunday|A|Ty si Peter|jednota,dovera,chvala
+ordinary_time_22_sunday|A|Kto stratí svoj život pre mňa, nájde ho|kriz,obeta,tuzba
+ordinary_time_23_sunday|A|Kde sú dvaja alebo traja v mojom mene|jednota,laska,modlitba
+ordinary_time_24_sunday|A|Odpustiť sedemdesiatsedem ráz|milosrdenstvo,laska,pokoj
+ordinary_time_25_sunday|A|Robotníci vo vinici|milosrdenstvo,sluzba,povolanie
+ordinary_time_26_sunday|A|Dvaja synovia|pokanie,sluzba,dovera
+ordinary_time_27_sunday|A|Zlí vinohradníci|vdaka,pokoj,sluzba
+ordinary_time_28_sunday|A|Pozvaní na svadobnú hostinu|radost,eucharistia,povolanie
+ordinary_time_29_sunday|A|Čo je cisárovo, cisárovi, a čo je Božie, Bohu|kral,chvala,sluzba
+ordinary_time_30_sunday|A|Najväčšie prikázanie|laska,sluzba,slovo
+ordinary_time_31_sunday|A|Kto je medzi vami väčší, bude vaším služobníkom|sluzba,pokoj,laska
+ordinary_time_32_sunday|A|Desať panien|prichod,nadej,svetlo
+ordinary_time_33_sunday|A|Talenty|sluzba,vdaka,dovera
+our_lord_jesus_christ_king_of_the_universe|A|Čo ste urobili jednému z najmenších, mne ste urobili|kral,sluzba,milosrdenstvo
+advent_1_sunday|A|Bdejte, lebo neviete, v ktorý deň príde váš Pán|prichod,nadej,svetlo
+advent_2_sunday|A|Robte pokánie, priblížilo sa nebeské kráľovstvo|prichod,pokanie,pokoj
+advent_3_sunday|A|Si ten, ktorý má prísť?|radost,prichod,uzdravenie
+advent_4_sunday|A|Anjel sa zjavil Jozefovi|prichod,maria,dovera
+holy_family_of_jesus_mary_and_joseph|A|Útek do Egypta a návrat do Nazareta|rodina,narodenie,dovera
+baptism_of_the_lord|B|Krst v Jordáne|krst,duch,povolanie
+ordinary_time_2_sunday|B|Prví učeníci: poďte a uvidíte|povolanie,tuzba,slovo
+sunday_of_the_word_of_god|B|Kajajte sa a verte evanjeliu, poďte za mnou|povolanie,pokanie,slovo
+ordinary_time_4_sunday|B|Ježiš učí ako ten, čo má moc|slovo,uzdravenie,chvala
+ordinary_time_5_sunday|B|Uzdravenie Petrovej svokry a chorých|uzdravenie,modlitba,sluzba
+ordinary_time_6_sunday|B|Uzdravenie malomocného|uzdravenie,milosrdenstvo,vdaka
+lent_1_sunday|B|Štyridsať dní na púšti|pokanie,dovera,milosrdenstvo
+lent_2_sunday|B|Premenenie na vrchu|svetlo,dovera,obeta
+ordinary_time_7_sunday|B|Uzdravenie ochrnutého|uzdravenie,milosrdenstvo,pokanie
+lent_3_sunday|B|Očistenie chrámu|pokanie,kriz,slovo
+ordinary_time_8_sunday|B|Nové víno do nových mechov|radost,laska,pokanie
+lent_4_sunday|B|Boh tak miloval svet|laska,kriz,svetlo,milosrdenstvo
+lent_5_sunday|B|Pšeničné zrno, ktoré odumrie|obeta,kriz,pokanie
+palm_sunday_of_the_passion_of_the_lord|B|Umučenie Pána podľa Marka|kriz,kral,obeta
+easter_time_3_sunday|B|Vzkriesený uprostred učeníkov|vzkriesenie,pokoj,poslanie
+easter_time_4_sunday|B|Ja som dobrý pastier|pastier,laska,dovera
+easter_time_5_sunday|B|Ja som vinič, vy ste ratolesti|jednota,laska,dovera
+easter_time_6_sunday|B|Milujte sa navzájom|laska,radost,sluzba
+ascension_of_the_lord|B|Vystúpil do neba, choďte do celého sveta|poslanie,kral,radost
+easter_time_7_sunday|B|Aby boli jedno|jednota,modlitba,radost
+pentecost_sunday|B|Duch pravdy, ktorý vychádza od Otca|duch,poslanie,jednota,pokoj
+our_lord_jesus_christ_the_eternal_high_priest|B|Toto je moje telo|eucharistia,obeta,modlitba
+most_holy_trinity|B|Krstite ich v mene Otca i Syna i Ducha Svätého|chvala,krst,poslanie
+most_holy_body_and_blood_of_christ|B|Toto je moje telo, toto je moja krv|eucharistia,vdaka,obeta
+ordinary_time_9_sunday|B|Sobota je pre človeka|sluzba,uzdravenie,vdaka
+most_sacred_heart_of_jesus|B|Prebodnutý bok|laska,milosrdenstvo,kriz
+ordinary_time_10_sunday|B|Kto plní Božiu vôľu, je môj brat|rodina,dovera,milosrdenstvo
+ordinary_time_11_sunday|B|Horčičné zrnko|dovera,nadej,stvorenie
+ordinary_time_12_sunday|B|Utíšenie búrky|dovera,pokoj,stvorenie
+ordinary_time_13_sunday|B|Jairova dcéra: len ver|uzdravenie,dovera,nadej
+ordinary_time_14_sunday|B|Prorok vo svojej vlasti|dovera,slovo
+ordinary_time_15_sunday|B|Rozoslanie Dvanástich|poslanie,povolanie,sluzba
+ordinary_time_16_sunday|B|Ovce bez pastiera|pastier,pokoj,slovo
+ordinary_time_17_sunday|B|Rozmnoženie chlebov|eucharistia,vdaka,sluzba
+ordinary_time_18_sunday|B|Ja som chlieb života|eucharistia,tuzba,dovera
+ordinary_time_19_sunday|B|Živý chlieb z neba|eucharistia,nadej,laska
+ordinary_time_20_sunday|B|Kto bude jesť z tohto chleba, bude žiť naveky|eucharistia,vdaka,nadej
+ordinary_time_21_sunday|B|Pane, a ku komu by sme išli|dovera,slovo,eucharistia
+ordinary_time_22_sunday|B|Čo vychádza zo srdca|pokanie,slovo,milosrdenstvo
+ordinary_time_23_sunday|B|Effeta, otvor sa|uzdravenie,chvala,slovo
+ordinary_time_24_sunday|B|Ty si Mesiáš, vezmi svoj kríž|kriz,dovera,obeta
+ordinary_time_25_sunday|B|Kto chce byť prvý|sluzba,laska,pokoj
+ordinary_time_26_sunday|B|Kto nie je proti nám, je za nás|sluzba,duch,jednota
+ordinary_time_27_sunday|B|Čo Boh spojil|rodina,laska,jednota
+ordinary_time_28_sunday|B|Bohatý mladík|povolanie,obeta,tuzba
+ordinary_time_29_sunday|B|Syn človeka prišiel slúžiť|sluzba,obeta,milosrdenstvo
+ordinary_time_30_sunday|B|Slepý Bartimej|uzdravenie,dovera,svetlo
+ordinary_time_31_sunday|B|Najväčšie prikázanie|laska,slovo
+ordinary_time_32_sunday|B|Vdovin haliernik|obeta,dovera,sluzba
+ordinary_time_33_sunday|B|Nebo a zem sa pominú, moje slová nie|nadej,dovera,slovo
+our_lord_jesus_christ_king_of_the_universe|B|Moje kráľovstvo nie je z tohto sveta|kral,chvala,pokoj
+advent_1_sunday|B|Bdejte, lebo neviete, kedy príde pán domu|prichod,nadej,modlitba
+advent_2_sunday|B|Pripravte cestu Pánovi|prichod,pokanie,slovo
+advent_3_sunday|B|Ján svedčí o svetle|prichod,radost,svetlo
+advent_4_sunday|B|Zvestovanie Panne Márii|prichod,maria,dovera
+holy_family_of_jesus_mary_and_joseph|B|Ježiša prinášajú do chrámu, Simeon|rodina,narodenie,svetlo
+baptism_of_the_lord|C|Otvorilo sa nebo a zostúpil Duch|krst,duch,povolanie
+ordinary_time_2_sunday|C|Svadba v Káne|radost,maria,rodina
+sunday_of_the_word_of_god|C|Dnes sa splnilo toto Písmo|slovo,duch,poslanie
+ordinary_time_4_sunday|C|Nijaký prorok nie je vzácny vo svojej vlasti|laska,slovo,povolanie
+ordinary_time_5_sunday|C|Zatiahni na hlbinu|povolanie,dovera,poslanie
+ordinary_time_6_sunday|C|Blahoslavení chudobní|dovera,nadej,radost
+lent_1_sunday|C|Pokúšanie na púšti|pokanie,dovera,slovo
+lent_2_sunday|C|Premenenie na vrchu|svetlo,modlitba,dovera
+ordinary_time_7_sunday|C|Milujte svojich nepriateľov|laska,milosrdenstvo,pokoj
+lent_3_sunday|C|Figovník a čas na obrátenie|pokanie,milosrdenstvo,dovera
+ordinary_time_8_sunday|C|Z plnosti srdca hovoria ústa|slovo,pokanie,vdaka
+lent_4_sunday|C|Márnotratný syn|milosrdenstvo,pokanie,radost,laska
+lent_5_sunday|C|Žena, ktorej Ježiš odpustil|milosrdenstvo,pokanie,nadej
+palm_sunday_of_the_passion_of_the_lord|C|Umučenie Pána podľa Lukáša|kriz,kral,obeta
+easter_time_3_sunday|C|Šimon, miluješ ma?|laska,povolanie,vzkriesenie
+easter_time_4_sunday|C|Moje ovce počúvajú môj hlas|pastier,dovera,povolanie
+easter_time_5_sunday|C|Nové prikázanie|laska,jednota,radost
+easter_time_6_sunday|C|Svoj pokoj vám dávam|pokoj,duch,laska
+ascension_of_the_lord|C|Vystúpil do neba a oni sa mu klaňali|poslanie,kral,radost
+easter_time_7_sunday|C|Aby všetci boli jedno|jednota,modlitba,laska
+pentecost_sunday|C|Prijmite Ducha Svätého|duch,poslanie,jednota,pokoj
+our_lord_jesus_christ_the_eternal_high_priest|C|Posväť ich pravdou|modlitba,jednota,obeta
+most_holy_trinity|C|Duch vás uvedie do plnej pravdy|chvala,duch,laska
+most_holy_body_and_blood_of_christ|C|Rozmnoženie chlebov|eucharistia,vdaka,obeta
+most_sacred_heart_of_jesus|C|Pastier hľadá stratenú ovcu|laska,milosrdenstvo,pastier
+ordinary_time_10_sunday|C|Vzkriesenie mládenca z Naimu|milosrdenstvo,nadej,uzdravenie
+ordinary_time_11_sunday|C|Hriešnica, ktorá veľmi milovala|milosrdenstvo,laska,pokanie
+ordinary_time_12_sunday|C|Za koho ma pokladáte vy?|kriz,dovera,tuzba
+ordinary_time_13_sunday|C|Nasledovať Ježiša bez obzerania|povolanie,obeta,laska
+ordinary_time_14_sunday|C|Rozoslanie sedemdesiatich dvoch|poslanie,pokoj,povolanie
+ordinary_time_15_sunday|C|Milosrdný Samaritán|milosrdenstvo,laska,sluzba
+ordinary_time_16_sunday|C|Marta a Mária|slovo,sluzba,modlitba
+ordinary_time_17_sunday|C|Pane, nauč nás modliť sa|modlitba,dovera,duch
+ordinary_time_18_sunday|C|Boháč a plné stodoly|dovera,vdaka,tuzba
+ordinary_time_19_sunday|C|Kde je váš poklad, tam bude aj vaše srdce|dovera,nadej,sluzba
+ordinary_time_20_sunday|C|Oheň som prišiel vrhnúť na zem|kriz,duch,dovera
+ordinary_time_21_sunday|C|Tesná brána|dovera,poslanie,radost
+ordinary_time_22_sunday|C|Kto sa ponižuje, bude povýšený|sluzba,laska,vdaka
+ordinary_time_23_sunday|C|Niesť svoj kríž|kriz,povolanie,obeta
+ordinary_time_24_sunday|C|Stratená ovca a márnotratný syn|milosrdenstvo,radost,pokanie
+ordinary_time_25_sunday|C|Nemôžete slúžiť Bohu aj mamone|sluzba,modlitba,dovera
+ordinary_time_26_sunday|C|Boháč a Lazár|milosrdenstvo,nadej,sluzba
+ordinary_time_27_sunday|C|Pane, daj nám väčšiu vieru|dovera,sluzba,modlitba
+ordinary_time_28_sunday|C|Desať malomocných a jeden vďačný|vdaka,uzdravenie,chvala
+ordinary_time_29_sunday|C|Modliť sa a neochabovať|modlitba,dovera,slovo
+ordinary_time_30_sunday|C|Farizej a mýtnik|pokanie,milosrdenstvo,modlitba
+ordinary_time_31_sunday|C|Zachej|milosrdenstvo,radost,pokanie
+ordinary_time_32_sunday|C|Boh nie je Bohom mŕtvych, ale živých|nadej,vzkriesenie,dovera
+ordinary_time_33_sunday|C|Svojou vytrvalosťou si získate život|dovera,nadej,poslanie
+our_lord_jesus_christ_king_of_the_universe|C|Dnes budeš so mnou v raji|kral,kriz,milosrdenstvo
+advent_1_sunday|C|Bdejte a modlite sa|prichod,nadej,modlitba
+advent_2_sunday|C|Pripravte cestu Pánovi|prichod,pokanie,slovo
+advent_3_sunday|C|Čo máme robiť? Ján Krstiteľ|radost,pokoj,prichod
+advent_4_sunday|C|Mária navštívi Alžbetu|maria,prichod,radost
+holy_family_of_jesus_mary_and_joseph|C|Dvanásťročný Ježiš v chráme|rodina,narodenie

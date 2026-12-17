@@ -1,12 +1,18 @@
 <script lang="ts">
+	import '#lib/ds/program.css';
 	import Header from '#lib/components/Header.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { datum, FARBY } from '#lib/program/den.ts';
+	import { TYPY } from '#lib/program/typy.ts';
 	import Lock from '~icons/iconoven/lock';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const date = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return `${+d}. ${+m}. ${y}`; };
+	// the coming programmes at a glance, the rest on demand
+	let vsetky = $state(false);
+	const programy = $derived(vsetky ? data.programy : data.programy.slice(0, 8));
 	const OLD = 'https://spevnik.mustangy.sk';
 </script>
 
@@ -25,9 +31,25 @@
 	</aside>
 	<main>
 		<h1 class="page">Prehľad</h1>
-		{#if page.data.user}<p class="add"><a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
+		{#if page.data.user}<p class="add"><a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a> <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
 		<div class="cols">
 			<section>
+				{#if data.programy.length}
+				<h3 class="sec">Omše a chvály <small>najbližšie hore</small></h3>
+				<table class="tbl books programy">
+					<thead><tr><th>Program</th><th>Deň</th><th class="wide">Čo v ňom je</th></tr></thead>
+					<tbody>
+						{#each programy as p (p.id)}
+							<tr>
+								<td class="nm"><a href="/manager/{p.id}"><i class="farba" style:--lit={FARBY[p.farba] ?? '#FFFFFF'} title={p.farba}></i><b>{p.name}</b></a>{#if !p.name.startsWith(TYPY[p.typ])}<span>{TYPY[p.typ]}</span>{/if}</td>
+								<td class="num">{datum(p.d)}</td>
+								<td class="wide">{p.obsah}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+				{#if data.programy.length > programy.length}<p class="add"><button class="btn sm" type="button" onclick={() => (vsetky = true)}>Ukázať všetkých {data.programy.length}</button></p>{/if}
+				{/if}
 				<h3 class="sec">Spevníky <small>naposledy menené hore</small></h3>
 				{#if data.books.length}
 				<table class="tbl books">
@@ -69,3 +91,5 @@
 		</div>
 	</main>
 </div>
+
+<!-- avoid-ai-design-ignore-file: K7 — :focus-visible is global in lib/ds/app.css -->

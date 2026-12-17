@@ -65,6 +65,50 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
 		VALUES (9901, 'Omša na skúšku', '', ?, 1, '2026-12-15', '2026-12-15', '1-Omša', '1-990020,1-990021,', 2)`).run(tester);
 }
+// program.spec.ts: songs for every place of a Mass and of an evening of worship, each sorted by a person, and one saved
+// programme for offline.spec.ts, an evening three days from now with a hymn and prayers
+{
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	const kam = (z: object) => ({ ord: null, casti: [], obdobia: [], temy: [], chvaly: [], zivost: 3, omsa: true, adoracia: false, liturgicka: false, poznamka: '', kto: 'tester', kedy: '2026-12-16 10:00:00', ...z });
+	const l: [number, string, string, string, object][] = [
+		[990101, 'Príď k nám, Duchu', 'D', 'Príď k nám, Duchu, obnov tvár zeme', { casti: ['vstup'], obdobia: ['duch'], temy: ['duch'], zivost: 4 }],
+		[990102, 'Vchádzame s radosťou', 'G', 'Vchádzame s radosťou do tvojho domu', { casti: ['vstup', 'zaver'], temy: ['radost'], chvaly: ['otvorenie'], zivost: 4 }],
+		[990103, 'Pane, zmiluj sa zo skúšky', 'Am', 'Pane, zmiluj sa. Kriste, zmiluj sa.', { ord: 'kyrie', liturgicka: true }],
+		[990104, 'Glória zo skúšky', 'G', 'Glória, glória, spieva nebo aj zem', { ord: 'gloria', liturgicka: true }],
+		[990105, 'Aleluja zo skúšky', 'C', 'Aleluja, aleluja, aleluja', { ord: 'aleluja', liturgicka: true }],
+		[990106, 'Svätý zo skúšky', 'D', 'Svätý, svätý, svätý Pán Boh všetkých svetov. Plné sú nebesia i zem tvojej slávy. Hosana na výsostiach. Požehnaný, ktorý prichádza v mene Pánovom. Hosana na výsostiach.', { ord: 'svaty', liturgicka: true }],
+		[990107, 'Baránok zo skúšky', 'Em', 'Baránok Boží, ty snímaš hriechy sveta, zmiluj sa nad nami. Baránok Boží, ty snímaš hriechy sveta, daruj nám pokoj.', { ord: 'baranok', liturgicka: true }],
+		[990108, 'Prijmi naše dary', 'F', 'Prijmi naše dary, chlieb a víno', { casti: ['obetovanie'], temy: ['obeta'], zivost: 2 }],
+		[990109, 'Chlieb života', 'D', 'Ty si chlieb života pre nás', { casti: ['prijimanie'], temy: ['eucharistia'], chvaly: ['poklona'], adoracia: true, zivost: 2 }],
+		[990110, 'Zostaň so mnou', 'G', 'Zostaň so mnou, keď sa zvečerieva', { casti: ['prijimanie', 'podakovanie'], temy: ['dovera'], chvaly: ['odovzdanie'], adoracia: true, zivost: 2 }],
+		[990111, 'Ďakujem ti, Pane', 'C', 'Ďakujem ti, Pane, za tento deň', { casti: ['podakovanie'], temy: ['vdaka'], chvaly: ['vdaka'] }],
+		[990112, 'Idem do sveta', 'A', 'Idem do sveta s tvojím slovom', { casti: ['zaver'], temy: ['poslanie'], chvaly: ['poslanie'], zivost: 4 }],
+		[990113, 'Klaniam sa ti', 'E', 'Klaniam sa ti v tichu svojho srdca', { casti: ['prijimanie'], temy: ['eucharistia'], chvaly: ['poklona'], adoracia: true, zivost: 2 }],
+		// a third above the song to the Holy Spirit: the second one played after it moves to another key
+		[990114, 'Duchu Svätý, veď nás', 'C', 'Duchu Svätý, veď nás svojou cestou', { casti: ['prijimanie'], temy: ['duch'], chvaly: ['duch'] }],
+		[990115, 'Spievam tvojmu menu', 'E', 'Spievam tvojmu menu každé ráno', { casti: ['vstup'], temy: ['chvala'], chvaly: ['chvala'], zivost: 4 }],
+		[990116, 'Nech znie tvoja chvála', 'E', 'Nech znie tvoja chvála po celej zemi', { casti: ['vstup'], temy: ['chvala'], chvaly: ['chvala'], zivost: 4 }],
+		[990117, 'Noc v Betleheme', 'G', 'V tichej noci v Betleheme leží dieťa', { casti: ['vstup', 'prijimanie', 'zaver'], obdobia: ['vianoce'], temy: ['narodenie'], zivost: 4 }],
+		[990118, 'Vypočuj nás, Pane', 'D', 'Vypočuj nás, Pane, keď voláme', { temy: ['modlitba'], chvaly: ['prosba'], zivost: 2 }],
+		[990119, 'Matka naša, oroduj', 'G', 'Matka naša, oroduj za nás', { temy: ['maria'], chvaly: ['maria'], zivost: 2 }]
+	];
+	for (const [id, title, chord, words] of l) {
+		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
+			VALUES (?, ?, 'Zbor na skúšku', ?, 1, 0, '2026-12-16', '2026-12-16', ?, ?, 0)`).run(id, title, tester, `${chord}\n1. ${words}`, words);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Zbor na skúšku', words);
+	}
+	fs.writeFileSync(path.join(dir, 'zaradenie.json'), JSON.stringify(Object.fromEntries(l.map(([id, , , , z]) => [id, kam(z)]))));
+	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
+		VALUES (9902, 'Chvály bez signálu', '', ?, 1, '2026-12-16', '2026-12-16', '1-Otvorenie,2-Poklona', '1-990102,2-990113,', 2)`).run(tester);
+	const den = new Date(Date.now() + 3 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Bratislava' });
+	fs.writeFileSync(path.join(dir, 'programy.json'), JSON.stringify({ 9902: { typ: 'vecerne', den, druh: 'mladeznicke', dlzka: 60, tema: '', meno: 'Chvály bez signálu', polozky: [
+		{ miesto: 'otvorenie', nazov: 'Otvorenie', druh: 'piesen', id: 990102, t: 'Vchádzame s radosťou', a: 'Zbor na skúšku', min: 4 },
+		{ miesto: 'duch_modlitba', nazov: 'Modlitba', druh: 'modlitba', modlitba: 'duch', t: 'Príď, Duchu Svätý', min: 1 },
+		{ miesto: 'poklona', nazov: 'Poklona', druh: 'piesen', id: 990113, t: 'Klaniam sa ti', a: 'Zbor na skúšku', min: 5 },
+		{ miesto: 'ticho1', nazov: 'Ticho', druh: 'ticho', t: '3 minúty ticha', min: 3 },
+		{ miesto: 'pridane1', nazov: 'Pieseň', druh: 'jks', id: -317, t: 'Ctíme túto Sviatosť slávnu', a: 'JKS 317', min: 4 }
+	] } }));
+}
 d.close();
 // a session for tester, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);

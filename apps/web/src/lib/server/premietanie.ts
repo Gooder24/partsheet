@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
-import { draftSlides, parseSlides, stepsOf } from '#lib/slides.ts';
+import { programy } from './programStore.ts';
+import { breakLine, draftSlides, parseSlides, stepsOf, textSteps } from '#lib/slides.ts';
+import { datum } from '#lib/program/den.ts';
+import { MODLITBY } from '#lib/program/modlitby.ts';
+import jks from '#lib/program/jks.json' with { type: 'json' };
 import { DEFAULT_LOOK, type Background, type Look, type Pos, type ProgSong, type Stav } from '#lib/premietanie.ts';
 
 // Premietanie keeps two files next to the database, which the sync rebuilds but never touches (as song-notes.json):
@@ -164,6 +168,19 @@ export function subscribe(code: string, role: Role, send: (s: Stav) => void): ((
 
 // ---- the program ----
 
+// A program of a Mass or of worship also holds hymns of the JKS and prayers: in the queue, where a song is its id, a
+// hymn is its number with a minus and a prayer -(10000 + its number), so a queue stays a list of numbers.
+const MODLITBA = 10_000;
+const HYMNS = new Map((jks as { n: number; t: string }[]).map((j) => [-j.n, j.t]));
+const PRAYERS = new Map(Object.values(MODLITBY).map((m) => [-(MODLITBA + m.cislo), m]));
+function unsung(id: number): ProgSong | null {
+	const hymn = HYMNS.get(id), prayer = PRAYERS.get(id);
+	const of = { id, drafted: false, problems: [] };
+	// the words of a hymn are in the book people hold, the screen says which one to open
+	if (hymn) return { ...of, title: hymn, artist: `JKS ${-id}`, steps: [{ label: 'JKS', note: '', lines: [`JKS ${-id}`, ...breakLine(hymn)], part: 1, of: 1 }] };
+	return prayer ? { ...of, title: prayer.t, artist: 'modlitba', steps: textSteps('Modlitba', prayer.text) } : null;
+}
+
 /** The songs of a screen's program with their slides, as the screen's owner sees them (their private songs too). */
 export function programOf(code: string): { prog: number; songs: ProgSong[] } | null {
 	const s = screens.get(code);
@@ -178,6 +195,8 @@ function songsOf(s: Screen): ProgSong[] {
 		`SELECT id, title, artist, content, public, owner_id FROM songs WHERE id IN (${s.queue.map(() => '?').join(',')})`, ...s.queue).map((r) => [r.id, r]));
 	const saved = readSlides();
 	return s.queue.map((id) => {
+		const other = id < 0 ? unsung(id) : null;
+		if (other) return other;
 		const r = rows.get(id);
 		// a song that is gone, or private to someone else, keeps its place so the others do not move under the operator
 		if (!r || !(r.public || owner?.is_admin || r.owner_id === owner?.id)) return { id, title: 'Pieseň už nie je v spevníku', artist: null, steps: [], drafted: false, problems: [] };
@@ -230,11 +249,13 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		return stavOf(s);
 	}
 	if (!user) return 'Na toto sa treba prihlásiť.';
-	const exists = (ids: number[]) => new Set(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : []);
+	const exists = (ids: number[]) => new Set([...ids.filter((id) => HYMNS.has(id) || PRAYERS.has(id)),
+		...(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : [])]);
 	// the song on the screen stays the song on the screen when the program around it changes
 	const requeue = (ids: number[], from: string | null) => {
 		const current = s.queue[s.pos.song];
-		const at = current === undefined ? -1 : ids.indexOf(current);
+		// a prayer or a song can be in the program twice: the one that is on is the nearest
+		const at = current === undefined ? -1 : ids.reduce((best, id, i) => (id === current && (best < 0 || Math.abs(i - s.pos.song) < Math.abs(best - s.pos.song)) ? i : best), -1);
 		s.queue = ids.slice(0, MAX_QUEUE);
 		s.from = from;
 		s.pos = at >= 0 ? { song: at, step: s.pos.step } : { song: s.queue.length ? 0 : -1, step: -1 };
@@ -242,15 +263,17 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 	if (o.op === 'book') {
 		const b = one<{ name: string; songs: string }>('SELECT name, songs FROM songbooks WHERE id = ? AND public = 1', int(o.id) ?? 0);
 		if (!b) return 'Taký spevník nemáme.';
-		const ids = b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1]));
+		const p = programy().get(int(o.id) ?? 0);
+		// a programme goes as it was put together; of a songbook each song once, in its order, as its own page walks it
+		const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + MODLITBY[x.modlitba]?.cislo)] : x.id ? [x.id] : []))
+			: [...new Set(b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1])))];
 		const known = exists(ids);
-		// each song once, in the songbook's order, as the songbook's own page walks it
-		requeue([...new Set(ids)].filter((id) => known.has(id)), b.name);
+		requeue(ids.filter((id) => known.has(id)), b.name);
 		s.pos = { song: s.queue.length ? 0 : -1, step: -1 };
 		s.blank = false;
 		changed(s, true);
 	} else if (o.op === 'queue') {
-		const ids = Array.isArray(o.ids) ? o.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
+		const ids = Array.isArray(o.ids) ? o.ids.map(Number).filter((n) => Number.isInteger(n) && n !== 0) : null;
 		if (!ids) return 'Program neprišiel celý, skús to znova.';
 		const known = exists(ids);
 		requeue(ids.filter((id) => known.has(id)), s.from);
@@ -338,6 +361,15 @@ export function backgroundFile(code: string, file: string): { path: string; type
 	return { path: full, type: BG_TYPES[ext], size: fs.statSync(full).size };
 }
 
-/** The songbooks a program can be loaded from, newest first. */
-export const songbooksToLoad = () =>
-	all<{ id: number; name: string; modified: string }>('SELECT id, name, modified FROM songbooks WHERE public = 1 ORDER BY modified DESC');
+/** What a program can be loaded from: the Masses and worship of these days by their day, then the songbooks, newest first. */
+export function songbooksToLoad(): { id: number; name: string; kedy?: string }[] {
+	const l = all<{ id: number; name: string }>('SELECT id, name FROM songbooks WHERE public = 1 ORDER BY modified DESC'), p = programy();
+	const dnes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bratislava' });
+	const vzdialeny = (d: string) => Math.abs(Date.parse(d.slice(0, 10)) - Date.parse(dnes));
+	return [
+		// the nearest day on top: that is the one being prepared or sung
+		...l.filter((b) => p.has(b.id)).map((b) => ({ ...b, d: p.get(b.id)!.den })).sort((a, b) => vzdialeny(a.d) - vzdialeny(b.d))
+			.map(({ id, name, d }) => ({ id, name, kedy: datum(d.slice(0, 10)) })),
+		...l.filter((b) => !p.has(b.id))
+	];
+}

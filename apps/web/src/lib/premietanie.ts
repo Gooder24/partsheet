@@ -8,6 +8,7 @@ export type Pos = { song: number; step: number };
 export type Background = 'cierna' | 'obrazok' | 'video' | 'kamera';
 /** `tma` darkens the background under the words, 0 to 80 percent; `pismo` scales the words, 60 to 100 percent. */
 export type Look = { bg: Background; url: string; tma: number; pismo: number };
+/** `id` is a song's; below zero it is a hymn's number in the JKS or a prayer, which have no page and no slides to fix. */
 export type ProgSong = { id: number; title: string; artist: string | null; steps: Step[]; drafted: boolean; problems: string[] };
 export type Stav = {
 	name: string;

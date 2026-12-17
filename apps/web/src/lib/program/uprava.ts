@@ -1,0 +1,121 @@
+import type { Piesen, Polozka, Zadanie } from './typy.ts';
+import { ORD } from './typy.ts';
+import { bez } from './den.ts';
+import { bodyCast, kandidati, miesta, naPolozku, zakaz, zJks, zostav, zPiesne, type Kandidat, type Kniha, type Miesto } from './navrh.ts';
+import { MODLITBY } from './modlitby.ts';
+
+// What a person does with a proposal in the editor: picks another song, leaves a place out, adds a line. Only the
+// choices are kept; the titles, keys, reasons and warnings are worked out again for the day and the neighbours.
+
+/** A song (its id) or a hymn (its number with a minus) picked for a place; `k` a key that stays whatever its neighbours. */
+export interface Volba { id: number; k?: string | null }
+export interface Pridany { miesto: string; po: string; id?: number; modlitba?: string }
+export interface Uprava {
+	rucne: ReadonlyMap<string, Volba>;
+	vynechane: ReadonlySet<string>;
+	pridane: readonly Pridany[];
+}
+export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [] };
+export const zmenene = (u: Uprava) => !!(u.rucne.size || u.vynechane.size || u.pridane.length);
+
+/** A song or a hymn as something to choose, undefined when nobody here may see it. */
+function kandidat(kniha: Kniha, id: number): Kandidat | undefined {
+	if (id < 0) {
+		const j = kniha.jks.find((x) => x.n === -id);
+		return j && zJks(j);
+	}
+	const p = kniha.piesne.find((x) => x.id === id);
+	return p && zPiesne(p);
+}
+
+/** Why a person should think twice about a song at this place: `zle` is against the day's rules, `inde` only says it is
+ *  sorted elsewhere. */
+function pozor(kniha: Kniha, k: Kandidat, m: Miesto | undefined, z: Zadanie): { zle: string; inde: string } {
+	const p = k.p, inde = 'je zaradená inam';
+	if (!p) return { zle: '', inde: 'v JKS je v inom oddiele' };
+	const den = zakaz(p, z.den);
+	if (p.sukromna) return { zle: 'je súkromná, ostatní ju v programe neuvidia', inde: '' };
+	if (den) return { zle: den, inde: '' };
+	if (!p.omsa) return { zle: `do kostola sa nehodí${p.poznamka ? `: ${p.poznamka}` : ''}`, inde: '' };
+	if (m?.ord) return { zle: '', inde: p.ord === m.ord ? '' : `nie je to ${ORD[m.ord]}` };
+	if (m?.cast) return { zle: '', inde: bodyCast(kniha, p, m.cast, z, new Set()).nie };
+	return { zle: '', inde: m?.rola && !p.chvaly.includes(m.rola) ? inde : '' };
+}
+
+/** The lines of the programme: the proposal with the person's changes in it. `zname` are lines of the saved programme
+ *  with songs this person cannot otherwise see. */
+export function riadky(kniha: Kniha, z: Zadanie, u: Uprava, zname: readonly Polozka[] = []): Polozka[] {
+	const kde = new Map(miesta(z).map((m) => [m.miesto, m]));
+	const polozka = (miesto: string, nazov: string, v: Volba): Polozka => {
+		const k = kandidat(kniha, v.id), x = k ? naPolozku({ miesto, nazov }, k) : { ...(zname.find((y) => y.id === v.id) ?? naPolozku({ miesto, nazov }, undefined, 'Pieseň už nie je v spevníku')), miesto, nazov, preco: [] };
+		return { ...x, rucne: true, ...(v.k !== undefined ? { k: v.k, pk: x.k } : {}) };
+	};
+	const l = zostav(kniha, z, {
+		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m) && !u.vynechane.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane,
+		pridane: u.pridane.map((p) => ({ po: p.po, x: p.modlitba
+			? { miesto: p.miesto, nazov: 'Modlitba', druh: 'modlitba' as const, modlitba: p.modlitba, t: MODLITBY[p.modlitba].t, preco: [], min: MODLITBY[p.modlitba].min, rucne: true as const }
+			: polozka(p.miesto, 'Pieseň', { id: p.id! }) }))
+	});
+	return l.map((x, i) => {
+		if (!x.rucne || !x.id) return x;
+		const m = kde.get(x.miesto), k = moznosti(kniha, z, l, x.miesto, i).find((y) => y.id === x.id), p = kandidat(kniha, x.id);
+		const { zle, inde } = p ? pozor(kniha, p, m, z) : { zle: '', inde: '' };
+		const ton = x.preco.filter((s) => s.includes('aby nadviazala')), pohnuta = !!x.pk && x.pk !== x.k;
+		return { ...x, preco: [...(k?.preco.filter((s) => !(pohnuta && s.startsWith('nadväzuje')) && !(x.varovanie && s.startsWith('text sa líši'))) ?? [inde].filter(Boolean)), ...ton], ...(zle ? { varovanie: `Pozor: ${zle}.` } : {}) };
+	});
+}
+
+/** What may stand at a place instead of what is there, best first, without the songs the programme has elsewhere. */
+export function moznosti(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string, i = l.findIndex((x) => x.miesto === miesto)): Kandidat[] {
+	const m = miesta(z).find((x) => x.miesto === miesto);
+	if (!m) return [];
+	const pred = z.typ !== 'omsa' && l[i - 1]?.druh === 'piesen' ? (l[i - 1].k ?? null) : null;
+	return kandidati(kniha, m, z, new Set(l.flatMap((x) => (x.id && x.miesto !== miesto ? [x.id] : []))), pred).filter((k) => k.b > -90);
+}
+
+/** The next song for a place, round and round its twelve best. */
+export function dalsia(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string): Volba | null {
+	const k = moznosti(kniha, z, l, miesto).slice(0, 12), teraz = l.find((x) => x.miesto === miesto)?.id;
+	const i = k.findIndex((x) => x.id === teraz), n = k[(i + 1) % k.length];
+	return n && n.id !== teraz ? { id: n.id } : null;
+}
+
+export interface Najdena { k: Kandidat; preco: string; zle: boolean }
+/** Songs and hymns for what someone typed in the picker: a title, an artist, the first line or a hymn's number; with
+ *  nothing typed the best ones for the place. `miesto` is null when a song is being added. */
+export function najdiPiesen(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string | null, text: string, kolko = 8): Najdena[] {
+	const navrhnute = miesto ? moznosti(kniha, z, l, miesto) : [], q = bez(text), m = miesta(z).find((x) => x.miesto === miesto);
+	if (!q) return navrhnute.slice(0, kolko).map((k) => ({ k, preco: k.preco.join(' · '), zle: false }));
+	const podla = new Map(navrhnute.map((k) => [k.id, k])), vPrograme = l.filter((x) => x.miesto !== miesto).flatMap((x) => x.id ?? []);
+	const cislo = /^(jks )?(\d{1,3})$/.exec(q)?.[2], out: (Najdena & { b: number })[] = [];
+	const uz = (p: Piesen) => vPrograme.some((id) => id === p.id || p.dvojniky.includes(id));
+	for (const p of kniha.piesne) {
+		const t = bez(p.title), kde = cislo ? -1 : t.startsWith(q) ? 3 : t.includes(q) ? 2 : bez(p.artist).includes(q) || bez(p.zaciatok).includes(q) ? 1 : -1;
+		if (kde < 0) continue;
+		const n = podla.get(p.id), k = n ?? zPiesne(p), w = n ? { zle: '', inde: '' } : pozor(kniha, k, m, z), nie = uz(p) ? 'už je v programe' : w.zle || w.inde;
+		out.push({ k, preco: nie || k.preco.join(' · ') || p.zaciatok, zle: !!w.zle || uz(p), b: kde * 10 + (nie ? 0 : 5) });
+	}
+	for (const j of kniha.jks) {
+		const kde = cislo ? (j.n === Number(cislo) ? 4 : -1) : bez(j.t).includes(q) ? 1 : -1;
+		if (kde < 0) continue;
+		const n = podla.get(-j.n), nie = vPrograme.includes(-j.n) ? 'už je v programe' : n || !miesto ? '' : 'v JKS je v inom oddiele';
+		out.push({ k: n ?? zJks(j), preco: nie || (n?.preco.join(' · ') ?? ''), zle: nie === 'už je v programe', b: kde * 10 + (nie ? 0 : 5) });
+	}
+	return out.sort((a, b) => b.b - a.b || a.k.t.localeCompare(b.k.t, 'sk')).slice(0, kolko);
+}
+
+/** The choices that make a saved programme again: every song it has stays, and what it lacks was left out. */
+export function otvor(kniha: Kniha, z: Zadanie, polozky: readonly Polozka[]): Uprava {
+	const kde = new Map(miesta(z).map((m) => [m.miesto, m])), rucne = new Map<string, Volba>(), pridane: Pridany[] = [];
+	for (const [i, x] of polozky.entries()) {
+		if (!kde.has(x.miesto)) pridane.push({ miesto: x.miesto, po: polozky[i - 1]?.miesto ?? '', ...(x.modlitba ? { modlitba: x.modlitba } : { id: x.id }) });
+		else if (x.id && !kde.get(x.miesto)!.pevne) rucne.set(x.miesto, { id: x.id });
+	}
+	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || p.modlitba) };
+	// a key the proposal would not give was set by a person on the song's page: it stays
+	for (const x of polozky) {
+		const v = rucne.get(x.miesto);
+		if (v && x.druh === 'piesen' && riadky(kniha, z, u, polozky).find((y) => y.miesto === x.miesto)?.k !== x.k) rucne.set(x.miesto, { ...v, k: x.k });
+	}
+	return u;
+}

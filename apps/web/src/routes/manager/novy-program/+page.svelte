@@ -1,0 +1,12 @@
+<script lang="ts">
+	import Header from '#lib/components/Header.svelte';
+	import ProgramEditor from '#lib/components/ProgramEditor.svelte';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+</script>
+
+<svelte:head><title>Nová omša alebo chvály, Partsheet</title></svelte:head>
+
+<Header mode="manager" />
+<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} error={form?.error} cancel="/manager" />

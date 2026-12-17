@@ -132,6 +132,20 @@ function slidesFrom(lines: string[]): string[][] {
 	return Array.from({ length: n }, (_, i) => lines.slice(Math.round((i * lines.length) / n), Math.round(((i + 1) * lines.length) / n)));
 }
 
+/** A text that is read, not sung (a prayer), as presses of Ďalej: at most four lines on a slide, a new one for each
+ *  paragraph, and a line of the text broken in two is never split between slides. */
+export function textSteps(label: string, text: string): Step[] {
+	const slides: string[][] = [];
+	for (const paragraph of text.split(/\n{2,}/)) {
+		slides.push([]);
+		for (const line of paragraph.split('\n').map((l) => breakLine(l.trim()))) {
+			if (slides.at(-1)!.length && slides.at(-1)!.length + line.length > SLIDE_LINES) slides.push([]);
+			slides.at(-1)!.push(...line);
+		}
+	}
+	return slides.map((lines, i) => ({ label, note: '', lines, part: i + 1, of: slides.length }));
+}
+
 /**
  * The zápis a song starts with, from its chords-over-words source: numbered verses, the refrain where ® starts
  * a stanza (or a stanza stands without a number among numbered verses) and again wherever ®: ends one or its first

@@ -178,8 +178,8 @@ self.addEventListener('fetch', (event) => {
 		lastMode = seg;
 		event.waitUntil(caches.open(PAGES).then((c) => c.put(LAST, new Response(seg))));
 	}
-	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
-	if (/\/(upravit|noty|nova|novy|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	// signing in and editing (a song, its notes, a programme) need the server; a kept copy would show an old form
+	if (/\/(upravit|noty|nova|novy|novy-program|program|zaradenie|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	// Premietanie is live: the controller and a plátno's state and program come from the server, never from a kept
 	// copy (the screen's own page is kept, so the box by the projector starts without a network too); a background
 	// video comes in ranges, which the browser keeps by itself

@@ -1,0 +1,45 @@
+<script lang="ts">
+	import '#lib/ds/program.css';
+	import { denTyzdna, datum, FARBY } from '#lib/program/den.ts';
+	import { suhrn, TYPY, type Den, type Polozka, type Typ } from '#lib/program/typy.ts';
+	import Modlitba from './Modlitba.svelte';
+
+	// a saved programme on its page: every place in its order, a song opens with the keys of this programme
+	let { program, editable }: { program: { id: number; name: string; typ: Typ; den: Den; polozky: Polozka[]; owner: string | null }; editable: boolean } = $props();
+	const piesne = $derived(program.polozky.some((x) => x.druh === 'piesen'));
+	const premietat = $derived(piesne || program.polozky.some((x) => x.druh === 'jks' || x.druh === 'modlitba'));
+</script>
+
+<div class="denh">
+	<i class="farba" style:--lit={FARBY[program.den.farba] ?? '#FFFFFF'} title={program.den.farba}></i>
+	<div>
+		<h1 class="page">{program.name}</h1>
+		<p class="when">{[!program.name.startsWith(TYPY[program.typ]) && TYPY[program.typ], `${denTyzdna(program.den.d)} ${datum(program.den.d)}`, program.name !== program.den.nazov && program.den.nazov, suhrn(program.polozky, program.typ), program.owner && `spravuje ${program.owner}`].filter(Boolean).join(' · ')}</p>
+	</div>
+</div>
+{#if editable || premietat}
+	<p class="print">
+		{#if editable}<a class="btn sm" href="/manager/{program.id}/program">Upraviť program</a>{/if}
+		{#if premietat}
+			<a class="btn sm" href="/manager/{program.id}/tlac?mod=lyrics">Texty na tlač</a>
+			<a class="btn sm" href="/manager/{program.id}/tlac?mod=chords">Akordy na tlač</a>
+			<a class="btn sm" href="/premietanie?spevnik={program.id}">Premietať</a>
+		{/if}
+	</p>
+{/if}
+<ol class="sheet prg hotovy">
+	{#each program.polozky as x (x.miesto)}
+		<li class="rd {x.druh}" class:slaby={x.druh === 'modlitba' || x.druh === 'text' || x.druh === 'ticho'}>
+			<span class="kde">{x.nazov}</span>
+			<div class="co">
+				<div class="tit">
+					{#if x.druh === 'piesen'}<a href="/lyrics/song/{x.id}?spevnik={program.id}"><b>{x.t}</b></a>{:else}<b>{x.t}</b>{/if}{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk">na kontrolu</span>{/if}
+				</div>
+				{#if x.modlitba}<Modlitba id={x.modlitba} />{/if}
+			</div>
+			<span class="ton">{#if x.k}<span class="key-i" title={x.pk && x.pk !== x.k ? `zapísaná v ${x.pk}` : 'tónina piesne'}>{x.k}</span>{/if}</span>
+		</li>
+	{/each}
+</ol>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

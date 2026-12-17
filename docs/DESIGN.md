@@ -28,6 +28,7 @@ Záložka módu vyrastá z linky pod hlavičkou a je zároveň tlačidlo značky
 | `--chyba` | #B42318 | len chyby a povinné pole |
 | `--lahka` `--stredna` `--tazka` | #1E8449 #B87400 #C62F28 | len stĺpiky obtiažnosti, ako v main zelená, žltá a červená (grafika, 3 : 1 aj na stole) |
 | YouTube | #FF0000 | len logo YouTube v tlačidle, nie naša farba |
+| `FARBY` v `lib/program/den.ts` | #1E8449 #6A3FA5 #FFFFFF #C62F28 #E58FB0 | len prúžok liturgickej farby dňa pri omši a chválach (`.farba`), vždy s názvom farby v texte alebo v titulku |
 
 Farba módu nikdy nie je farba textu ani farba dát. Stĺpce v Zázname sú sivé.
 

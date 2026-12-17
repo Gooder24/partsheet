@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakLine, draftSlides, parseSlides, stepsOf, SCREEN_LINE } from './slides.ts';
+import { breakLine, draftSlides, parseSlides, stepsOf, textSteps, SCREEN_LINE } from './slides.ts';
 
 const SONG = `Poradie: 1 R 2 R Medzihra B R×2
 
@@ -116,5 +116,14 @@ describe('draftSlides', () => {
 	it('keeps a mark that shares its line with the chords of the words below', () => {
 		const text = draftSlides('1. C     G\nPrvá sloha\n\n®: Am    F\nRefrén náš\n\nB: C G\nMost\n®:');
 		expect(text).toBe('Poradie: 1 R B R\n\n[1]\nPrvá sloha\n\n[R]\nRefrén náš\n\n[B]\nMost\n');
+	});
+});
+
+describe('textSteps', () => {
+	it('starts a slide for each paragraph and never splits a line of the text between slides', () => {
+		const steps = textSteps('Modlitba', 'Modlime sa.\nVečný Bože, ty osvecuješ srdcia veriacich svetlom Ducha Svätého;\ndaj, prosíme, aby sme v tomto Duchu poznávali, čo je správne.\n\nAmen.');
+		expect(steps.map((s) => s.lines)).toEqual([['Modlime sa.', 'Večný Bože,', 'ty osvecuješ srdcia veriacich', 'svetlom Ducha Svätého;'],
+			['daj, prosíme,', 'aby sme v tomto Duchu poznávali,', 'čo je správne.'], ['Amen.']]);
+		expect(steps.map((s) => [s.label, s.part, s.of])).toEqual([['Modlitba', 1, 3], ['Modlitba', 2, 3], ['Modlitba', 3, 3]]);
 	});
 });

@@ -1,0 +1,8 @@
+{
+	"private": true,
+	"type": "module",
+	"dependencies": {
+		"@romcal/calendar.slovakia": "3.0.0-dev.148",
+		"romcal": "3.0.0-dev.148"
+	}
+}

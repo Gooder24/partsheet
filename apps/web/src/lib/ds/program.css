@@ -1,0 +1,99 @@
+/* A programme (a Mass, adoration, worship): the editor and the saved one. Tokens and controls come from partsheet.css and app.css. */
+.zadanie{display:flex;flex-direction:column;gap:20px}
+.shell > .zadanie .when{margin:-12px 0 0}
+.zadanie .typy li{cursor:pointer}
+.zadanie .f select{height:44px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 16px var(--text);padding:0 10px}
+.ps .zadanie .help{font-weight:400;font-size:13.5px;line-height:1.35}
+.ps .zadanie .f label,.ps .zadanie .f .l{color:var(--toner)}
+.ps .vyb{align-self:flex-start}
+.vyb button{height:34px;padding:0 13px;border-radius:7px;font:400 15px var(--text);color:var(--toner);transition:background var(--pohyb)}
+.vyb button:hover{background:var(--stol)}
+.vyb button[aria-checked=true]{background:var(--toner);color:var(--papier);font-weight:700}
+.kedy{position:relative}
+.dni{position:absolute;z-index:4;left:0;right:0;top:76px;list-style:none;background:var(--papier);border:1.5px solid var(--toner);border-radius:12px;padding:6px;box-shadow:6px 6px 0 rgba(21,24,28,.12);color:var(--toner)}
+.dni li{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border-radius:8px;font-size:15px;line-height:1.25;cursor:pointer}
+.dni li[aria-selected=true],.dni li[role]:hover{background:var(--stol)}
+.dni .nie{display:block;color:var(--sivy);cursor:default}
+.dni em{font:700 14.5px/1 var(--display);color:var(--sivy);white-space:nowrap}
+/* the liturgical colour of the day, the one thing here that is a colour because it is one */
+.farba{display:block;width:12px;height:26px;border-radius:3px;background:var(--lit);box-shadow:inset 0 0 0 1.5px rgba(21,24,28,.28)}
+.prg-main{max-width:960px}
+.denh{display:grid;grid-template-columns:14px minmax(0,1fr);gap:0 16px;margin-bottom:18px}
+.denh .farba{width:14px;height:100%;min-height:42px;border-radius:4px}
+.denh h1.page{font-size:40px;text-wrap:balance}
+.denh .when{font-size:15px;color:var(--sivy);margin-top:6px}
+.denh .fakty{font-size:15.5px;line-height:1.5;margin-top:4px}
+.denh .cit{white-space:nowrap}
+.predvecer{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-4px 0 14px;font-size:15.5px}
+.prg{list-style:none}
+.rd{display:grid;grid-template-columns:148px minmax(0,1fr) auto auto;gap:2px 14px;align-items:baseline;padding:10px 14px 11px 18px;border-bottom:1px solid var(--linka);min-height:44px;transition:background var(--pohyb)}
+.rd:last-child{border-bottom:0}
+.rd[tabindex]{cursor:pointer;outline-offset:-3px}
+.rd[tabindex]:hover{background:var(--stol)}
+.rd[aria-current]{background:color-mix(in srgb,var(--spevniky) 16%,white)}
+.rd .kde{font:800 17px/1.25 var(--display)}
+.rd.slaby .kde,.rd.slaby .tit b{color:var(--sivy)}
+.rd.text .tit b,.rd.ticho .tit b{font-weight:400;color:var(--toner)}
+.rd.modlitba .tit b{color:var(--toner)}
+.tit{font-size:17px;line-height:1.3}
+.aut{color:var(--sivy);font-size:15px}
+.preco,.var{font-size:14px;line-height:1.4;color:var(--sivy);margin-top:1px}
+.var{color:var(--chyba);font-weight:700}
+.modl{font-size:15.5px;line-height:1.45;margin-top:6px;max-width:60ch}
+.modl p + p{margin-top:8px}
+.prg .key-i{display:inline-block;padding:3px 7px;border-radius:7px;background:var(--papier);box-shadow:inset 0 0 0 1.5px var(--sivy);font:700 14.5px/1 var(--display);white-space:nowrap}
+.akcie{display:flex;gap:6px;visibility:hidden;align-self:start;margin:-6px 0}
+.rd:hover .akcie,.rd[aria-current] .akcie{visibility:visible}
+.ps .btn.ik{width:34px;padding:0;justify-content:center}
+.ps .btn.ik .ic{margin:0}
+.rd.prazdne .tit b{color:var(--sivy);font-weight:400}
+.vyberac{grid-column:1/-1;margin:8px 0 4px;background:var(--papier);border:1.5px solid var(--toner);border-radius:12px;padding:8px;cursor:default}
+.vyberac .field input{flex:1;min-width:0;border:0;outline:0;background:none;height:38px;font:400 16px var(--text)}
+.vyberac ul{list-style:none;margin-top:6px;max-height:330px;overflow:auto}
+.vyberac li{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 10px;border-radius:8px;font-size:16px;line-height:1.3;cursor:pointer}
+.vyberac li > span:first-child{flex:1;min-width:0}
+.vyberac li[aria-selected=true]{background:var(--toner);color:var(--papier)}
+.vyberac li[aria-selected=true] :is(small,.aut){color:#C9CED2}
+.vyberac li[aria-selected=true] .key-i{color:var(--toner)}
+.vyberac li:not([aria-selected=true])[role]:hover{background:var(--stol)}
+.vyberac small{display:block;font-size:14px;color:var(--sivy)}
+.vyberac .nie{color:var(--sivy);cursor:default}
+.pod{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.prg-main > .note{margin:12px 0 0;max-width:72ch}
+.sprava{background:var(--papier);border:1.5px solid var(--toner);border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15.5px;line-height:1.4}
+.prg-act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;bottom:0;z-index:3;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0;margin-top:16px}
+.prg-prec{margin-top:28px}
+.suhrn{font-size:15px}
+.klavesy{margin-left:auto;font-size:13.5px;color:var(--sivy);display:flex;gap:14px;white-space:nowrap}
+.neslavi{padding:22px 24px 24px;max-width:640px}
+.neslavi p{font-size:16px;line-height:1.5}
+.neslavi .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hotovy .rd{grid-template-columns:148px minmax(0,1fr) auto}
+.hotovy .tit a{color:inherit;text-decoration:none}
+.hotovy .tit a:hover b{text-decoration:underline}
+/* the list of programmes on Prehľad */
+.programy{margin-bottom:34px}
+.programy .farba{display:inline-block;width:10px;height:20px;margin-right:10px;vertical-align:-4px}
+.rd,.vyberac{scroll-margin:80px 0 84px}
+@media (max-width:1180px){.klavesy{display:none}}
+@media (hover:none){.akcie{visibility:visible}}
+@media (max-width:900px){
+  .shell > .zadanie{padding:18px 14px 6px;gap:16px}
+  .zadanie .typy{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .ps .zadanie .typy li{min-height:44px}
+  .ps .zadanie .f input,.zadanie .f select{font-size:17px}
+  .vyb button{height:42px}
+  .denh h1.page{font-size:32px}
+  .rd,.hotovy .rd{grid-template-columns:minmax(0,1fr) auto;padding:11px 12px 12px;gap:3px 10px}
+  .rd .kde{grid-column:1;font-size:15px;color:var(--sivy)}
+  .rd .ton{grid-column:2;grid-row:1}
+  .rd .co{grid-column:1/-1}
+  .akcie{display:none;grid-column:1/-1;visibility:visible;margin:6px 0 0}
+  .rd[aria-current] .akcie{display:flex}
+  .ps .akcie .btn{height:42px;padding:0 16px;font-size:15.5px}
+  .ps .akcie .btn.ik{width:42px;padding:0;margin-left:auto}
+  .prg-act .btn{height:48px}
+  .prg-act kbd{display:none}
+  .prg-act{flex-wrap:nowrap}
+  .suhrn{flex:1;min-width:0;font-size:14px;line-height:1.3}
+}

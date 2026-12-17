@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
+	import ProgramView from '#lib/components/ProgramView.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
 	import { bookList, rememberList, unique } from '#lib/songList.ts';
 	import { modeOf } from '#lib/modes.ts';
@@ -27,23 +28,27 @@
 			<li><a class="t" href="/premietanie">Premietanie</a><span class="c"></span></li>
 		</ul>
 	</aside>
-	<main>
-		<h2>{book.name}</h2>
-		<p class="when">{[book.description, `${songs.length} ${n(songs.length)}`, book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
-		{#if songs.length || data.editable}
-			<p class="print">
-				{#if data.editable}<a class="btn sm" href="/manager/{book.id}/upravit">Upraviť spevník</a>{/if}
-				{#if songs.length}<a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a>{/if}
-				{#if songs.length}<a class="btn sm" href="/premietanie?spevnik={book.id}">Premietať</a>{/if}
-			</p>
-		{/if}
-		{#each book.chapters as c}
-			{#if c.name && book.chapters.length > 1}<h3 class="sec">{c.name}</h3>{/if}
-			<ul class="hits" style="--c:var(--{lyrics.color});--ct:var(--{lyrics.text})">
-				{#each c.songs as song, i (`${i}-${song.id}`)}<SongRow {song} href="/lyrics/song/{song.id}?spevnik={book.id}" />{/each}
-			</ul>
+	<main class:prg-main={!!data.program}>
+		{#if data.program}
+			<ProgramView program={data.program} editable={data.editable} />
 		{:else}
-			<p class="empty">V spevníku zatiaľ nie je žiadna pieseň.</p>
-		{/each}
+			<h2>{book.name}</h2>
+			<p class="when">{[book.description, `${songs.length} ${n(songs.length)}`, book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
+			{#if songs.length || data.editable}
+				<p class="print">
+					{#if data.editable}<a class="btn sm" href="/manager/{book.id}/upravit">Upraviť spevník</a>{/if}
+					{#if songs.length}<a class="btn sm" href="/manager/{book.id}/tlac?mod=lyrics">Texty na tlač</a> <a class="btn sm" href="/manager/{book.id}/tlac?mod=chords">Akordy na tlač</a>{/if}
+					{#if songs.length}<a class="btn sm" href="/premietanie?spevnik={book.id}">Premietať</a>{/if}
+				</p>
+			{/if}
+			{#each book.chapters as c}
+				{#if c.name && book.chapters.length > 1}<h3 class="sec">{c.name}</h3>{/if}
+				<ul class="hits" style="--c:var(--{lyrics.color});--ct:var(--{lyrics.text})">
+					{#each c.songs as song, i (`${i}-${song.id}`)}<SongRow {song} href="/lyrics/song/{song.id}?spevnik={book.id}" />{/each}
+				</ul>
+			{:else}
+				<p class="empty">V spevníku zatiaľ nie je žiadna pieseň.</p>
+			{/each}
+		{/if}
 	</main>
 </div>

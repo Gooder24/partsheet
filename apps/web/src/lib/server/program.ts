@@ -1,0 +1,139 @@
+import { all, one } from './db.ts';
+import type { User } from './auth.ts';
+import { decorateIds, type Viewer } from './songs.ts';
+import { removeSongbook, saveSongbook } from './songbookEdit.ts';
+import { replaceSongbookKeys, songbookKeys } from './songbookKeys.ts';
+import { den, dniMedzi, dnes } from './kalendar.ts';
+import { programy, zapisProgram, type Ulozena, type Ulozeny } from './programStore.ts';
+import { piesne, slovenskaTonina } from './zaradenie.ts';
+import { datum, denTyzdna, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
+import { MODLITBY } from '#lib/program/modlitby.ts';
+import { DLZKY, jeKluc, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
+import jks from '#lib/program/jks.json' with { type: 'json' };
+
+const JKS = new Map((jks as Jks[]).map((j) => [j.n, j.t]));
+const ZMAZANA = 'Pieseň už nie je v spevníku', CUDZIA = 'Súkromná pieseň';
+
+const popis = (typ: Typ, d: Den) => `${typ === 'omsa' ? `${TYPY.omsa}, ` : ''}${denTyzdna(d.d)}${typ === 'omsa' ? ` ${datum(d.d)}` : `, ${d.nazov}`}`.slice(0, 500);
+
+/** A programme as its page and the editor show it. */
+export interface Program extends Omit<Ulozeny, 'den' | 'polozky'> {
+	id: number;
+	name: string;
+	den: Den;
+	polozky: Polozka[];
+	ownerId: number | null;
+	owner: string | null;
+	/** a song in it is private, so the phone keeps no copy */
+	sukromny: boolean;
+}
+
+/** A programme as this person may see it; null when there is none with that id. */
+export function program(id: number, viewer: Viewer): Program | null {
+	const p = programy().get(id), d = p && den(p.den);
+	const b = p && one<{ name: string; owner_id: number | null; owner: string | null }>('SELECT b.name, b.owner_id, u.name AS owner FROM songbooks b LEFT JOIN users u ON u.id = b.owner_id WHERE b.id = ?', id);
+	if (!p || !d || !b) return null;
+	const ids = p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [x.id] : [])), keys = songbookKeys(id);
+	const vidi = new Map(decorateIds(ids, viewer).map((s) => [s.id, s]));
+	const tony = new Map((ids.length ? all<{ id: number; content: string }>(`SELECT id, content FROM songs WHERE id IN (${ids.join(',')})`) : []).map((r) => [r.id, slovenskaTonina(r.content)]));
+	return {
+		...p, id, name: b.name, den: d, ownerId: b.owner_id, owner: (b.owner ?? '').trim().split(/\s+/)[0] || null, sukromny: [...vidi.values()].some((s) => !s.public),
+		polozky: p.polozky.map((x): Polozka => {
+			if (x.druh !== 'piesen' || !x.id) return { ...x, preco: [], ...(x.druh === 'jks' || x.druh === 'prazdne' ? { mozno: true as const } : {}) };
+			const s = vidi.get(x.id);
+			if (!s) return { ...x, druh: 'prazdne', id: undefined, t: tony.has(x.id) ? CUDZIA : ZMAZANA, a: '', preco: [], mozno: true };
+			const pk = tony.get(x.id) ?? null, k = keys[x.id] ?? pk;
+			return { ...x, t: s.title, a: s.artist ?? '', preco: [], k, ...(k !== pk ? { pk } : {}), ...(s.needsReview ? { naKontrolu: true as const } : {}), mozno: true };
+		})
+	};
+}
+
+/** The coming days from the nearest one, then the past ones from the last. */
+export function podlaDna(a: string, b: string): number {
+	const teraz = dnes(), pride = a >= teraz;
+	return pride !== (b >= teraz) ? (pride ? -1 : 1) : pride ? a.localeCompare(b) : b.localeCompare(a);
+}
+
+/** Every programme for the list on Prehľad, the next one first. */
+export function zoznamProgramov() {
+	const mena = new Map(all<{ id: number; name: string }>('SELECT id, name FROM songbooks WHERE public = 1').map((b) => [b.id, b.name]));
+	return [...programy()].flatMap(([id, p]) => {
+		const d = den(p.den);
+		return d ? [{ id, name: mena.get(id) ?? '', typ: p.typ, d: d.d, farba: d.farba, obsah: suhrn(p.polozky, p.typ) }] : [];
+	}).sort((a, b) => podlaDna(a.d, b.d) || b.id - a.id);
+}
+
+/** What the editor puts a programme together from, for this person. `id` is the programme being edited. */
+export function prePripravu(user: User, id?: number) {
+	const teraz = dnes(), od = plusDni(teraz, -60), po = plusDni(teraz, 400);
+	const dni = dniMedzi(od, po), upravovany = id ? program(id, user) : null;
+	// an old programme opens with its own day, also when the others start later
+	if (upravovany && !dni.some((x) => klucDna(x) === klucDna(upravovany.den))) dni.push(upravovany.den);
+	const minule: Minuly[] = [...programy()].filter(([i, p]) => i !== id && p.den >= plusDni(teraz, -130) && p.den <= po)
+		.map(([i, p]) => ({ id: i, d: p.den.slice(0, 10), piesne: p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [x.id] : [])) }));
+	const l: Piesen[] = piesne(user);
+	return { dnes: teraz, dni, minule, piesne: l };
+}
+
+export interface ProgramEdit extends Ulozeny { tony: Record<number, string> }
+const TON = /^[A-H](#|b|s)?m?$/;
+const veta = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** The programme a form sent, checked; a sentence saying what is wrong otherwise. `id` is the programme being edited. */
+export function cleanProgram(form: FormData, user: User, id?: number): ProgramEdit | string {
+	const CELY = 'Program neprišiel celý, skús ho uložiť znova.';
+	let raw: Record<string, unknown>;
+	try {
+		raw = JSON.parse(String(form.get('program') ?? ''));
+	} catch {
+		return CELY;
+	}
+	if (!raw || typeof raw !== 'object' || !jeKluc(TYPY, raw.typ) || !Array.isArray(raw.polozky)) return CELY;
+	const typ = raw.typ, d = den(String(raw.den ?? ''));
+	if (!d) return 'Taký deň v kalendári nie je.';
+	if (typ === 'omsa' && !pravidla(d).omsa) return `${d.nazov}: v tento deň sa omša neslávi, program sa nedá uložiť.`;
+	if (!raw.polozky.length) return 'Program je prázdny.';
+	if (raw.polozky.length > 60) return 'Program má najviac 60 položiek.';
+	const riadky = raw.polozky as Record<string, unknown>[], ids = riadky.filter((x) => x?.druh === 'piesen').map((x) => Math.trunc(Number(x.id))).filter((n) => n > 0);
+	// a song that is already in the programme stays, also when this editor cannot see it
+	const smu = new Set([...decorateIds(ids, user).map((s) => s.id), ...(id ? (programy().get(id)?.polozky ?? []).flatMap((x) => x.id ?? []) : [])]);
+	const polozky: Ulozena[] = [], tony: Record<number, string> = {}, miesta = new Set<string>();
+	for (const x of riadky) {
+		const miesto = String(x?.miesto ?? '');
+		if (!/^[a-z0-9_]{1,30}$/.test(miesto) || miesta.has(miesto)) return CELY;
+		miesta.add(miesto);
+		const spolu = { miesto, nazov: veta(x.nazov, 60), min: Math.min(120, Math.max(0, Math.trunc(Number(x.min)) || 0)) };
+		const cislo = Math.trunc(Number(x.id)), t = veta(x.t, 200), a = veta(x.a, 200);
+		if (x.druh === 'piesen') {
+			if (!smu.has(cislo)) return `Pieseň „${t}“ už v spevníku nie je, vyber inú.`;
+			polozky.push({ ...spolu, druh: 'piesen', id: cislo, t, a });
+			if (typeof x.k === 'string' && typeof x.pk === 'string' && x.k !== x.pk && TON.test(x.k)) tony[cislo] = x.k;
+		} else if (x.druh === 'jks') {
+			const nazov = JKS.get(-cislo);
+			if (!nazov) return `Číslo JKS ${-cislo} nepoznám.`;
+			polozky.push({ ...spolu, druh: 'jks', id: cislo, t: nazov, a: `JKS ${-cislo}` });
+		} else if (x.druh === 'modlitba') {
+			if (!jeKluc(MODLITBY, x.modlitba)) return CELY;
+			polozky.push({ ...spolu, druh: 'modlitba', modlitba: x.modlitba, t: MODLITBY[x.modlitba].t });
+		} else if (x.druh === 'text' || x.druh === 'ticho' || x.druh === 'prazdne') polozky.push({ ...spolu, druh: x.druh, t, a });
+		else return CELY;
+	}
+	const dlzka = Number(raw.dlzka);
+	return {
+		typ, den: klucDna(d), druh: raw.druh === 'liturgicke' ? 'liturgicke' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '',
+		meno: veta(raw.meno, 120), polozky, tony
+	};
+}
+
+/** Saves a programme; without an id it is a new one owned by the user. Returns its id. */
+export function ulozProgram(user: User, { tony, ...p }: ProgramEdit, id?: number): number {
+	const d = den(p.den)!;
+	const chapters = p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [{ name: x.nazov.replace(/,/g, ''), songs: [x.id] }] : []));
+	const kniha = saveSongbook(user, { name: p.meno || menoDna(p.typ, d), description: popis(p.typ, d), chapters: chapters.length ? chapters : [{ name: '', songs: [] }] }, id);
+	zapisProgram(kniha, p);
+	replaceSongbookKeys(kniha, tony);
+	return kniha;
+}
+
+/** Takes a programme off the site, as a songbook is taken off. */
+export const odstranProgram = (user: User, id: number) => removeSongbook(user, id);

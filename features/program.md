@@ -1,0 +1,22 @@
+# Omše a chvály
+
+Program omše, adorácie, večerných alebo ranných chvál. Na **Spevníky** (Prehľad) je vedľa Nového spevníka tlačidlo
+**Nová omša alebo chvály**. Program navrhne appka sama zo spevníka, bez internetu a bez AI; človek ho potom mení.
+
+- Povie **deň**: dátum („20. 12.“), „nedeľa“, „zajtra“ alebo meno sviatku („Turíce“). Appka ukáže, aký je to deň v
+  cirkevnom kalendári, jeho farbu, čítania a pravidlá (Glória, Krédo, Aleluja), a podľa nich navrhne piesne na každé
+  miesto omše. Žiadna pieseň nie je v programe dvakrát a pieseň z iného obdobia sa nenavrhne.
+- Na **Veľký piatok** a Bielu sobotu povie, že sa omša neslávi, a nič neuloží.
+- Omša má dva módy: **Mládežnícke** (piesne zo spevníka) a **Liturgické** (čísla z JKS). V oboch sa dá ručne vybrať
+  hocijaká pieseň aj hocijaké číslo JKS.
+- Na riadku programu: **medzera** dá inú pieseň, **Enter** otvorí výber (názov, interpret alebo číslo JKS), **Delete**
+  riadok vynechá a „Vrátiť: …“ ho vráti. Pridať sa dá pieseň aj modlitba s celým textom. **Ctrl+S** uloží. Odchod
+  z rozpísaného programu sa najprv spýta.
+- Pri hudobnom poriadku omše, ktorého text sa líši od misála, je upozornenie.
+- **Chvály a adorácia** majú dĺžku, modlitby s textom, ticho a Božie slovo. Pieseň, ktorá by po predošlej skočila do
+  vzdialenej tóniny, sa posunie o najviac celý tón a program povie prečo; otvorená z programu je v tej tónine.
+- Uložený program je na Prehľade, najbližší hore. Dá sa znova otvoriť na úpravu s tým istým obsahom, vytlačiť (Texty,
+  Akordy; s modlitbami a číslami JKS v poradí, ako idú) a premietať (číslo JKS je na plátne ako číslo a názov,
+  modlitba po častiach).
+- Na stránke piesne je **Hodí sa na**; kto smie pieseň upravovať, to opraví a ďalší návrh sa tým riadi.
+- **Odstrániť program** ho po potvrdení zmaže, piesne ostanú.

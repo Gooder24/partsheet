@@ -13,6 +13,12 @@ const read = (): Keys => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,
 /** Song id → key for one songbook. */
 export const songbookKeys = (bookId: number): Record<string, string> => read()[bookId] ?? {};
 
+const write = (all: Keys) => {
+	const tmp = `${file}.${process.pid}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n');
+	fs.renameSync(tmp, file);
+};
+
 /** Saves the key a song is played in within a songbook; null takes it away. */
 export function saveSongbookKey(bookId: number, songId: number, key: string | null) {
 	const all = read();
@@ -20,7 +26,14 @@ export function saveSongbookKey(bookId: number, songId: number, key: string | nu
 	if (key) book[songId] = key;
 	else delete book[songId];
 	if (!Object.keys(book).length) delete all[bookId];
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n');
-	fs.renameSync(tmp, file);
+	write(all);
+}
+
+/** Saves the keys of a whole songbook at once; the ones it had before go. */
+export function replaceSongbookKeys(bookId: number, keys: Record<number, string>) {
+	const all = read();
+	if (!all[bookId] && !Object.keys(keys).length) return;
+	if (Object.keys(keys).length) all[bookId] = { ...keys };
+	else delete all[bookId];
+	write(all);
 }

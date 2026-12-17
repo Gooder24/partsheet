@@ -138,7 +138,10 @@
 		<label class="f zdroj"><span>Program zo spevníka</span>
 			<select onchange={(e) => { const id = Number(e.currentTarget.value); e.currentTarget.value = ''; if (id) void live.ask({ op: 'book', id }); }}>
 				<option value="">{stav?.from ? `${stav.from} (načítať iný)` : 'Vyber spevník'}</option>
-				{#each data.books as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+				{#if data.books.some((b) => b.kedy)}
+					<optgroup label="Omše a chvály">{#each data.books.filter((b) => b.kedy) as b (b.id)}<option value={b.id}>{b.name}{b.kedy && !b.name.includes(b.kedy) ? `, ${b.kedy}` : ''}</option>{/each}</optgroup>
+					<optgroup label="Spevníky">{#each data.books.filter((b) => !b.kedy) as b (b.id)}<option value={b.id}>{b.name}</option>{/each}</optgroup>
+				{:else}{#each data.books as b (b.id)}<option value={b.id}>{b.name}</option>{/each}{/if}
 			</select>
 		</label>
 
@@ -183,7 +186,7 @@
 					<h1>{song.title}</h1>
 					<p class="when">{song.artist ?? 'bez interpreta'}{#if song.drafted}, slajdy sú návrh z textu piesne{/if}</p>
 				</div>
-				<a class="btn" href="/lyrics/song/{song.id}/slajdy?spat={encodeURIComponent(page.url.pathname)}">Upraviť slajdy</a>
+				{#if song.id > 0}<a class="btn" href="/lyrics/song/{song.id}/slajdy?spat={encodeURIComponent(page.url.pathname)}">Upraviť slajdy</a>{/if}
 				<button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button>
 			</div>
 			{#each song.problems as p}<p class="err">{p}</p>{/each}

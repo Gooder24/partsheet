@@ -3,6 +3,7 @@ import type { ListedSong } from '#lib/songList.ts';
 import { termsOf, matchedLine, filterOf, NO_FILTER, type Filter } from '#lib/search.ts';
 import { TEMPOS, tempoBand, tempoRange } from '#lib/notes/tempo.ts';
 import { tempos } from './songNotes.ts';
+import { programy } from './programStore.ts';
 
 export { filterOf, NO_FILTER, type Filter };
 
@@ -156,8 +157,9 @@ export function song(id: number, viewer: Viewer) {
 		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
 		capoAlt: (r.capo_alt as string | null) ?? null,
 		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
-		songbooks: all<{ name: string }>(
-			"SELECT name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).map((b) => b.name) };
+		// programmes of Masses are songbooks too, one a week: they would bury the real ones
+		songbooks: all<{ id: number; name: string }>(
+			"SELECT id, name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).filter((b) => !programy().has(b.id)).map((b) => b.name) };
 }
 
 /** Every song id with its last change, for the phone's offline copy. */

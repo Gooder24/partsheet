@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
 import { all } from '#lib/server/db.ts';
+import { programy } from '#lib/server/programStore.ts';
 import { cleanSongbook, removeSongbook, saveSongbook, songbookForEdit } from '#lib/server/songbookEdit.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -13,6 +14,8 @@ function allowed(locals: App.Locals, url: URL, id: number) {
 }
 
 export const load: PageServerLoad = ({ params, locals, url }) => {
+	// a programme has an editor of its own, which keeps its prayers and its day
+	if (programy().has(params.id)) redirect(303, `/manager/${params.id}/program`);
 	const { book } = allowed(locals, url, params.id);
 	const ids = [...new Set(book.edit.chapters.flatMap((c) => c.songs))];
 	// titles of the songs already in, also private ones of others, so the list says what each row is
@@ -24,6 +27,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 export const actions: Actions = {
 	ulozit: async ({ params, locals, url, request }) => {
 		const { user } = allowed(locals, url, params.id);
+		if (programy().has(params.id)) redirect(303, `/manager/${params.id}/program`);
 		const edit = cleanSongbook(await request.formData());
 		if (typeof edit === 'string') return fail(400, { error: edit });
 		saveSongbook(user, edit, params.id);

@@ -75,6 +75,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .login{display:flex;flex-direction:column;gap:14px;max-width:420px}
 .login .btn{align-self:flex-start}
 .lists ~ main .add{margin:-4px 0 14px}
+.lists ~ main h1.page + .add{margin-top:8px}
 .edit{padding:30px 24px 80px;max-width:1500px}
 .edit > h2{font:800 25px/1.05 var(--display)}
 .edit > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 16px}
@@ -198,7 +199,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 /* songbooks table and feed on the overview */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;margin-top:22px}
 .books td{padding-top:9px;padding-bottom:9px;vertical-align:middle}
-.books .nm{max-width:330px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.books .nm{max-width:258px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .books .nm span{color:var(--sivy);font-size:14px;margin-left:8px}
 .books .nm a{color:inherit;text-decoration:none}
 .books .nm a:hover b{text-decoration:underline}
@@ -367,6 +368,13 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .paper .cover h1{font:800 34pt/1 var(--display)}
 .paper .cover .sub{font-size:13pt;color:#444;margin:3mm 0 9mm}
 .paper .toc{font-size:12.5pt;line-height:1.7;padding-left:7mm}
+.paper .porad{border-collapse:collapse;font-size:12.5pt;line-height:1.3;width:100%}
+.paper .porad :is(th,td){text-align:left;vertical-align:baseline;padding:1.2mm 4mm 1.2mm 0;border-bottom:.3mm solid #ddd;font-weight:400}
+.paper .porad th{width:42mm;color:#555}
+.paper .porad .k{width:14mm;padding-right:0;text-align:right;font-weight:700}
+.paper small{font-size:.82em;color:#555;font-weight:400}
+.paper .psong.riadok{margin-bottom:5mm}
+.paper .psong .modl{margin-top:2mm}
 .paper .psong{break-inside:avoid;margin-bottom:7mm}
 /* a long song in two columns, as in the old songbook (lib/columns.ts); a chord sheet shrinks to its longest line
    (--n characters of a 0.632 em mono), never past 10.5pt, so chords stay over their syllables */
