@@ -23,8 +23,21 @@ type Entry = { id: number; title?: string; artist?: string | null; content?: str
 	create_date?: string; modified_date?: string; source?: string; deleted?: boolean };
 
 const DIFFICULTIES = new Set<string>(['easy', 'normal', 'hard']);
-// youtube.com/watch?v=…, youtu.be/…, music.youtube.com, with or without https://
-const YOUTUBE = /^(https?:\/\/)?((www|m|music)\.)?(youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\/)\S+$/i;
+
+// Accepts YouTube links (watch, shorts, live, clip, youtu.be) and any other http(s) reference link that songs from
+// spevnik.mustangy.sk carry (mladeznickyspevnik.sk, kapucini.sk, …), rejecting javascript:/ftp:/broken text.
+function cleanLink(raw: string): string | null {
+	if (raw.length > 300 || /\s/.test(raw)) return null;
+	const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+	try {
+		const u = new URL(withScheme);
+		if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+		if (!u.hostname.includes('.')) return null;
+		return withScheme;
+	} catch {
+		return null;
+	}
+}
 
 /** What a song can carry: every instrument and tag the database knows, tags with their group's colour. */
 export function editChoices() {
@@ -47,8 +60,9 @@ export function cleanEdit(form: FormData): SongEdit | string {
 	if (!content) return 'Pieseň potrebuje text.';
 	if (title.length > 200 || (artist?.length ?? 0) > 200 || content.length > 20_000) return 'Toto je na pieseň priveľa textu.';
 	const difficulty = String(form.get('difficulty') ?? '');
-	const youtube = String(form.get('youtube') ?? '').trim() || null;
-	if (youtube && (!YOUTUBE.test(youtube) || youtube.length > 300)) return 'YouTube odkaz nevyzerá ako odkaz na video z YouTube.';
+	const youtubeRaw = String(form.get('youtube') ?? '').trim();
+	const youtube = youtubeRaw ? cleanLink(youtubeRaw) : null;
+	if (youtubeRaw && !youtube) return 'Odkaz nevyzerá ako platná webová adresa.';
 	const capo = Number(form.get('capo') ?? 0);
 	if (!Number.isInteger(capo) || capo < 0 || capo > 11) return 'Capo je od 0 do 11.';
 	// only what the database knows: a stray name from an old form is left out, not made up
@@ -59,7 +73,7 @@ export function cleanEdit(form: FormData): SongEdit | string {
 		title, artist, content, needsReview: form.get('visibility') === 'review', public: form.get('visibility') !== 'private',
 		difficulty: DIFFICULTIES.has(difficulty) ? (difficulty as Difficulty) : null,
 		instruments: pick('instruments', known.instruments), tags: pick('tags', known.tags.map((t) => t.name)),
-		youtube: youtube && !/^https?:/i.test(youtube) ? `https://${youtube}` : youtube, nsfw: form.get('nsfw') === 'on', capo
+		youtube, nsfw: form.get('nsfw') === 'on', capo
 	};
 }
 

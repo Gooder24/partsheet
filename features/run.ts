@@ -48,9 +48,9 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
 		VALUES (990010, 'Na vymazanie', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Riadok na vymazanie', 'Riadok na vymazanie', 0)`).run(tester);
 	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990010, 'Na vymazanie', 'Tester', 'Riadok na vymazanie');
-	// and one of tester's songs from spevnik.mustangy.sk, which Partsheet does not delete
-	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
-		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Starý riadok', 'Starý riadok', 0)`).run(tester);
+	// and one of tester's songs from spevnik.mustangy.sk, which Partsheet does not delete; carries a non-YouTube link as real songs do
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
+		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, 'http://www.mladeznickyspevnik.sk/song/show?songId=78', '2026-12-14', '2026-12-14', '1. Starý riadok', 'Starý riadok', 0)`).run(tester);
 }
 // premietanie.spec.ts: a songbook with a song that has a repeated refrain, an interlude and a bridge
 {

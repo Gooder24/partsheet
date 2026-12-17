@@ -159,8 +159,8 @@
 		<span class="f"><span>Náhľad</span></span>
 		<pre>{#each lines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
 	</section>
-	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<div class="act">
+		{#if error}<p class="err" role="alert">{error}</p>{/if}
 		<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
 		{@render actions?.()}
 		<a class="btn" href={cancel}>Zrušiť</a>

@@ -183,8 +183,8 @@
 	</section>
 
 	<input type="hidden" name="chapters" value={payload} />
-	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<div class="act">
+		{#if error}<p class="err" role="alert">{error}</p>{/if}
 		<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
 		<a class="btn" href={cancel}>Zrušiť</a>
 	</div>
