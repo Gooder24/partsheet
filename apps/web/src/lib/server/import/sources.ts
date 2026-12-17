@@ -1,13 +1,15 @@
-// Songs from a link: one reader per site the old import knew (php/import/scrapers.php), a fallback for any
-// other page, and the search for a YouTube video. supermusic.cz shows its songs only after a proof-of-work in the
-// browser since October 2026; the import does not get around it and says to paste the song instead.
-import { detectLanguage, type IrLine, renderIr, type Segment } from './chords.ts';
+// Songs from a link: one reader per site, a fallback for any other page, and the search for a YouTube video. What
+// each site's reader finds is promised in lib/importSites.ts; scripts/import-live.ts checks it on the real sites.
+// supermusic.cz and pisnicky-akordy.cz show a song only to a browser that proves itself; the import does not get
+// around it and says to paste the song instead.
+import { detectLanguage, type IrLine, normalizeChord, renderIr, type Segment } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { byClass, decodeEntities, type HTMLElement, nodeText, parseHtml, titleOf } from './html.ts';
-import { markedToIr, plaintextToIr, splitTitleArtist } from './text.ts';
+import { markedToIr, plaintextToIr, splitTitleArtist, stripSongMeta } from './text.ts';
 
-export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; source: string };
-export type Fetched = { ok: true; title: string; artist: string; content: string; source: string; url: string; confidence: number }
+/** `slovak`: the reader already wrote B and H the Slovak way, whatever the song's language. */
+export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; source: string; capo?: number; youtube?: string; slovak?: boolean };
+export type Fetched = { ok: true; title: string; artist: string; content: string; capo: number; youtube: string; source: string; url: string; confidence: number }
 	| { ok: false; error: string };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
@@ -24,6 +26,25 @@ export async function fetchPage(url: string, timeoutMs = 25_000) {
 const inner = (el: HTMLElement) => el.innerHTML;
 const brToNewline = (s: string) => s.replace(/<br\s*\/?>/gi, '\n');
 const stripTags = (s: string) => s.replace(/<[^>]+>/g, '');
+
+/** Names for the artist's field: each once, as many as fit (a longer list is taken for a broken title). */
+function names(list: string[]): string {
+	let out = '';
+	for (const n of new Set(list.map((x) => x.replace(/\s+/gu, ' ').trim()).filter(Boolean))) {
+		const more = out ? `${out}, ${n}` : n;
+		if (out && more.length > 40) break;
+		out = more;
+	}
+	return out;
+}
+
+const watch = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
+/** The video a song's page shows or links, or ''. */
+function videoIn(html: string): string {
+	const m = /youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)([\w-]{11})(?![\w-])/.exec(html) ?? /youtu\.be\/([\w-]{11})(?![\w-])/.exec(html);
+	return m ? watch(m[1]!) : '';
+}
 
 export function scrapeSupermusic(html: string): Scrape {
 	const node = parseHtml(html).querySelector('#chordText');
@@ -42,12 +63,13 @@ export function scrapeSupermusic(html: string): Scrape {
 }
 
 export function scrapeBrnkni(html: string): Scrape {
-	const node = byClass(parseHtml(html), 'chordpad');
+	const root = parseHtml(html);
+	const node = byClass(root, 'chordpad');
 	const ir = node ? markedToIr(stripTags(brToNewline(inner(node)).replace(/<span[^>]*>([^<]*)<\/span>/gi, '\x01$1\x01'))) : [];
-	// "Artist - Song akordy a text písně - Brnkni.cz"
-	const t = titleOf(html).replace(/\s+akordy(?![\p{L}\p{N}_]).*$/iu, '').replace(/\s*-\s*Brnkni.*$/iu, '');
-	const [title, artist] = splitTitleArtist(t, true);
-	return { title, artist, ir, confidence: node ? 0.85 : 0.2, source: 'brnkni.cz' };
+	// <h1>Song <span>Akordy</span></h1> <h2><a>Artist</a></h2>
+	root.querySelector('h1 span')?.remove();
+	const artist = nodeText(root.querySelector('h2 a')).replace(/^Neznámý interpret$/u, '');
+	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: node ? 0.85 : 0.2, source: 'brnkni.cz', youtube: videoIn(html) };
 }
 
 export function scrapeMladeznicky(html: string): Scrape {
@@ -70,21 +92,50 @@ export function scrapeMladeznicky(html: string): Scrape {
 			break;
 		}
 	}
-	return { title, artist, ir, confidence: node ? 0.85 : 0.2, source: 'mladeznickyspevnik.sk' };
+	return { title, artist, ir, confidence: node ? 0.85 : 0.2, source: 'mladeznickyspevnik.sk', youtube: videoIn(html) };
 }
 
 const hasClass = (el: HTMLElement, cls: string) => el.classList.contains(cls);
+
+/** "chorus: 2x" opens a part sung twice, "chorus 2x" without the colon only says to sing it again. */
+function mark4334(comment: string): { mark: string; opens: boolean; times: number } {
+	const m = /^(.*?)\s*(:?)\s*(?:(\d+)\s*x)?$/iu.exec(comment)!;
+	const word = m[1]!.trim();
+	const mark = /^\d+$/.test(word) ? `${word}.` : /^bridge(\s+\d+)?$/i.test(word) ? 'B:' : `[${word}]`;
+	return { mark, opens: m[2] === ':', times: Number(m[3] ?? 1) };
+}
 
 export function scrape4334(html: string): Scrape {
 	const root = parseHtml(html);
 	const cont = byClass(root, 'chordwp-container');
 	const ir: IrLine[] = [];
 	if (cont) {
-		for (const row of cont.querySelectorAll('div.chwp-lyrics-row, span.chwp-comment')) {
+		// the lines of the part being read, which "2x" at its head wraps in /: :/
+		let part: Extract<IrLine, { type: 'lyric' }>[] = [];
+		let times = 1;
+		const close = () => {
+			if (times > 1 && part.length) {
+				part[0]!.segments.unshift({ chord: '', text: '/: ' });
+				part.at(-1)!.segments.push({ chord: '', text: times > 2 ? ` :/ ${times}x` : ' :/' });
+			}
+			part = [];
+			times = 1;
+		};
+		// a chord before the first word or after the last one stands in a side box next to the row, in the same wrapper
+		for (const row of cont.querySelectorAll('div.chwp-lyrics-row-wrapper, span.chwp-comment')) {
 			if (hasClass(row, 'chwp-comment')) {
 				const txt = row.textContent.trim();
-				// " 1:" → "1.", "R:" stays
-				if (txt !== '') ir.push({ type: 'marker', text: txt.replace(/^(\d+):$/, '$1.') });
+				if (txt === '') continue;
+				close();
+				// "1 + 2": both stanzas again
+				if (/^\d+(\s*\+\s*\d+)+$/.test(txt)) {
+					for (const n of txt.split('+')) ir.push({ type: 'blank' }, { type: 'marker', text: `${n.trim()}.` }, { type: 'blank' });
+					continue;
+				}
+				const m = mark4334(txt);
+				ir.push({ type: 'blank' }, { type: 'marker', text: m.mark });
+				if (m.opens) times = m.times;
+				else ir.push({ type: 'blank' });
 				continue;
 			}
 			const segments: Segment[] = [];
@@ -92,20 +143,22 @@ export function scrape4334(html: string): Scrape {
 			for (const wrap of row.querySelectorAll('span.chwp-chord-lyrics-wrapper')) {
 				const parts = wrap.querySelectorAll('span.chwp-chord')
 					.filter((c) => !hasClass(c, 'chwp-empty-chord'))
-					.map((c) => c.textContent.replaceAll(' ', '').trim())
+					.map((c) => c.textContent.replace(/[\s\u00a0]/gu, ''))
 					.filter((c) => c !== '');
-				const words = byClass(wrap, 'chwp-words');
-				segments.push({ chord: parts.join(' '), text: words ? words.textContent.replaceAll(' ', ' ') : '' });
+				const words = wrap.querySelectorAll('span.chwp-words').map((w) => w.textContent.replaceAll('\u00a0', ' ')).join('');
+				segments.push({ chord: parts.join(' '), text: words });
 				chords.push(...parts);
 			}
-			if (hasClass(row, 'chwp-no-lyrics-in-line')) {
-				if (chords.length) ir.push({ type: 'chordonly', chords });
-			} else if (segments.map((s) => s.text).join('').trim() === '' && !chords.length) ir.push({ type: 'blank' });
-			else ir.push({ type: 'lyric', segments });
+			if (segments.map((s) => s.text).join('').trim() !== '') {
+				const line = { type: 'lyric' as const, segments };
+				part.push(line);
+				ir.push(line);
+			} else ir.push(chords.length ? { type: 'chordonly', chords } : { type: 'blank' });
 		}
+		close();
 	}
-	const album = byClass(root, 'song-album-title');
-	return { title: nodeText(root.querySelector('h1')), artist: album ? nodeText(album) : '', ir, confidence: cont ? 0.9 : 0.2, source: '4334.sk' };
+	const artist = names(root.querySelectorAll('.entry-meta a[href*="/umelci/"]').map(nodeText));
+	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: cont ? 0.9 : 0.2, source: '4334.sk', youtube: videoIn(html) };
 }
 
 export function scrapeProscholy(html: string): Scrape {
@@ -114,6 +167,9 @@ export function scrapeProscholy(html: string): Scrape {
 	const ir: IrLine[] = [];
 	if (cont) {
 		for (const part of cont.querySelectorAll('.song-part')) {
+			// a part of nothing but comments is the site's note about the notation, not words to sing
+			const sung = part.querySelectorAll('.song-line').filter((l) => l.textContent.trim() !== '' && !hasClass(l, 'song-line--comment'));
+			if (!sung.length) continue;
 			const refrain = hasClass(part, 'song-part-refrain');
 			let refrainMarked = false;
 			for (const line of part.querySelectorAll('.song-line')) {
@@ -138,7 +194,25 @@ export function scrapeProscholy(html: string): Scrape {
 	}
 	let title = titleOf(html).replace(/\s*[–-]\s*(ProScholy|Zpěvník).*$/iu, '').trim();
 	if (title === '') title = nodeText(root.querySelector('h1'));
-	return { title, artist: nodeText(root.querySelector('[class*="song-authors"]')), ir, confidence: cont ? 0.9 : 0.2, source: 'zpevnik.proscholy.cz' };
+	// the authors; those of a translation only (title="text") when the song names no other
+	const authors = byClass(root, 'author-label')?.querySelectorAll('a[href^="/autor/"]') ?? [];
+	const own = authors.filter((a) => !a.getAttribute('title'));
+	return {
+		title, artist: names((own.length ? own : authors).map(nodeText)), ir, confidence: cont ? 0.9 : 0.2, source: 'zpevnik.proscholy.cz',
+		capo: proscholyCapo(html), youtube: videoIn(html)
+	};
+}
+
+/** The page's data is one JSON list where "capo",157 means: the capo is the 157th item. */
+function proscholyCapo(html: string): number {
+	const data = /<script[^>]*id="__NUXT_DATA__"[^>]*>(.*?)<\/script>/s.exec(html)?.[1] ?? '';
+	const at = /"capo",(\d+)/.exec(data)?.[1];
+	if (!at) return 0;
+	try {
+		return Number((JSON.parse(data) as unknown[])[Number(at)]) || 0;
+	} catch {
+		return 0;
+	}
 }
 
 export function scrapePisnicky(html: string): Scrape {
@@ -159,6 +233,59 @@ export function scrapePisnicky(html: string): Scrape {
 		}
 	}
 	return { title, artist, ir, confidence: ir.length ? 0.9 : 0.2, source: 'pisnicky-akordy.cz' };
+}
+
+/** What songs.worshipleaderapp.com/api/get answers about a song. `virtual`: taken over from the song in another language. */
+export type WorshipSong = {
+	title: string; lang: string; songkey?: string | null; capo?: number | null; songxml?: string | null;
+	info?: { type: string; value: string; virtual?: number }[];
+	files?: { type: string; virtual?: number; video_details?: { type: string; id: string } }[];
+};
+const WORSHIP_MARK: Record<string, string> = { chorus: '®:', bridge: 'B:', prechorus: 'Pre-Chorus', verse: '' };
+const ONE_CHORD = /[A-H][#b]?(?:maj|min|mi|m|dim|aug|sus|add|\+|\d)*(?:\/[A-H][#b]?)?/g;
+
+/** The app writes a song as <verse>, <chorus>, <bridge>, <prechorus> and <repeat> with <chord> inside the words. */
+export function readWorship(d: WorshipSong): Scrape {
+	const xml = d.songxml ?? '';
+	const flat = (c: string) => decodeEntities(c).replaceAll('&', 'b');
+	const all = [...xml.matchAll(/<chord>(.*?)<\/chord>/gis)].map((m) => flat(m[1]!)).join(' ');
+	// H and B, B& and B, or only B: then the key says whether B is the flat one (F, C, D minor…) or the natural one
+	const english = !/H/.test(all) && (d.lang === 'en' || /Bb/.test(all) || !/^([BCF]|[ABDEG][b&]|[CDFG]m)$/.test(d.songkey ?? ''));
+	// one <chord> may hold more of them ("D Em C", "DmG") or one in brackets
+	const chords = (c: string) => {
+		const bare = flat(stripTags(c)).replace(/[()\s]+/g, ' ').trim();
+		const each = bare.match(ONE_CHORD) ?? [];
+		return (each.join('') === bare.replaceAll(' ', '') ? each : bare.split(' ')).map((x) => normalizeChord(x, english)).join(' ');
+	};
+	const marked = xml.replace(/\r?\n/g, '').replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<(verse|chorus|bridge|prechorus)[^>]*>\s*/gi, (_, t: string) => `\n\n${WORSHIP_MARK[t.toLowerCase()]}\n`)
+		.replace(/<\/(verse|chorus|bridge|prechorus)>/gi, '\n\n')
+		.replace(/<repeat[^>]*>/gi, '/: ').replace(/\s*<\/repeat>/gi, ' :/')
+		.replace(/<chord>(.*?)<\/chord>/gis, (_, c: string) => `\x01${chords(c)}\x01`);
+	const by = (d.info ?? []).filter((i) => ['wordsandmusic', 'words', 'music'].includes(i.type) && !/^Kresťanské/u.test(i.value));
+	const own = by.filter((i) => !i.virtual);
+	// "Wade, John Francis (circa 1710-1786)" → "John Francis Wade"
+	const name = (v: string) => v.replace(/^([^,]+), ([^,(]+?)\s*\([^)]*\d{4}[^)]*\)$/u, '$2 $1').replace(/\s*\([^)]*\d{4}[^)]*\)$/u, '');
+	const video = (d.files ?? []).find((f) => f.type === 'video' && !f.virtual && f.video_details?.type === 'youtube')?.video_details?.id ?? '';
+	const ir = markedToIr(stripTags(marked));
+	return {
+		title: d.title, artist: names((own.length ? own : by).map((i) => name(i.value))), ir, confidence: 0.95, source: 'worshipleaderapp.com',
+		// a song in the app may say 18: the same chords sound right at 6
+		capo: (d.capo ?? 0) % 12, youtube: /^[\w-]{11}$/.test(video) ? watch(video) : '', slovak: true
+	};
+}
+
+/** The number of the song in an address of the app: #songinfo?song_id=63339, song.html?song_id=63339, /gloria-i63339. */
+export const worshipId = (url: string) => /[?&]song_id=(\d+)/.exec(url)?.[1] ?? /-i(\d+)(?:$|[?#])/.exec(url)?.[1] ?? '';
+
+async function fetchWorship(url: string): Promise<Scrape | string> {
+	const id = worshipId(url);
+	if (!id) return 'Tento odkaz nevedie na jednu pieseň. Otvor ju vo Worship Leader a skopíruj adresu, v ktorej je song_id.';
+	const page = await fetchPage(`https://songs.worshipleaderapp.com/api/get?id=${id}`);
+	if (page.status >= 400) return `Worship Leader vrátil chybu ${page.status}.`;
+	const { data } = JSON.parse(page.body) as { data?: WorshipSong | WorshipSong[] | null };
+	const song = Array.isArray(data) ? data[0] : data;
+	return song?.title ? readWorship(song) : `Pieseň ${id} Worship Leader nemá.`;
 }
 
 export function scrapeGeneric(html: string): Scrape {
@@ -199,46 +326,46 @@ const READERS: Record<string, (html: string) => Scrape> = {
 	brnkni: scrapeBrnkni, pisnicky: scrapePisnicky
 };
 
-/** The artist from the address where the page has it (brnkni: /a/<artist>/<song>/). */
-function artistFromUrl(url: string, src: string): string {
-	if (src !== 'brnkni') return '';
-	let path = '';
-	try {
-		path = new URL(url).pathname;
-	} catch {
-		return '';
-	}
-	const segs = path.split('/').filter(Boolean);
-	if (segs.length < 3) return '';
-	return decodeURIComponent(segs[1]!).replace(/[-_]/g, ' ').trim().toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
-}
-
 /** Reads a song from a page given as HTML; the address says which reader and which B. */
 export function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[] } {
+	return songFromScrape((READERS[detectSource(url)] ?? scrapeGeneric)(html), url);
+}
+
+function songFromScrape(out: Scrape, url: string): ReturnType<typeof songFromHtml> {
 	const src = detectSource(url);
-	const out = (READERS[src] ?? scrapeGeneric)(html);
-	if (out.artist.trim() === '') out.artist = artistFromUrl(url, src);
 	const lyrics = out.ir.flatMap((l) => (l.type === 'lyric' ? l.segments.map((s) => s.text) : [])).join(' ');
-	const english = ENGLISH.some((e) => host(url).includes(e)) || (!KNOWN_SK.has(src) && detectLanguage(lyrics) === 'en');
-	return { title: out.title, artist: out.artist, content: formatFinal(renderIr(out.ir, english)), source: out.source, url, confidence: out.confidence, ir: out.ir };
+	const english = !out.slovak && (ENGLISH.some((e) => host(url).includes(e)) || (!KNOWN_SK.has(src) && detectLanguage(lyrics) === 'en'));
+	const [meta, body] = stripSongMeta(renderIr(out.ir, english));
+	return {
+		title: out.title, artist: out.artist, content: formatFinal(body), capo: out.capo || meta.capo, youtube: out.youtube ?? '',
+		source: out.source, url, confidence: out.confidence, ir: out.ir
+	};
 }
 
 /** A page that asks the browser to prove work before it shows the song. */
-const challenged = (html: string) => /_sm_verified=|proof.of.work|challenge-platform|cf-chl-/i.test(html);
+const challenged = (html: string) => /_sm_verified=|\/js\/smc\.js|proof.of.work|challenge-platform|cf-chl-|challenges\.cloudflare\.com/i.test(html);
 
 /** Fetches the page and reads the song from it. */
 export async function songFromUrl(url: string): Promise<Fetched> {
-	let page;
+	let song;
 	try {
-		page = await fetchPage(url);
+		if (detectSource(url) === 'worship') {
+			const read = await fetchWorship(url);
+			if (typeof read === 'string') return { ok: false, error: read };
+			song = songFromScrape(read, url);
+		} else {
+			const page = await fetchPage(url);
+			const bad = page.status >= 400 || page.body === '';
+			// a song's own page may carry Cloudflare's script too: it is a challenge only when the song is not there
+			song = bad ? undefined : songFromHtml(page.body, page.url);
+			if (challenged(page.body) && (bad || !song || song.confidence <= 0.4)) {
+				return { ok: false, error: `${host(url).replace(/^www\./, '')} ukáže pieseň len prehliadaču. Otvor ju, skopíruj text s akordmi a vlož ho do Textu.` };
+			}
+			if (!song) return { ok: false, error: `Stránka vrátila chybu ${page.status}.` };
+		}
 	} catch (e) {
 		return { ok: false, error: `Stránka neodpovedá (${e instanceof Error ? e.message : String(e)}).` };
 	}
-	if (challenged(page.body) && detectSource(url) === 'supermusic') {
-		return { ok: false, error: 'supermusic.cz ukáže pieseň len prehliadaču. Otvor ju, skopíruj text s akordmi a vlož ho do Textu.' };
-	}
-	if (page.status >= 400 || page.body === '') return { ok: false, error: `Stránka vrátila chybu ${page.status}.` };
-	const song = songFromHtml(page.body, page.url);
 	if (!song.ir.length || song.content.trim() === '') return { ok: false, error: 'Na stránke sa nenašla pieseň.' };
 	const { ir: _, ...rest } = song;
 	return { ok: true, ...rest };

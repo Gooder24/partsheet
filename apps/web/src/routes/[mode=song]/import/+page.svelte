@@ -1,15 +1,23 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
+	import { CHECKED, type ImportSite, PASTE_ONLY, SITES } from '#lib/importSites.ts';
 	import type { ImportEvent } from '#lib/server/import/run.ts';
+	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
+
+	// each site's own icon, named by its id; YouTube's comes from Simple Icons
+	const icons = import.meta.glob<string>('../../../lib/assets/import/*.webp', { eager: true, import: 'default', query: '?url' });
+	const icon = (id: string) => icons[`../../../lib/assets/import/${id}.webp`];
+	const checked = CHECKED.split('-').reverse().map(Number).join('. ');
 
 	const TABS = [['text', 'Text'], ['file', 'Súbor'], ['link', 'Odkaz']] as const;
 	let mode = $state<(typeof TABS)[number][0]>('text');
 	let running = $state(false);
 	let now = $state('');
 	let log = $state<ImportEvent[]>([]);
+	const about = (s: ImportSite) => s.gets.join(', ') + (s.note ? ` (${s.note})` : '');
 	const saved = $derived(log.filter((e) => e.status === 'saved'));
 
 	async function start(ev: SubmitEvent) {
@@ -44,6 +52,13 @@
 	}
 </script>
 
+{#snippet site(s: { id: string; name: string; url: string }, about: string)}
+	<li>
+		{#if s.id === 'youtube'}<YouTube class="yt" aria-hidden="true" />{:else}<img src={icon(s.id)} alt="" width="32" height="32" />{/if}
+		<div><a href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a><small>{about}</small></div>
+	</li>
+{/snippet}
+
 <svelte:head><title>Importovať piesne, Partsheet</title></svelte:head>
 
 <Header mode={params.mode} />
@@ -67,9 +82,8 @@
 			<p class="help">Text piesní (.txt) alebo nahrávka (mp3, m4a, ogg, wav, hlasová správa). Nahrávku spracuje služba na asuse, trvá to niekoľko minút.</p>
 		{:else}
 			<label class="f"><span>Odkazy, každý na nový riadok</span>
-				<textarea name="urls" required spellcheck="false" wrap="off" rows="6" inputmode="url" placeholder="https://www.4334.sk/…"></textarea>
+				<textarea name="urls" required spellcheck="false" wrap="off" rows="6" inputmode="url" placeholder="https://songs.worshipleaderapp.com/#songinfo?song_id=…"></textarea>
 			</label>
-			<p class="help">Stránky s akordmi (4334.sk, proscholy.cz, mladeznicky.cz, brnkni.cz, pisnicky-akordy.cz) aj nahrávky (YouTube, Chordify). Supermusic ukáže pieseň len prehliadaču: odtiaľ ju skopíruj do Textu.</p>
 		{/if}
 		<div class="ticks">
 			<label class="chk"><input type="checkbox" name="private" /><span>Súkromné<small>uvidíš ich len ty</small></span></label>
@@ -93,6 +107,15 @@
 				{/each}
 			</ul>
 			{#if !running && saved.length}<p class="help">Otvor každú pieseň, oprav, čo treba, a v editore jej nastav Viditeľnosť na Verejná.</p>{/if}
+		</section>
+	{/if}
+	{#if mode === 'link'}
+		<section class="sites" aria-label="Odkiaľ vie Partsheet prečítať pieseň">
+			<h3>Overené stránky a čo z piesne prečítajú</h3>
+			<ul>{#each SITES as s (s.id)}{@render site(s, about(s))}{/each}</ul>
+			<p class="help">Overené {checked} na skutočných piesňach. Odkaz musí viesť na jednu pieseň. Inú stránku môžeš skúsiť, výsledok si potom skontroluj.</p>
+			<h3>Odtiaľto pieseň skopíruj do Textu</h3>
+			<ul>{#each PASTE_ONLY as s (s.id)}{@render site(s, 'pieseň ukáže len prehliadaču')}{/each}</ul>
 		</section>
 	{/if}
 </main>

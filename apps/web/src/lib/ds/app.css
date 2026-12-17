@@ -154,6 +154,14 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .ps .import textarea{font:400 15px/1.5 var(--mono);white-space:pre;overflow-x:auto;resize:vertical}
 .import .help{font-size:14px;color:var(--sivy);line-height:1.4}
 .import .help code{font:400 13.5px var(--mono);color:var(--toner)}
+.import .sites{margin-top:24px;max-width:900px;display:flex;flex-direction:column;gap:8px}
+.import .sites h3{font:800 20px/1.1 var(--display);margin-top:6px}
+.import .sites ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}
+.import .sites li{display:flex;align-items:center;gap:12px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:10px 12px}
+.import .sites li img,.import .sites li svg{width:32px;height:32px;flex:none;border-radius:7px}
+.import .sites .yt{color:#FF0000}
+.import .sites li a{font-weight:700;font-size:15.5px;color:inherit}
+.import .sites li small{display:block;font-size:13.5px;color:var(--sivy);line-height:1.35}
 .import .ticks{display:flex;gap:24px;flex-wrap:wrap}
 .import .chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px}
 .import .chk small{display:block;font-size:13px;color:var(--sivy)}

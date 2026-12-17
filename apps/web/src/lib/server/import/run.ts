@@ -53,7 +53,6 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			yield { status: 'error', error: `${nr}Preskočený rozbitý názov: ${title}` };
 			return;
 		}
-		// 4334.sk names the album, often called as its title song: that is no artist
 		if (titleLooksTruncated(artist) || artist.toLowerCase() === title.toLowerCase()) artist = '';
 		const copy = existing(title, artist);
 		if (copy) {
@@ -159,7 +158,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 				yield { status: 'progress', label: `🔗 ${nr}Otváram odkaz…` };
 				const song = await songFromUrl(url);
 				if (!song.ok) yield { status: 'error', error: nr + song.error };
-				else yield* finish({ title: song.title, artist: song.artist, content: song.content }, nr);
+				else yield* finish({ title: song.title, artist: song.artist, content: song.content, capo: song.capo, youtube: song.youtube }, nr);
 			}
 		}
 	}

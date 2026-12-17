@@ -48,6 +48,23 @@ try {
 	await p.getByText('Hotovo, uložené piesne: 1.').waitFor({ timeout: 30_000 });
 	await p.getByText('Uložená na kontrolu: štvrtok').waitFor();
 
+	// the sites a link may lead to: every one with its icon, a link and what it gives
+	await p.getByRole('tab', { name: 'Odkaz' }).click();
+	const sites = p.getByRole('region', { name: 'Odkiaľ vie Partsheet prečítať pieseň' });
+	const worship = sites.getByRole('listitem').filter({ has: p.getByRole('link', { name: 'Worship Leader' }) });
+	ok((await worship.innerText()).includes('názov, interpret, akordy, refrén, capo, video'), 'pri Worship Leader nie je, čo z piesne prečíta');
+	ok(await sites.getByRole('link').count() === 9, 'zoznam stránok nemá deväť odkazov');
+	ok(await sites.locator('img').evaluateAll((all) => all.length === 8 && all.every((i) => (i as HTMLImageElement).naturalWidth > 0)), 'niektorá ikona stránky sa nenačítala');
+	await p.screenshot({ path: path.join(out, 'import-odkaz.png'), fullPage: true });
+	await p.setViewportSize({ width: 390, height: 844 });
+	ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'zoznam stránok na mobile vytŕča do strany');
+	await p.screenshot({ path: path.join(out, 'import-odkaz-mobil.png'), fullPage: true });
+	await p.setViewportSize({ width: 1366, height: 768 });
+	// an address of the app without a song says what to copy
+	await p.getByRole('textbox', { name: 'Odkazy' }).fill('https://songs.worshipleaderapp.com/#page-list');
+	await p.getByRole('button', { name: 'Importovať' }).click();
+	await p.getByText('Tento odkaz nevedie na jednu pieseň').waitFor({ timeout: 30_000 });
+
 	// the saved song: chords over the words, on review
 	await p.getByRole('tab', { name: 'Text' }).click();
 	await p.goto(`${base}/chords`);

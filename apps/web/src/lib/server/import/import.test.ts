@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fromResult, isAudioUrl } from './audio.ts';
 import { detectLanguage, normalizeChord, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
-import { scrapeMladeznicky } from './sources.ts';
+import { readWorship, scrape4334, scrapeMladeznicky, worshipId } from './sources.ts';
 import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, titleLooksTruncated } from './text.ts';
 
 describe('titles and chords', () => {
@@ -54,6 +54,49 @@ describe('links', () => {
 		expect(formatFinal(renderIr(scrapeMladeznicky(html).ir))).toBe(
 			'D\nPrvá sloha prvý riadok\nprvá sloha druhý riadok\n\nDruhá sloha prvý riadok\ndruhá sloha druhý riadok'
 		);
+	});
+});
+
+describe('Worship Leader', () => {
+	const song = (xml: string, more: object = {}) => readWorship({ title: 'Pieseň', lang: 'sk', songkey: 'D', songxml: xml, ...more });
+	const text = (s: ReturnType<typeof readWorship>) => formatFinal(renderIr(s.ir));
+	it('reads the song number from every address the app makes', () => {
+		expect(worshipId('https://songs.worshipleaderapp.com/#songinfo?song_id=63339&set_id=')).toBe('63339');
+		expect(worshipId('https://songs.worshipleaderapp.com/song.html?song_id=63339')).toBe('63339');
+		expect(worshipId('https://songs.worshipleaderapp.com/gloria-i63339')).toBe('63339');
+		expect(worshipId('https://songs.worshipleaderapp.com/#page-set-view?set_id=5')).toBe('');
+	});
+	it('puts chords over the syllables, marks the chorus and its repeats', () => {
+		const s = song(' <chorus><chord>D</chord>Glór<chord>G</chord>ia, <chord>A</chord>glóri<chord>D</chord>a<br />\n</chorus> <verse><chord>Em</chord>my Ťa chválime,<br />\n<chord>A4</chord>sláva<br />\n</verse> <chorus> Glória, glória<br />\n</chorus> <verse>Ježiš, Spasiteľ náš<br />\nBaránok Boží</verse>');
+		expect(text(s)).toBe('   D   G   A    D\n®: Glória, glória\n\nEm\nmy Ťa chválime,\nA4\nsláva\n®\n\nJežiš, Spasiteľ náš\nBaránok Boží');
+	});
+	it('writes B and H the Slovak way from any of the app\'s spellings', () => {
+		const chords = (c: string[], more: object) => text(song(`<verse>${c.map((x) => `<chord>${x}</chord>la `).join('')}</verse>`, more)).split('\n')[0]!.trim().split(/\s+/);
+		expect(chords(['F', 'B&amp;', 'Gm/B&amp;'], { songkey: 'F' })).toEqual(['F', 'B', 'Gm/B']);
+		expect(chords(['F', 'C', 'B'], { songkey: 'F' })).toEqual(['F', 'C', 'B']);
+		expect(chords(['D', 'Bm', 'A'], { songkey: 'D' })).toEqual(['D', 'Hm', 'A']);
+		expect(chords(['G', 'G/B'], { songkey: 'G', lang: 'en' })).toEqual(['G', 'G/H']);
+		expect(chords(['Hm', 'B'], { songkey: 'D' })).toEqual(['Hm', 'B']);
+		expect(chords(['DmG', '(A)', 'D Em C'], { songkey: 'C' })).toEqual(['Dm', 'G', 'A', 'D', 'Em', 'C']);
+	});
+	it('takes the authors, the capo and the song\'s own video', () => {
+		const info = [{ type: 'wordsandmusic', value: 'BCC Worship' }, { type: 'wordsandmusic', value: 'Janka Šinková' }, { type: 'wordsandmusic', value: 'Wade, John Francis (circa 1710-1786)', virtual: 1 }];
+		const files = [{ type: 'video', virtual: 1, video_details: { type: 'youtube', id: 'aaaaaaaaaaa' } }, { type: 'video', video_details: { type: 'youtube', id: 'in0SMYdZXs0' } }];
+		expect(song('<verse>la</verse>', { info, files, capo: 3 })).toMatchObject({ artist: 'BCC Worship, Janka Šinková', capo: 3, youtube: 'https://www.youtube.com/watch?v=in0SMYdZXs0' });
+		expect(song('<verse>la</verse>', { info: info.slice(2), capo: 18 })).toMatchObject({ artist: 'John Francis Wade', capo: 6, youtube: '' });
+	});
+});
+
+describe('4334.sk', () => {
+	const chord = (c: string, words: string) => `<span class="chwp-chord-lyrics-wrapper"><span class="chwp-chord-wrapper"><span class="chwp-chord${c ? '' : ' chwp-empty-chord'}">${c || '&nbsp;'}&nbsp;</span></span><span class="chwp-lyrics">${words && `<span class="chwp-words">${words}</span>`}</span></span>`;
+	const row = (inner: string, left = '') => `<div class="chwp-lyrics-row-wrapper "><div class="chwp-lyrics-row-side chwp-side-left">${left}</div><div class="chwp-lyrics-row">${inner}</div></div>`;
+	const note = (t: string) => `<span class="chwp-comment"> ${t}<br></span>`;
+	it('keeps the chord before the first word, the artist and what is sung twice', () => {
+		const s = scrape4334(`<h1>Dávam všetko</h1><div class="entry-meta"><a href="https://4334.sk/umelci/rieka-zivota/">Rieka Života</a></div><div class="chordwp-container">
+${note('1:')}${row(chord('', 'Dnes&nbsp;chcel&nbsp;') + chord('D', 'dať'), chord('G', ''))}${row(chord('', 'čo&nbsp;mám'))}
+${note('chorus: 2x')}${row(chord('e', 'Dám&nbsp;') + chord('G', 'všetko'))}${row(chord('C', 'tebe'))}${note('1')}${note('chorus 2x')}</div>`);
+		expect(s.artist).toBe('Rieka Života');
+		expect(formatFinal(renderIr(s.ir))).toBe('   G          D\n1. Dnes chcel dať\nčo mám\n\n      Em  G\n®: /: Dám všetko\nC\ntebe :/\n1.\n®');
 	});
 });
 
