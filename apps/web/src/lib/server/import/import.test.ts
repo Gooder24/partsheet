@@ -34,6 +34,10 @@ describe('titles and chords', () => {
 			expect([c, isChordLine(normalizeChord(c)), engineIsChordLine(normalizeChord(c))]).toEqual([c, true, true]);
 		}
 	});
+	it('reads a pasted A\\C# bass, over the words and in brackets', () => {
+		expect(renderIr(plaintextToIr('D     A\\C#\nJežiš môj Pán'))).toBe('D     A/C#\nJežiš môj Pán');
+		expect(renderIr(plaintextToIr('[D]Ježiš [A\\C#]môj Pán'))).toBe('D     A/C#\nJežiš môj Pán');
+	});
 	it('rejects a title glued from chords', () => {
 		expect(titleLooksTruncated('Tlieskanie + G e h A')).toBe(true);
 	});

@@ -38,7 +38,7 @@ export function normalizeChord(chord: string, english = false): string {
 }
 
 // also "(G" opening a bracket, Es and As, D7/9, D5+ and A4sus; the engine, which shows and transposes, knows the same
-const CHORD = /^\(?([A-Ha-h][#b]?|[AE]s(?!us))(m|mi|maj|min|dim|aug|sus|add|M)?(\d+(\/\d{1,2})?)?(sus\d*)?(add\d+)?\+?(\/[A-Ha-h][#b]?)?[)(\d]*$/u;
+const CHORD = /^\(?([A-Ha-h][#b]?|[AE]s(?!us))(m|mi|maj|min|dim|aug|sus|add|M)?(\d+(\/\d{1,2})?)?(sus\d*)?(add\d+)?\+?([\/\\][A-Ha-h][#b]?)?[)(\d]*$/u;
 
 /** Does the token look like a chord, or like what stands among chords (N.C., %, /: :/, 2x, dashes)? */
 export function isChordToken(tok: string): boolean {
