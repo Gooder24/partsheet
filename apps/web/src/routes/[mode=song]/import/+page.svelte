@@ -18,7 +18,7 @@
 	let now = $state('');
 	let log = $state<ImportEvent[]>([]);
 	const about = (s: ImportSite) => s.gets.join(', ') + (s.note ? ` (${s.note})` : '');
-	const saved = $derived(log.filter((e) => e.status === 'saved'));
+	const saved = $derived(log.filter((e) => e.status === 'saved' || e.status === 'updated'));
 
 	async function start(ev: SubmitEvent) {
 		ev.preventDefault();
@@ -74,9 +74,12 @@
 		<input type="hidden" name="mode" value={mode} />
 		{#if mode === 'text'}
 			<label class="f"><span>Text piesní</span>
-				<textarea name="text" required spellcheck="false" wrap="off" rows="18" placeholder={'# Názov\nInterpret\nC        G\nText piesne…\n---\n# Ďalšia pieseň'}></textarea>
+				<textarea name="text" required spellcheck="false" wrap="off" rows="18" placeholder={'# Názov\nInterpret\nTagy: radostná, chvály\nC        G\nText piesne…\n---\n# Ďalšia pieseň'}></textarea>
 			</label>
-			<p class="help">Viac piesní oddeľ riadkom <code>---</code> alebo ich vlož za sebou s názvom na začiatku. Akordy môžu byť nad textom aj v ňom, napríklad <code>[C]slovo</code>.</p>
+			<p class="help">Viac piesní oddeľ riadkom <code>---</code> alebo ich vlož za sebou s názvom na začiatku. Akordy môžu byť nad textom aj v ňom, napríklad <code>[C]slovo</code>.
+				Pod názvom môže byť <code>Tagy:</code> (len tie, ktoré Partsheet má), <code>Interpret:</code>, <code>YouTube:</code> s odkazom
+				a noty v zápise ABC od riadku <code>X:</code> po prázdny riadok; noty sa uložia, len keď sedia všetky takty.
+				Pieseň, ktorá v spevníku je bez akordov, dostane akordy z importu.</p>
 		{:else if mode === 'file'}
 			<label class="f"><span>Súbor</span><input type="file" name="file" required accept=".txt,.md,.cho,.chopro,.pdf,audio/*,video/mp4,video/webm" /></label>
 			<p class="help">Text piesní (.txt) alebo nahrávka (mp3, m4a, ogg, wav, hlasová správa). Nahrávku spracuje služba na asuse, trvá to niekoľko minút.</p>
@@ -100,6 +103,7 @@
 			<ul>
 				{#each log as e}
 					{#if e.status === 'saved'}<li class="ok">Uložená na kontrolu: <a href="/{params.mode}/song/{e.id}">{e.title}</a>{#if e.artist}{` – ${e.artist}`}{/if}</li>
+					{:else if e.status === 'updated'}<li class="ok">Doplnené akordy, na kontrolu: <a href="/{params.mode}/song/{e.id}">{e.title}</a></li>
 					{:else if e.status === 'duplicate'}<li>Už je v spevníku: <a href="/{params.mode}/song/{e.id}">{e.title}</a></li>
 					{:else if e.status === 'error'}<li class="err">{e.error}</li>
 					{:else if e.status === 'info'}<li>{e.label}</li>

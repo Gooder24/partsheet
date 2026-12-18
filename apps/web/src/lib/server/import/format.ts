@@ -63,7 +63,7 @@ const STARTS_MARKER = new RegExp(`^\\s*${MARKER}`, 'iu');
 const WHOLE_MARKER = new RegExp(`^${MARKER}$`, 'iu');
 const INLINE_MARKER = new RegExp(`^(\\s*)${MARKER}(\\s*)`, 'iu');
 const SECTION_WORD =
-	/^(Medzihra|Mezihra|Intro|Predohra|Solo|Coda|Outro|Bridge|Break|Chorus|Pre[- ]?Chorus|End[- ]?Chorus|Instrumental|Interlude|Refr[eé]n|Ref\.?|Verse(\s*\d+)?|Sloka(\s*\d+)?)$/iu;
+	/^(Medzihra|Mezihra|Intro|Predohra|Dohra|Solo|Coda|Outro|Bridge|Break|Chorus|Pre[- ]?Chorus|End[- ]?Chorus|Instrumental|Interlude|Refr[eé]n|Ref\.?|Verse(\s*\d+)?|Sloka(\s*\d+)?)$/iu;
 
 /** Is the line a section mark and nothing else ("R:", "2.", "[Chorus]", "Medzihra")? */
 export function isPureMarker(line: string): boolean {
@@ -366,6 +366,11 @@ function formatOnce(content: string): string {
 				break;
 			case 'interlude':
 				marker = 'Medzihra';
+				break;
+			case 'instrumental':
+				// a named intro or outro of chords keeps its name, so "Predohra: C G" is not left as chords no one knows the
+				// place of; one with words is a verse or the chorus sung again, below
+				if (p.sig === '') marker = /predohra|intro|úvod/iu.test(p.markerRaw) ? 'Predohra' : /dohra|outro|coda/iu.test(p.markerRaw) ? 'Dohra' : /solo/iu.test(p.markerRaw) ? 'Solo' : null;
 				break;
 			case 'other':
 				marker = p.markerRaw !== '' ? p.markerRaw : null;

@@ -5,7 +5,7 @@
 import { detectLanguage, type IrLine, normalizeChord, renderIr, type Segment } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { byClass, decodeEntities, type HTMLElement, nodeText, parseHtml, titleOf } from './html.ts';
-import { markedToIr, plaintextToIr, splitTitleArtist, stripSongMeta } from './text.ts';
+import { markedToIr, plaintextToIr, splitTitleArtist, stripSongMeta, tokens } from './text.ts';
 
 /** `slovak`: the reader already wrote B and H the Slovak way, whatever the song's language. */
 export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; source: string; capo?: number; youtube?: string; slovak?: boolean };
@@ -372,13 +372,41 @@ export async function songFromUrl(url: string): Promise<Fetched> {
 }
 
 /** The first video YouTube finds for the song, or ''. */
+export type Video = { id: string; title: string; channel: string };
+
+/** The videos of a YouTube search page, in its order: id, name and channel. */
+export function youtubeResults(page: string): Video[] {
+	const text = (piece: string, field: string) => {
+		const m = new RegExp(`"${field}":\\{"runs":\\[\\{"text":"((?:[^"\\\\]|\\\\.)*)"`).exec(piece);
+		return m ? (JSON.parse(`"${m[1]}"`) as string) : '';
+	};
+	return page.split('"videoRenderer":{"videoId":"').slice(1).flatMap((piece) => {
+		const id = piece.slice(0, 11);
+		const title = text(piece, 'title');
+		return /^[\w-]{11}$/.test(id) && title ? [{ id, title, channel: text(piece, 'ownerText') || text(piece, 'longBylineText') }] : [];
+	});
+}
+
+/**
+ * Is the video this song? Every word of the title is in the video's name (one may be missing from a long title), and
+ * a word of the artist in its name or channel. The first search result alone was right for 3 songs of 13.
+ */
+export function videoFits(v: Video, title: string, artist: string): boolean {
+	const have = new Set(tokens(`${v.title} ${v.channel}`));
+	const want = tokens(title);
+	if (!want.length || want.filter((w) => !have.has(w)).length > (want.length > 4 ? 1 : 0)) return false;
+	const who = tokens(artist).filter((w) => w.length >= 3);
+	return !who.length || who.some((w) => have.has(w));
+}
+
+/** The first video of a search that fits the song, or '' when none of them does. */
 export async function youtubeSearch(title: string, artist: string): Promise<string> {
 	const q = `${artist} ${title}`.trim();
 	if (q === '') return '';
 	try {
 		const page = await fetchPage('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), 15_000);
-		const m = /"videoId":"([\w-]{11})"/.exec(page.body);
-		return m ? `https://www.youtube.com/watch?v=${m[1]}` : '';
+		const v = youtubeResults(page.body).slice(0, 10).find((x) => videoFits(x, title, artist));
+		return v ? `https://www.youtube.com/watch?v=${v.id}` : '';
 	} catch {
 		return '';
 	}

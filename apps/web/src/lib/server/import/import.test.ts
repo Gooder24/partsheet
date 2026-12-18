@@ -5,8 +5,8 @@ import { fromResult, isAudioUrl } from './audio.ts';
 import { isChordLine as engineIsChordLine } from '@partsheet/engine';
 import { detectLanguage, isChordLine, normalizeChord, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
-import { readWorship, scrape4334, scrapeMladeznicky, worshipId } from './sources.ts';
-import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, titleLooksTruncated } from './text.ts';
+import { readWorship, scrape4334, scrapeMladeznicky, videoFits, worshipId, youtubeResults } from './sources.ts';
+import { cleanTitle, extractUploadMeta, plaintextToIr, splitSongs, stripSongMeta, takeFields, titleLooksTruncated } from './text.ts';
 
 describe('titles and chords', () => {
 	it('drops a note about the chords from a title, keeps a real subtitle', () => {
@@ -217,5 +217,39 @@ describe('recordings', () => {
 			ok: true, capo: 2,
 			content: 'G  D\n\n   G         D\n®: Ježiš, si Kráľ\n\nEm         C\nPrvá sloha tu\n®\n\n   B     H\n/: Volám Abba :/ 4x'
 		});
+	});
+});
+
+describe('what a model writes from a songbook photo', () => {
+	it('reads tags, the performer, a video and notes out of a song', () => {
+		const [f, rest] = takeFields('# Loď\nKapucíni\nTagy: radostná; pokojná\nYouTube: https://youtu.be/ATzOE3-6BAY\nC\nla\n\nNoty:\nX:1\nK:G\nGABc\n\nR: G\nlu');
+		expect(f).toEqual({ tags: ['radostná', 'pokojná'], artist: '', youtube: 'https://youtu.be/ATzOE3-6BAY', abc: 'X:1\nK:G\nGABc' });
+		expect(rest).toBe('# Loď\nKapucíni\nC\nla\n\nR: G\nlu');
+		expect(takeFields('# A\nInterpret: Pokáč\nC\nla')[0].artist).toBe('Pokáč');
+	});
+	it('does not take "Autor:" or "Rytmus:" for the performer', () => {
+		expect(extractUploadMeta('# Milión žien\nAutor: Slavomír Horov\nD\nMilión žien').artist).toBe('');
+		expect(extractUploadMeta('# 26\nRytmus: 4/4, ♩=90\nC\nla').artist).toBe('');
+	});
+	it('keeps the name of an intro over its chords', () => {
+		expect(formatFinal('Predohra: G C D G\n\nG       C\nDlho som blúdil')).toBe('Predohra\nG  C  D  G\n\nG       C\nDlho som blúdil');
+	});
+	it('parts songs at "# Title" also where others are parted by ---, and drops code fences', () => {
+		expect(splitSongs('```\n# A\nC\nla la\n# B\nG\nlu lu\n---\n# C\nD\nli li\n```')).toEqual(['# A\nC\nla la', '# B\nG\nlu lu', '# C\nD\nli li']);
+	});
+});
+
+describe('the YouTube video of a song', () => {
+	const page = (videos: [string, string, string][]) => videos.map(([id, title, ch]) =>
+		`"videoRenderer":{"videoId":"${id}","thumbnail":{},"title":{"runs":[{"text":${JSON.stringify(title)}}]},"longBylineText":{"runs":[{"text":${JSON.stringify(ch)}}]}}`).join(',');
+	it('reads each video of a search page with its name and channel', () => {
+		expect(youtubeResults(page([['ATzOE3-6BAY', 'Kapucíni&Stanley -Milión žien.mpg', 'Gabriela Š.']]))).toEqual([{ id: 'ATzOE3-6BAY', title: 'Kapucíni&Stanley -Milión žien.mpg', channel: 'Gabriela Š.' }]);
+	});
+	it('takes a video only with the song in its name and the artist in its name or channel', () => {
+		const v = (title: string, channel = '') => ({ id: 'x', title, channel });
+		expect(videoFits(v('Kapucíni&Stanley -Milión žien.mpg'), 'Milión žien', 'Kapucíni & Stanley')).toBe(true);
+		expect(videoFits(v('Údel', 'Kapucíni a Stanley'), 'Šaman', 'Kapucíni & Stanley')).toBe(false);
+		expect(videoFits(v('Pokáč - 26 (oficiální video)', 'Pokáč'), '26', 'Pokáč')).toBe(true);
+		expect(videoFits(v('26 let', 'Kabát'), '26', 'Pokáč')).toBe(false);
 	});
 });

@@ -9,7 +9,14 @@ Prihlásený v Akordoch klikne **Importovať** vedľa „Nová pieseň“.
   4334.sk, Mládežnícky spevník, Brnkni, YouTube, Chordify), a zvlášť Supermusic a Pisnicky-akordy, odkiaľ treba
   pieseň skopírovať. Pieseň z Worship Leader má po importe akordy nad slabikami, refrén, interpreta, capo aj video.
 - Klik na uloženú pieseň otvorí ju: akordy stoja nad textom, vpravo pri Viditeľnosti „na kontrolu, vidí ju každý“.
-- Pieseň, ktorá už v spevníku je, sa druhý raz neuloží: „Už je v spevníku“.
+- Pieseň, ktorá už v spevníku je, sa druhý raz neuloží: „Už je v spevníku“. Keď je v spevníku bez akordov a import ich
+  má, dostane akordy: „Doplnené akordy, na kontrolu“ (len od toho, kto ju pridal, alebo od správcu).
+- **Z fotky spevníka:** pieseň s riadkami `Interpret:`, `Autor:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,
+  ktorý nemá) a `Predohra: G C D G` sa uloží s interpretom a tagom; pri vymyslenom tagu vidí „tagy, ktoré Partsheet nemá,
+  vynechané“. V piesni stojí „Autor: …“ a „Predohra“ nad akordmi predohry.
+- Noty v zápise ABC (od `X:` po prázdny riadok) sa k piesni uložia len vtedy, keď sedia všetky takty; inak import povie,
+  ktoré takty nesedia. Editor nôt píše to isté nad osnovou („Nesedia takty: takt 2 má 5/4 namiesto 4/4“).
+- Video z YouTube sa uloží len vtedy, keď má v názve názov piesne a v názve alebo kanáli interpreta; inak „bez videa“.
 - Bez prihlásenia ho Importovať pošle na prihlásenie.
 
 Odkazy a nahrávky (YouTube, Chordify cez spevnik-audio na asuse) potrebujú sieť a tú kontrola nepoužíva. Na skutočných

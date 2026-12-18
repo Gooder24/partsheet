@@ -1,27 +1,34 @@
 // One import run: text, links or a file in, songs "na kontrolu" out, with progress told as it goes
 // (php/subpage/import_process.php on the old site). An import never makes a finished public song: each one is a
 // draft its owner looks over in the editor. A run goes on to the end even when the page that started it closes.
-import { detectDifficulty, detectLanguage, renderIr } from './chords.ts';
+// A song the songbook has without chords gets the chords instead; one that has them is left alone.
+import { detectDifficulty, detectLanguage, isChordLine, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { isAudioFile, isAudioUrl, submitAudio, waitAudio } from './audio.ts';
 import { songFromUrl, youtubeSearch } from './sources.ts';
-import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, titleLooksTruncated, tokens } from './text.ts';
-import { all } from '../db.ts';
+import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, takeFields, titleLooksTruncated, tokens } from './text.ts';
+import { all, one } from '../db.ts';
 import { saveSong, type SongEdit } from '../edit.ts';
-import type { User } from '../auth.ts';
+import { canEdit, type User } from '../auth.ts';
+import { cleanAbc, notesOf, saveNotes } from '../songNotes.ts';
+import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
 export type ImportEvent =
 	| { status: 'progress'; label: string }
 	| { status: 'info'; label: string }
 	| { status: 'saved'; id: number; title: string; artist: string | null }
 	| { status: 'duplicate'; id: number; title: string }
+	| { status: 'updated'; id: number; title: string }
 	| { status: 'error'; error: string }
 	| { status: 'complete'; saved: number };
 
 export type ImportInput = { mode: 'text'; text: string } | { mode: 'link'; urls: string[] } | { mode: 'file'; file: File };
 export type ImportOptions = { private: boolean; youtube: boolean };
 
-type Draft = { title: string; artist: string; content: string; capo?: number; difficulty?: SongEdit['difficulty']; youtube?: string; noSearch?: boolean };
+type Draft = {
+	title: string; artist: string; content: string; capo?: number; difficulty?: SongEdit['difficulty']; youtube?: string; noSearch?: boolean;
+	tags?: string[]; abc?: string;
+};
 
 const YOUTUBE = /^https:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/;
 
@@ -31,6 +38,8 @@ function existing(title: string, artist: string): { id: number; title: string } 
 	return all<{ id: number; title: string; artist: string | null }>('SELECT id, title, artist FROM songs')
 		.find((s) => tokens(`${s.title} | ${s.artist ?? ''}`).join(' ') === key);
 }
+
+const hasChords = (content: string) => content.split('\n').some((l) => l.trim() !== '' && isChordLine(l));
 
 /** Text in a file is UTF-8, or an old Windows export in CP1250. */
 export function decodeText(bytes: Uint8Array): string {
@@ -54,33 +63,85 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			return;
 		}
 		if (titleLooksTruncated(artist) || artist.toLowerCase() === title.toLowerCase()) artist = '';
+		// only tags the songbook has: a tag is a choice of the choir, not a word an import makes up
+		const names = new Map(all<{ name: string }>('SELECT name FROM tags').map((t) => [t.name.toLowerCase(), t.name]));
+		const tags = [...new Set((d.tags ?? []).flatMap((t) => names.get(t.toLowerCase()) ?? []))];
+		const unknown = (d.tags ?? []).filter((t) => !names.has(t.toLowerCase()));
+		if (unknown.length) yield { status: 'info', label: `${nr}${title}: tagy, ktoré Partsheet nemá, vynechané: ${unknown.join(', ')}` };
+
+		async function* video(): AsyncGenerator<ImportEvent, string> {
+			if (d.youtube && YOUTUBE.test(d.youtube)) return d.youtube;
+			if (!opt.youtube || d.noSearch) return '';
+			yield { status: 'progress', label: `▶️ ${nr}YouTube — ${title}` };
+			const found = await youtubeSearch(title, artist);
+			if (!found) yield { status: 'info', label: `${nr}${title}: bez videa, žiadne z prvých na YouTube nemá v názve túto pieseň${artist ? ' a interpreta' : ''}` };
+			return found;
+		}
+
 		const copy = existing(title, artist);
 		if (copy) {
-			yield { status: 'duplicate', id: copy.id, title: copy.title };
+			const old = one<{ id: number; title: string; artist: string | null; content: string; public: number; difficulty: SongEdit['difficulty']; youtube: string | null; nsfw: number; capo: number; owner_id: number | null }>(
+				'SELECT id, title, artist, content, public, difficulty, youtube, nsfw, capo, owner_id FROM songs WHERE id = ?', copy.id)!;
+			const adds = !hasChords(old.content) && hasChords(d.content);
+			if (adds && canEdit(user, old.owner_id)) {
+				const of = (sql: string) => all<{ name: string }>(sql, old.id).map((r) => r.name);
+				const youtube = old.youtube || (yield* video());
+				yield { status: 'progress', label: `💾 ${nr}Dopĺňam akordy — ${old.title}` };
+				try {
+					saveSong(user, {
+						title: old.title, artist: old.artist, content: d.content, needsReview: true, public: old.public === 1,
+						difficulty: old.difficulty ?? d.difficulty ?? detectDifficulty(d.content), youtube: youtube || null, nsfw: old.nsfw === 1,
+						instruments: of('SELECT i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id = ?'),
+						tags: [...new Set([...of('SELECT t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = ?'), ...tags])],
+						capo: Math.min(11, Math.max(0, d.capo ?? old.capo))
+					}, old.id);
+					saved++;
+					yield { status: 'updated', id: old.id, title: old.title };
+				} catch (e) {
+					yield { status: 'error', error: `${nr}Uloženie zlyhalo: ${e instanceof Error ? e.message : String(e)}` };
+					return;
+				}
+			} else {
+				if (adds) yield { status: 'info', label: `${nr}${old.title}: v spevníku je bez akordov, doplniť ich môže ten, kto ju pridal, alebo správca` };
+				yield { status: 'duplicate', id: copy.id, title: copy.title };
+			}
+			yield* notes(old.id, old.title, d.abc, nr);
 			return;
 		}
-		let youtube = d.youtube && YOUTUBE.test(d.youtube) ? d.youtube : '';
-		if (!youtube && opt.youtube && !d.noSearch) {
-			yield { status: 'progress', label: `▶️ ${nr}YouTube — ${title}` };
-			youtube = await youtubeSearch(title, artist);
-		}
+		const youtube = yield* video();
 		yield { status: 'progress', label: `💾 ${nr}Ukladám — ${title}` };
 		try {
 			const id = saveSong(user, {
 				title, artist: artist || null, content: d.content, needsReview: true, public: !opt.private,
-				difficulty: d.difficulty ?? detectDifficulty(d.content), instruments: [], tags: [], youtube: youtube || null, nsfw: false,
+				difficulty: d.difficulty ?? detectDifficulty(d.content), instruments: [], tags, youtube: youtube || null, nsfw: false,
 				capo: Math.min(11, Math.max(0, d.capo ?? 0))
 			});
 			saved++;
 			yield { status: 'saved', id, title, artist: artist || null };
+			yield* notes(id, title, d.abc, nr);
 		} catch (e) {
 			yield { status: 'error', error: `${nr}Uloženie zlyhalo: ${e instanceof Error ? e.message : String(e)}` };
 		}
 	}
 
+	// notes in ABC that came with a song: kept only when every bar fits the meter, and never over notes it has
+	async function* notes(id: number, title: string, abc: string | undefined, nr: string): AsyncGenerator<ImportEvent> {
+		if (!abc) return;
+		const clean = cleanAbc(abc);
+		const bad = clean ? barProblems(clean) : [];
+		const why = !clean ? 'v zápise ABC chýba riadok K: alebo noty' : bad.length ? `nesedia takty: ${barsSummary(bad)}` : notesOf(id) ? 'pieseň už noty má' : '';
+		if (why) {
+			yield { status: 'info', label: `${nr}${title}: noty neuložené, ${why}` };
+			return;
+		}
+		saveNotes(id, clean!, user.name, 'Z importu');
+		yield { status: 'info', label: `${nr}${title}: noty uložené` };
+	}
+
 	// one piece of text: head (title, artist), capo and the like out, the songbook's style
 	async function* fromText(chunk: string, nr: string): AsyncGenerator<ImportEvent> {
-		const meta = extractUploadMeta(chunk, known());
+		const [fields, rest] = takeFields(chunk);
+		const meta = extractUploadMeta(rest, known());
 		const [songMeta, body] = stripSongMeta(meta.body);
 		if (body.trim() === '') {
 			yield { status: 'error', error: `${nr}Preskočená pieseň bez textu: ${meta.title}` };
@@ -88,7 +149,10 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		}
 		yield { status: 'progress', label: `🔄 ${nr}Formátujem — ${meta.title || 'pieseň'}` };
 		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'));
-		yield* finish({ title: meta.title, artist: meta.artist, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined }, nr);
+		yield* finish({
+			title: meta.title, artist: fields.artist || meta.artist, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined,
+			youtube: fields.youtube, tags: fields.tags, abc: fields.abc
+		}, nr);
 	}
 
 	async function* fromSongs(raw: string): AsyncGenerator<ImportEvent> {

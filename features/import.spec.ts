@@ -74,6 +74,22 @@ try {
 	const sheet = await p.locator('article.sheet').innerText();
 	ok(/Em\s+C\s*\n\s*Pod Tvojím krídlom skrytý/.test(sheet), `akordy nie sú nad textom:\n${sheet.slice(0, 300)}`);
 	await p.screenshot({ path: path.join(out, 'import-piesen.png') });
+
+	// what a model writes from a songbook photo: the performer, tags, the intro's name; a tag Partsheet lacks is named
+	await p.goto(`${base}/chords/import`);
+	await p.getByRole('textbox', { name: 'Text piesní' }).fill('# Dlho som blúdil\nInterpret: Kapucíni & Stanley\nAutor: Slavomír Horov\nTagy: overiť s nahrávkou, vymyslený tag\nPredohra: G C D G\n\nG       C\nDlho som blúdil, dlho bol sám');
+	await p.getByRole('checkbox', { name: /Nájsť video/ }).uncheck();
+	await p.getByRole('button', { name: 'Importovať' }).click();
+	await p.getByText('Hotovo, uložené piesne: 1.').waitFor({ timeout: 30_000 });
+	await p.getByText('Uložená na kontrolu: Dlho som blúdil – Kapucíni & Stanley').waitFor();
+	await p.getByText('tagy, ktoré Partsheet nemá, vynechané: vymyslený tag').waitFor();
+	await p.screenshot({ path: path.join(out, 'import-z-fotky.png'), fullPage: true });
+	await p.getByRole('link', { name: 'Dlho som blúdil' }).click();
+	await p.waitForURL('**/song/**');
+	const photo = await p.locator('article.sheet').innerText();
+	ok(/Autor: Slavomír Horov/.test(photo) && /Predohra\s*\n\s*G\s+C\s+D\s+G/.test(photo), `chýba autor alebo predohra:\n${photo.slice(0, 300)}`);
+	ok((await p.locator('body').innerText()).includes('overiť s nahrávkou'), 'pieseň nemá tag z importu');
+	await p.screenshot({ path: path.join(out, 'import-z-fotky-piesen.png') });
 	ok(!errors.length, `chyby na stránke: ${errors.join('; ')}`);
 } finally {
 	await browser.close();

@@ -10,6 +10,7 @@
 		setLength, setTempo, shiftNote, tempoOf, type Edited, type Range
 	} from '#lib/notes/edit.ts';
 	import { tempoBand } from '#lib/notes/tempo.ts';
+	import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
 	let { id, title, abc: start, saved, error = null }: {
 		id: number; title: string; abc: string | null; saved: boolean; error?: string | null;
@@ -33,6 +34,8 @@
 
 	const picked = $derived(range ? itemsOf(text).find((i) => range && i.at >= range.start && i.at < Math.max(range.end, range.start + 1)) : undefined);
 	const tempo = $derived(tempoOf(text));
+	// a bar longer or shorter than the meter is mostly a wrong note length; the import does not save such notes
+	const bars = $derived(barsSummary(barProblems(text)));
 	const dirty = $derived(text !== first);
 
 	const remember = () => { past = [...past.slice(-199), { text, range }]; future = []; };
@@ -195,6 +198,7 @@
 			{:else if picked}{picked.rest ? 'Vybraná pomlčka' : 'Vybraná nota'}. Esc výber zruší.
 			{:else}Klikni na notu v osnove alebo stlač →.{/if}
 		</p>
+		{#if bars}<p class="err bars" role="status">Nesedia takty: {bars}.</p>{/if}
 		<Staff abc={text} label="Noty, kliknutím vyberieš notu" onpick={(r) => show(r)} selected={range} />
 	</section>
 </div>
@@ -224,6 +228,7 @@
 	.pad kbd { padding: 2px 5px; font-size: 11.5px; }
 	.pad .btn[aria-pressed='true'] { background: var(--toner); color: var(--papier); }
 	.now { min-height: 22px; margin: 0 0 8px; }
+	.bars { margin: 0 0 8px; }
 	.act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 	.act .err { flex-basis: 100%; }
 	@media (max-width: 1100px) {

@@ -176,11 +176,13 @@ export function titleLooksTruncated(title: string): boolean {
  * three blank lines.
  */
 export function splitSongs(raw: string): string[] {
-	raw = raw.replace(/\r\n?/g, '\n');
+	// a model's answer may come in a code fence: its ``` lines are no part of any song
+	raw = raw.replace(/\r\n?/g, '\n').split('\n').filter((l) => !/^\s*```/.test(l)).join('\n');
 	const hasChord = (p: string) => p.split('\n').map(trim).some((l) => l !== '' && isChordLine(l));
 	const enough = (p: string) => hasChord(p) || p.split('\n').map(trim).filter((l) => l !== '').length >= 2;
 	let parts: string[];
-	if (/^\s*[-=*_]{3,}\s*$/m.test(raw)) parts = raw.split(/^\s*[-=*_]{3,}\s*$/m);
+	// a "# Title" line starts a song also where the others are parted by ---
+	if (/^\s*[-=*_]{3,}\s*$/m.test(raw)) parts = raw.split(/^\s*[-=*_]{3,}\s*$/m).flatMap((p) => trim(p).split(/\n(?=[ \t]*#\s+\S)/));
 	else {
 		const segs: string[] = [];
 		let cur: string[] = [];
@@ -228,6 +230,8 @@ function badArtistLine(line: string, knownTags: string[]): boolean {
 	if (t === '' || isMetaLine(t) || lineStartsSection(t)) return true;
 	if (isChordLine(trim(t.replace(/[,\-–—]+/gu, ' ')))) return true;
 	if (knownTags.includes(t.toLowerCase())) return true;
+	// a labelled line ("Autor: …", "Hudba a text: …", "Rytmus: …") says who wrote it or how it goes, not who sings it
+	if (/^[\p{L} ]{2,25}:/u.test(t)) return true;
 	return /^(ľudov|ludov|folk|tradi|duchovn|vianočn|adventn)/iu.test(t);
 }
 
@@ -267,6 +271,32 @@ export function extractUploadMeta(chunk: string, knownTags: string[] = []): { ti
 		}
 	}
 	return { title: trim(title), artist: trim(artist), body };
+}
+
+export type Fields = { tags: string[]; artist: string; youtube: string; abc: string };
+
+/**
+ * Takes out of one song the lines the import reads as fields: "Tagy: a, b", "Interpret: …", "YouTube: <link>" and
+ * notes in ABC, from a line "X:" (or "Noty:" above it) to the first blank line, as an ABC tune ends.
+ */
+export function takeFields(chunk: string): [Fields, string] {
+	const f: Fields = { tags: [], artist: '', youtube: '', abc: '' };
+	const out: string[] = [];
+	const lines = chunk.split('\n');
+	for (let i = 0; i < lines.length; i++) {
+		const t = trim(lines[i]!);
+		let m: RegExpExecArray | null;
+		if ((m = /^(?:tagy|tags|štítky)\s*:\s*(.*)$/iu.exec(t))) f.tags.push(...m[1]!.split(/[,;]/).map(trim).filter((x) => x !== ''));
+		else if ((m = /^interpret\s*:\s*(.+)$/iu.exec(t))) f.artist ||= trim(m[1]!);
+		else if ((m = /^(?:youtube|video)\s*:\s*(\S+)$/iu.exec(t))) f.youtube ||= m[1]!;
+		else if (/^X:\s*\d*$/.test(t) || (/^(?:noty|notes)\s*:?$/iu.test(t) && /^X:/.test(trim(lines[i + 1] ?? '')))) {
+			if (!t.startsWith('X:')) i++;
+			const tune: string[] = [];
+			for (; i < lines.length && trim(lines[i]!) !== ''; i++) tune.push(trim(lines[i]!));
+			f.abc ||= tune.join('\n');
+		} else out.push(lines[i]!);
+	}
+	return [f, out.join('\n')];
 }
 
 /** A strict candidate for the title of a second song inside one piece of a paste. */
