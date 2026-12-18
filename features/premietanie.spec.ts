@@ -129,6 +129,37 @@ try {
 	ok((await stage.locator('.kapela-list footer').textContent())?.includes('Toto je bridge'), 'pohľad pre kapelu neukazuje, čo ide ďalej');
 	await shot(stage, '08-pre-kapelu');
 	await stage.close();
+
+	// the words for a production: the address from the controller in another computer (vMix, OBS), only the words on a
+	// transparent page, moving with Ďalej
+	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
+	const adresa = await p.getByLabel('Adresa výstupu do produkcie').inputValue();
+	ok(adresa === `${base}/platno/${kod}/vystup`, `adresa výstupu je ${adresa}`);
+	await p.getByRole('group', { name: 'Pozadie výstupu' }).getByRole('button', { name: 'Čierne' }).click();
+	ok((await p.getByLabel('Adresa výstupu do produkcie').inputValue()) === `${adresa}?pozadie=cierna`, 'čierne pozadie nie je v adrese výstupu');
+	await p.getByRole('group', { name: 'Pozadie výstupu' }).getByRole('button', { name: 'Priehľadné' }).click();
+	await shot(p, '08b-do-produkcie');
+	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
+	const mix = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+	mix.on('pageerror', (e) => errors.push(`výstup: ${e}`));
+	await mix.goto(adresa);
+	const mixWords = () => mix.locator('.vystup .slova').last().locator('p').allTextContents().then((l) => l.join(' / '));
+	await mix.locator('.vystup').waitFor();
+	const bgs = await mix.evaluate(() => ['html', 'body', '.ps', '.vystup'].map((s) => getComputedStyle(document.querySelector(s)!).backgroundColor));
+	ok(bgs.every((c) => c === 'rgba(0, 0, 0, 0)'), `výstup nie je priehľadný: ${bgs.join(', ')}`);
+	ok(!(await mix.locator('.parovanie, .kod').count()), 'výstup ukazuje niečo okrem slov');
+	await next.click();
+	await shows('Toto je bridge / len raz za pieseň', 'bridge na plátne');
+	await mix.waitForFunction(() => [...(document.querySelectorAll('.vystup .slova') ?? [])].at(-1)?.textContent === 'Toto je bridgelen raz za pieseň', null, { timeout: 5000 })
+		.catch(async () => { throw new Error(`výstup ukazuje „${await mixWords()}“, plátno bridge`); });
+	ok((await mixWords()) === (await words()), 'výstup a plátno ukazujú iné slová');
+	await mix.waitForFunction(() => [...document.querySelectorAll('.vystup .slova')].every((el, i, all) => all.length === 1 && getComputedStyle(el).opacity === '1'));
+	await mix.screenshot({ path: path.join(out, 'premietanie-08c-vystup-priehladny.png'), omitBackground: true });
+	const bridgeBottom = await mix.locator('.vystup .slova p').last().evaluate((el) => el.getBoundingClientRect().bottom);
+	ok(bridgeBottom > 1080 * 0.85, `slová výstupu nie sú v páse dole (spodok ${bridgeBottom})`);
+	await p.getByRole('button', { name: 'Späť' }).click();
+	await shows('', 'späť na medzihru');
+	await mix.context().close();
 	// the layout is this output's own: back to the whole screen for the rest
 	await screen.keyboard.press('1');
 

@@ -11,6 +11,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { LAYOUTS, nextPos, stepAt, upcoming, type Background, type Stav } from '#lib/premietanie.ts';
+	import { vystupAdresa, type VystupAko, type VystupPozadie } from '#lib/vystup.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -114,6 +115,23 @@
 		}
 	}
 	const BACKGROUNDS: { id: Background; label: string }[] = [{ id: 'cierna', label: 'Čierna' }, { id: 'obrazok', label: 'Obrázok' }, { id: 'video', label: 'Video' }, { id: 'kamera', label: 'Kamera' }];
+
+	// the words for a production: one address for vMix, OBS or a computer that goes into a switcher
+	let vAko = $state<VystupAko>('dole');
+	let vPozadie = $state<VystupPozadie>('priehladne');
+	const vystup = $derived(vystupAdresa(page.url.origin, data.kod, vAko, vPozadie));
+	const V_AKO: { id: VystupAko; label: string }[] = [{ id: 'dole', label: 'Pás dole' }, { id: 'plne', label: 'Celá obrazovka' }];
+	const V_POZADIE: { id: VystupPozadie; label: string; kam: string }[] = [
+		{ id: 'priehladne', label: 'Priehľadné', kam: 'vMix: Add Input, Web Browser, vlož adresu. OBS: Zdroje, +, Prehliadač, vlož adresu, šírka 1920 a výška 1080. Slová idú rovno cez obraz réžie.' },
+		{ id: 'cierna', label: 'Čierne', kam: 'Otvor adresu na celú obrazovku v počítači, ktorý ide do ATEM-u (HDMI alebo SDI). V ATEM-e na ten vstup Upstream Key, Luma: čierna zmizne, ostanú biele slová.' },
+		{ id: 'zelena', label: 'Zelené', kam: 'Pre mix, ktorý vie len chroma key: otvor adresu na celú obrazovku a v mixe kľúčuj zelenú.' }
+	];
+	let skopirovane = $state(false);
+	async function kopiruj() {
+		try { await navigator.clipboard.writeText(vystup); } catch { return; }
+		skopirovane = true;
+		setTimeout(() => (skopirovane = false), 1800);
+	}
 
 	const outputs = $derived(!stav ? '' : stav.outputs === 0 ? 'Obrazovka je vypnutá' : stav.outputs === 1 ? 'Obrazovka je zapnutá' : `${stav.outputs} obrazovky sú zapnuté`);
 	const short = (lines: string[]) => lines.join(' / ');
@@ -245,6 +263,22 @@
 					{#each LAYOUTS as l, i (l.id)}<li><kbd>{i + 1}</kbd><b>{l.label}</b><span>{l.hint}</span></li>{/each}
 				</ul>
 
+				<h3>Do produkcie</h3>
+				<p class="note">Slová bez pozadia pre vMix, OBS alebo počítač do ATEM-u. Ide s plátnom: Ďalej tu posunie aj ju.</p>
+				<div class="seg dva" role="group" aria-label="Rozloženie výstupu">
+					{#each V_AKO as a (a.id)}<button aria-pressed={vAko === a.id} onclick={() => (vAko = a.id)}>{a.label}</button>{/each}
+				</div>
+				<div class="seg tri" role="group" aria-label="Pozadie výstupu">
+					{#each V_POZADIE as b (b.id)}<button aria-pressed={vPozadie === b.id} onclick={() => (vPozadie = b.id)}>{b.label}</button>{/each}
+				</div>
+				<!-- what the production gets, live: the output itself, over a pattern that shows what is transparent -->
+				<div class="nahlad"><iframe src={vystup} title="Náhľad výstupu do produkcie" tabindex="-1"></iframe></div>
+				<div class="adresa">
+					<input readonly value={vystup} aria-label="Adresa výstupu do produkcie" onfocus={(e) => e.currentTarget.select()} />
+					<button class="btn pri" onclick={kopiruj}>{skopirovane ? 'Skopírované' : 'Kopírovať'}</button>
+				</div>
+				<p class="note">{V_POZADIE.find((b) => b.id === vPozadie)?.kam}</p>
+
 				<h3>Plátno</h3>
 				<form class="adresa" onsubmit={(e) => { e.preventDefault(); void live.ask({ op: 'name', name }); }}>
 					<label class="f"><span>Meno plátna</span><input bind:value={name} maxlength="60" /></label>
@@ -358,6 +392,12 @@
 	.seg button:hover{background:var(--stol)}
 	.seg button[aria-pressed=true]{background:var(--toner);color:var(--papier);font-weight:700}
 	.seg button:disabled{color:var(--sivy);cursor:not-allowed;background:none}
+	.seg.dva{grid-template-columns:repeat(2,1fr)}
+	.seg.tri{grid-template-columns:repeat(3,1fr)}
+	.nahlad{aspect-ratio:16/9;border:1px solid var(--linka);border-radius:10px;overflow:hidden;
+		background:repeating-conic-gradient(#D5DBDE 0 25%,#F2F4F5 0 50%) 0 0/20px 20px}
+	.nahlad iframe{display:block;width:100%;height:100%;border:0;pointer-events:none}
+	.adresa > input{height:48px;min-width:0;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);padding:0 12px;font:400 14.5px var(--mono);color:var(--toner)}
 	.adresa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 	.adresa .btn{height:48px}
 	.vzhlad input[type=file]{height:auto;padding:9px 10px;font:400 15px var(--text)}

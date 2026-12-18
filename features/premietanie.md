@@ -28,3 +28,8 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
 - Vzhľad a obrazovky: pozadie čierne, obrázok alebo video (z adresy, alebo súbor nahratý z tabletu, najviac 200 MB),
   alebo živá kamera zapojená do počítača pri plátne; stmavenie pozadia a veľkosť písma. Každá obrazovka si klávesmi 1, 2 a 3 volí rozloženie: celé plátno, pás
   dole (cez kameru) a pohľad pre kapelu (sekcia, slová, čo ide ďalej, hodiny).
+- **Do produkcie** (Vzhľad a obrazovky): jedna adresa `/platno/<kód>/vystup`, ktorú réžia vloží do vMixu (Web Browser)
+  alebo OBS (Prehliadač). Ukazuje len slová, bez kódu a menu, na priehľadnom pozadí, takže ležia priamo na obraze
+  réžie, a ide s plátnom: Ďalej v ovládači ju posunie. Volí sa pás dole (predvolený) alebo celá obrazovka a pozadie
+  priehľadné, čierne (počítač do ATEM-u, luma key) alebo zelené (chroma key); voľba je v adrese. Náhľad vedľa
+  adresy je ten istý výstup.

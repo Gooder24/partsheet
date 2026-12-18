@@ -24,7 +24,7 @@ export const GET: RequestHandler = ({ params, url }) => {
 				// the page went away between two messages
 				try { controller.enqueue(enc.encode(chunk)); } catch { stop(); }
 			};
-			off = subscribe(params.kod, /^(ovladac|hudobnik)$/.test(url.searchParams.get('ako') ?? '') ? 'ovladac' : 'platno', (s: Stav) => push(`event: stav\ndata: ${JSON.stringify(s)}\n\n`));
+			off = subscribe(params.kod, /^(ovladac|hudobnik|vystup)$/.test(url.searchParams.get('ako') ?? '') ? 'ovladac' : 'platno', (s: Stav) => push(`event: stav\ndata: ${JSON.stringify(s)}\n\n`));
 			if (!off) return controller.close();
 			// a proxy drops a stream that says nothing; a comment line keeps it open
 			beat = setInterval(() => push(': tu\n\n'), 20_000);

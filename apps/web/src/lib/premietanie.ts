@@ -50,6 +50,26 @@ export const isLayout = (s: string | null | undefined): s is Layout => LAYOUTS.s
 
 export const DEFAULT_LOOK: Look = { bg: 'cierna', url: '', tma: 35, pismo: 100 };
 
+/** How much of the screen the words may take, and the size they never exceed (a short song is not shouted). */
+export const BOX: Record<Layout, { w: number; h: number; cap: number }> = { plne: { w: 0.9, h: 0.84, cap: 0.115 }, dole: { w: 0.92, h: 0.29, cap: 0.072 }, kapela: { w: 0.92, h: 0.42, cap: 0.085 } };
+export const LINE = 1.22;
+/** The size of the words in px on a screen `w` × `h`: the longest line and the most lines of the song fit, so the size
+ *  does not jump between its slides. `widthOf` is the width of a text per px of font size, null until the face loaded;
+ *  `pismo` is the look's scale in percent. */
+export function wordSize(song: ProgSong | undefined, widthOf: ((text: string) => number) | null, w: number, h: number, layout: Layout, pismo = 100): number {
+	const box = BOX[layout];
+	const cap = h * box.cap;
+	if (!song || !widthOf || !w || !h) return cap;
+	let widest = 0;
+	let most = 1;
+	for (const s of song.steps) {
+		most = Math.max(most, s.lines.length);
+		for (const l of s.lines) widest = Math.max(widest, widthOf(l));
+	}
+	if (!widest) return cap;
+	return Math.floor(Math.min(cap, (w * box.w) / widest, (h * box.h) / (most * LINE)) * (pismo / 100));
+}
+
 const stepsAt = (program: ProgSong[], song: number) => program[song]?.steps.length ?? 0;
 
 /** One press of Ďalej: the next slide, after the last one the next song made ready, at the very end no words. */

@@ -36,7 +36,7 @@ export const chcem = (kod: string, od: number | null) => pis(PREVZIAT, od === nu
 
 /** `od`: this device when it projects at the place, so that its moves end when another one took the place over; null
  *  while it is still to become the projector, the moves wait for that. */
-export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik', od: () => string | null | undefined = () => undefined) {
+export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | 'vystup', od: () => string | null | undefined = () => undefined) {
 	const KEY = `partsheet.platno.${kod}`;
 	let stav = $state<Stav | null>(null);
 	let program = $state<ProgSong[]>([]);

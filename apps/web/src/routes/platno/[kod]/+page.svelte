@@ -13,7 +13,7 @@
 	import PlatnoMenu from '#lib/components/PlatnoMenu.svelte';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import { budemPremietat, chcem, chcemOd, connect, premietam, toto } from '#lib/premietanie.svelte.ts';
-	import { isLayout, stepAt, upcoming, type Layout } from '#lib/premietanie.ts';
+	import { isLayout, stepAt, upcoming, wordSize, type Layout } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -35,22 +35,7 @@
 	let widthOf = $state<((text: string) => number) | null>(null);
 	let w = $state(0);
 	let h = $state(0);
-	const LINE = 1.22;
-	// how much of the screen the words may take, and the size they never exceed (a short song is not shouted)
-	const BOX = { plne: { w: 0.9, h: 0.84, cap: 0.115 }, dole: { w: 0.92, h: 0.29, cap: 0.072 }, kapela: { w: 0.92, h: 0.42, cap: 0.085 } };
-	const size = $derived.by(() => {
-		const box = BOX[layout];
-		const cap = h * box.cap;
-		if (!song || !widthOf || !w || !h) return cap;
-		let widest = 0;
-		let most = 1;
-		for (const s of song.steps) {
-			most = Math.max(most, s.lines.length);
-			for (const l of s.lines) widest = Math.max(widest, widthOf(l));
-		}
-		if (!widest) return cap;
-		return Math.floor(Math.min(cap, (w * box.w) / widest, (h * box.h) / (most * LINE)) * ((stav?.look.pismo ?? 100) / 100));
-	});
+	const size = $derived(wordSize(song, widthOf, w, h, layout, stav?.look.pismo));
 
 	let camera = $state<HTMLVideoElement>();
 	let cameraError = $state('');
