@@ -138,6 +138,8 @@ try {
 	await p.getByRole('group', { name: 'Pozadie výstupu' }).getByRole('button', { name: 'Čierne' }).click();
 	ok((await p.getByLabel('Adresa výstupu do produkcie').inputValue()) === `${adresa}?pozadie=cierna`, 'čierne pozadie nie je v adrese výstupu');
 	await p.getByRole('group', { name: 'Pozadie výstupu' }).getByRole('button', { name: 'Priehľadné' }).click();
+	// the preview is the output itself, loaded again with the address
+	await p.frameLocator('.nahlad iframe').locator('.vystup.priehladne').waitFor();
 	await shot(p, '08b-do-produkcie');
 	await p.getByRole('button', { name: 'Vzhľad a obrazovky' }).click();
 	const mix = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
