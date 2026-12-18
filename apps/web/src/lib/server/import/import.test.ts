@@ -251,5 +251,8 @@ describe('the YouTube video of a song', () => {
 		expect(videoFits(v('Údel', 'Kapucíni a Stanley'), 'Šaman', 'Kapucíni & Stanley')).toBe(false);
 		expect(videoFits(v('Pokáč - 26 (oficiální video)', 'Pokáč'), '26', 'Pokáč')).toBe(true);
 		expect(videoFits(v('26 let', 'Kabát'), '26', 'Pokáč')).toBe(false);
+		// the title only in the channel's name, or no artist to check, is not this song
+		expect(videoFits(v('Najkrajšie piesne', 'Milión žien Kapucíni'), 'Milión žien', 'Kapucíni & Stanley')).toBe(false);
+		expect(videoFits(v('Kapucíni&Stanley -Milión žien.mpg'), 'Milión žien', '')).toBe(false);
 	});
 });

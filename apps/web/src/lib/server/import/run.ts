@@ -72,9 +72,13 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		async function* video(): AsyncGenerator<ImportEvent, string> {
 			if (d.youtube && YOUTUBE.test(d.youtube)) return d.youtube;
 			if (!opt.youtube || d.noSearch) return '';
+			if (!artist) {
+				yield { status: 'info', label: `${nr}${title}: bez videa, bez interpreta sa video nedá overiť` };
+				return '';
+			}
 			yield { status: 'progress', label: `▶️ ${nr}YouTube — ${title}` };
 			const found = await youtubeSearch(title, artist);
-			if (!found) yield { status: 'info', label: `${nr}${title}: bez videa, žiadne z prvých na YouTube nemá v názve túto pieseň${artist ? ' a interpreta' : ''}` };
+			if (!found) yield { status: 'info', label: `${nr}${title}: bez videa, žiadne z prvých na YouTube nemá v názve túto pieseň a interpreta` };
 			return found;
 		}
 

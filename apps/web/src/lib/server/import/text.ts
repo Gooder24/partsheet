@@ -197,7 +197,8 @@ export function splitSongs(raw: string): string[] {
 			pendingTitle = '';
 		};
 		for (const line of raw.split('\n')) {
-			if (isJunkLine(line)) {
+			// a capo line is junk for the formatter, but here it still belongs to the song (takeMeta reads it later)
+			if (isJunkLine(line) && !/^\s*capo\s+\d+\s*$/i.test(line)) {
 				if (++junkRun === 2) flush();
 				continue;
 			}

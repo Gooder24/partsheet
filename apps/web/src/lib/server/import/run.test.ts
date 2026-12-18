@@ -67,6 +67,11 @@ describe('a text import', () => {
 		// the overlay keeps them through the weekly sync
 		expect(JSON.parse(fs.readFileSync(path.join(dir, 'local-songs.json'), 'utf8')).map((e: { title: string }) => e.title)).toEqual(['Prvá pieseň', 'Druhá']);
 	});
+	it('keeps the capo of one song pasted without a separator', async () => {
+		const text = '# Popoluška\nInterpret: Kapucíni & Stanley\nCapo 2\n\nG        C\nPopoluška v kúte plačká\nG        C\nslané perly ukrýva';
+		await run(anna, { mode: 'text', text }, { private: false, youtube: false });
+		expect(rows().at(-1)).toMatchObject({ title: 'Popoluška', artist: 'Kapucíni & Stanley', capo: 2 });
+	});
 	it('keeps a private import to its owner', async () => {
 		await run(anna, { mode: 'text', text: '# Tretia\nTretia\nCm\nTichý riadok' }, { private: true, youtube: false });
 		expect(rows().at(-1)).toMatchObject({ title: 'Tretia', artist: null, public: 0, needs_review: 1 });

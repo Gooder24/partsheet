@@ -389,14 +389,16 @@ export function youtubeResults(page: string): Video[] {
 
 /**
  * Is the video this song? Every word of the title is in the video's name (one may be missing from a long title), and
- * a word of the artist in its name or channel. The first search result alone was right for 3 songs of 13.
+ * a word of the artist in its name or channel. Without an artist no video fits. The first search result alone was
+ * right for 3 songs of 13.
  */
 export function videoFits(v: Video, title: string, artist: string): boolean {
-	const have = new Set(tokens(`${v.title} ${v.channel}`));
+	const name = new Set(tokens(v.title));
 	const want = tokens(title);
-	if (!want.length || want.filter((w) => !have.has(w)).length > (want.length > 4 ? 1 : 0)) return false;
+	if (!want.length || want.filter((w) => !name.has(w)).length > (want.length > 4 ? 1 : 0)) return false;
+	const have = new Set(tokens(`${v.title} ${v.channel}`));
 	const who = tokens(artist).filter((w) => w.length >= 3);
-	return !who.length || who.some((w) => have.has(w));
+	return who.some((w) => have.has(w));
 }
 
 /** The first video of a search that fits the song, or '' when none of them does. */
