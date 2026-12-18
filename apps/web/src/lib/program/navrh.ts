@@ -201,7 +201,7 @@ export function kandidatiRola(kniha: Kniha, rola: Rola, z: Zadanie, pouzite: Set
 		}
 		l.push(zPiesne(p, b, preco.length ? preco : oCom(p)));
 	}
-	const antifona = rola === 'maria' && kniha.jks.find((j) => bodyJks(j, 'zaver', z, pouzite)?.preco[0] === ANTIFONA);
+	const antifona = rola === 'maria' && kniha.jks.find((j) => !pouzite.has(-j.n) && bodyJks(j, 'zaver', z, pouzite)?.preco[0] === ANTIFONA);
 	if (antifona) l.push(zJks(antifona, 8, [ANTIFONA]));
 	return zoradene(l);
 }
@@ -325,7 +325,10 @@ export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane 
 		if (id && !rucne.has(miesto) && !pouzite.has(id)) { drzi.set(miesto, id); pouzite.add(id); }
 	}
 	let pred: string | null = null;
+	const je = new Set<string>();
 	const zarad = (x: Polozka) => {
+		if (je.has(x.miesto)) return;
+		je.add(x.miesto);
 		// in worship one song flows into the next, so it may move by a tone; a key decided before (pk) stays
 		if (z.typ !== 'omsa' && x.druh === 'piesen' && x.k && x.pk === undefined && pred) {
 			const k = nadviaz(pred, x.k);
@@ -350,7 +353,10 @@ export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane 
 			zarad(naPolozku(m, k, m.cast ? PRAZDNE[m.cast] : m.nazov));
 		}
 	}
-	// the place a line was added after can be gone with a shorter length: the line is not
-	for (const p of pridane) if (!out.some((x) => x.miesto === p.x.miesto)) zarad(p.x);
+	// the place a line was added after can be gone (a shorter length, a day without it): the line stays, at the end, and
+	// what was added under it stays under it
+	const pridal = new Set(pridane.map((p) => p.x.miesto));
+	for (const p of pridane) if (!pridal.has(p.po)) zarad(p.x);
+	for (const p of pridane) zarad(p.x);
 	return out;
 }

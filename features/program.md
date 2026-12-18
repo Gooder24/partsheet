@@ -12,7 +12,8 @@ Program omše, adorácie, večerných alebo ranných chvál. Na **Spevníky** (P
 - Na riadku programu: **medzera** dá inú pieseň, **Enter** otvorí výber (názov, interpret alebo číslo JKS), **Delete**
   riadok vynechá a „Vrátiť: …“ ho vráti. Ostatné riadky pritom ostanú, aké boli; len pieseň, ktorú už má iný
   riadok, sa presunie, ten riadok dostane nový návrh a dá sa to vrátiť. Pridať sa dá pieseň aj modlitba
-  s celým textom. **Ctrl+S** uloží. Odchod z rozpísaného programu sa najprv spýta.
+  s celým textom; pridaný riadok ostane, aj keď riadok nad ním v iný deň alebo pri kratšej dĺžke nie je, potom je na
+  konci. **Ctrl+S** uloží. Odchod z rozpísaného programu sa najprv spýta.
 - Pri hudobnom poriadku omše, ktorého text sa líši od misála, je upozornenie.
 - **Chvály a adorácia** majú dĺžku, modlitby s textom, ticho a Božie slovo. Pieseň, ktorá by po predošlej skočila do
   vzdialenej tóniny, sa posunie o najviac celý tón a program povie prečo; otvorená z programu je v tej tónine.

@@ -112,6 +112,33 @@ describe('changing a proposal', () => {
 		expect(l.map((x) => x.id)).toEqual(pred.slice(1).map((x) => x.id));
 		expect(riadky(kniha, omsa, podrz({ ...bez, vynechane: new Set() }, l)).map((x) => x.id)).toEqual(pred.map((x) => x.id));
 	});
+	it('keeps a line added under an added line once and under it when the row above them is gone', () => {
+		const turice: Zadanie = { ...omsa, den: den('2027-05-16')! }, raz = (l: ReturnType<typeof riadky>) => expect(new Set(l.map((x) => x.miesto)).size).toBe(l.length);
+		const u = pridaj(kniha, pridaj(kniha, BEZ_ZMENY, { miesto: 'pridane1', po: 'kredo', id: -250 }), { miesto: 'pridane2', po: 'pridane1', id: -236 });
+		expect(riadky(kniha, turice, u).map((x) => x.miesto).join(' ')).toContain('kredo pridane1 pridane2 obetovanie');
+		const vsedny = riadky(kniha, { ...turice, den: den('2026-12-21')! }, u);
+		raz(vsedny);
+		expect(vsedny.slice(-3).map((x) => x.miesto)).toEqual(['zaver', 'pridane1', 'pridane2']);
+		// worship cut to half an hour loses the place the lines were added under
+		const v = pridaj(kniha, pridaj(kniha, BEZ_ZMENY, { miesto: 'pridane1', po: 'vdaka', id: 3 }), { miesto: 'pridane2', po: 'pridane1', modlitba: 'duch' });
+		expect(riadky(kniha, chvaly, v).map((x) => x.miesto).join(' ')).toContain('vdaka pridane1 pridane2');
+		const kratke = riadky(kniha, { ...chvaly, dlzka: 30 }, v);
+		raz(kratke);
+		expect(kratke.some((x) => x.miesto === 'vdaka')).toBe(false);
+		expect(kratke.slice(-2).map((x) => x.miesto)).toEqual(['pridane1', 'pridane2']);
+		// a line added under one whose row was gone already
+		const neskor = riadky(kniha, { ...chvaly, dlzka: 30 }, pridaj(kniha, pridaj(kniha, v, { miesto: 'pridane3', po: 'pridane2', id: 4 }), { miesto: 'pridane4', po: 'pridane1', id: 5 }));
+		raz(neskor);
+		expect(neskor.slice(-4).map((x) => x.miesto)).toEqual(['pridane1', 'pridane4', 'pridane2', 'pridane3']);
+	});
+	it('does not propose the antiphon of Mary a person gave to another place', () => {
+		const l = riadky(kniha, chvaly, BEZ_ZMENY);
+		expect(miesto(l, 'maria').id).toBe(-308);
+		const inde = riadky(kniha, chvaly, podrz(daj(kniha, BEZ_ZMENY, 'otvorenie', -308), l));
+		expect(miesto(inde, 'otvorenie').id).toBe(-308);
+		expect(miesto(inde, 'maria').id).toBeUndefined();
+		expect(dalsia(kniha, chvaly, inde, 'maria')).toBeNull();
+	});
 	it('adds a prayer and a song where they were put', () => {
 		const l = riadky(kniha, omsa, s({ pridane: [{ miesto: 'pridane1', po: 'vstup', modlitba: 'duch' }, { miesto: 'pridane2', po: 'pridane1', id: -250 }, { miesto: 'pridane3', po: '', id: 3 }, { miesto: 'pridane4', po: 'nikde', id: 4 }] })).map((x) => x.miesto);
 		expect(l.slice(0, 4)).toEqual(['pridane3', 'vstup', 'pridane1', 'pridane2']);

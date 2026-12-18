@@ -186,6 +186,25 @@ try {
 	ok(!(await p.getByRole('button', { name: /Uložiť program/ }).count()), 'na Veľký piatok sa dá uložiť omša');
 	await shot('07-velky-piatok');
 
+	// ---- a song added under an added one is there once, also on a day without the row above them ----
+	await novy();
+	await den('turice', 'Zoslanie Ducha Svätého');
+	await rd('Krédo').click({ position: { x: 20, y: 12 } });
+	for (const n of ['250', '236']) {
+		await p.getByRole('button', { name: 'Pridať pieseň' }).click();
+		await p.getByLabel('Hľadať pieseň').fill(n);
+		await p.locator('.vyberac [role=option][aria-selected=true]').getByText(`JKS ${n}`).waitFor();
+		await p.keyboard.press('Enter');
+		await p.locator('.prg .rd').filter({ hasText: `JKS ${n}` }).waitFor();
+	}
+	rovne((await riadky()).slice(6, 10).map((x) => x[0]), ['Krédo', 'Pieseň', 'Pieseň', 'Obetovanie'], 'pridané piesne nie sú pod Krédom');
+	await den('popolcova streda', 'Popolcová streda');
+	const bezKreda = (await riadky()).map((x) => x[0]);
+	ok(!bezKreda.includes('Krédo'), 'Popolcová streda má Krédo');
+	rovne(bezKreda.slice(-3), ['Záver', 'Pieseň', 'Pieseň'], 'pridané piesne v deň bez Kréda');
+	for (const n of ['250', '236']) ok((await p.locator('.prg .rd').filter({ hasText: `JKS ${n}` }).count()) === 1, `JKS ${n} nie je v programe raz`);
+	ok(!errors.length, `chyby po zmene dňa: ${errors.join(' | ')}`);
+
 	// ---- a Mass with liturgical songs takes hymns by number ----
 	await novy();
 	await p.getByRole('radio', { name: 'Liturgické' }).click();
