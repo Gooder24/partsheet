@@ -6,10 +6,8 @@
 	// default is the lower third), ?pozadie=cierna or zelena paints the background.
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { page } from '$app/state';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { stepAt, wordSize } from '#lib/premietanie.ts';
-	import { vystupPozadie, type VystupPozadie } from '#lib/vystup.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -19,16 +17,14 @@
 	const song = $derived(stav ? live.program[stav.pos.song] : undefined);
 	const step = $derived(stav && !stav.blank ? stepAt(live.program, stav.pos) : null);
 
-	let ako = $state<'dole' | 'plne'>('dole');
-	let pozadie = $state<VystupPozadie>('priehladne');
+	const ako = $derived(data.ako);
+	const pozadie = $derived(data.pozadie);
 	let widthOf = $state<((text: string) => number) | null>(null);
 	let w = $state(0);
 	let h = $state(0);
 	const size = $derived(wordSize(song, widthOf, w, h, ako, stav?.look.pismo));
 
 	onMount(() => {
-		ako = page.url.searchParams.get('ako') === 'plne' ? 'plne' : 'dole';
-		pozadie = vystupPozadie(page.url.searchParams.get('pozadie'));
 		document.fonts.load('700 100px "Atkinson Hyperlegible Next"').finally(() => {
 			const ctx = document.createElement('canvas').getContext('2d');
 			if (!ctx) return;

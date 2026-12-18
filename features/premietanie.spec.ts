@@ -159,6 +159,10 @@ try {
 	ok(bridgeBottom > 1080 * 0.85, `slová výstupu nie sú v páse dole (spodok ${bridgeBottom})`);
 	await p.getByRole('button', { name: 'Späť' }).click();
 	await shows('', 'späť na medzihru');
+	// for a switcher: black behind the words, and in the middle of the whole picture, already in the first picture
+	await mix.goto(`${adresa}?pozadie=cierna&ako=plne`, { waitUntil: 'commit' });
+	await mix.locator('.vystup').waitFor();
+	ok((await mix.evaluate(() => getComputedStyle(document.querySelector('.vystup')!).backgroundColor)) === 'rgb(0, 0, 0)', 'výstup s pozadie=cierna nie je čierny');
 	await mix.context().close();
 	// the layout is this output's own: back to the whole screen for the rest
 	await screen.keyboard.press('1');
