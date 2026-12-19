@@ -5,13 +5,18 @@ Prihlásený v Akordoch klikne **Importovať** vedľa „Nová pieseň“.
 - **Text:** vloží dve piesne oddelené `---`, prvú s akordmi nad textom a capom, druhú s akordmi v texte (`[D]Ráno`).
   Po Importovať vidí pri oboch „Uložená na kontrolu: názov – interpret“ a na konci „Hotovo, uložené piesne: 2.“
 - **Súbor:** vyberie .txt uložený v starom kódovaní Windows (CP1250); pieseň sa uloží s háčikmi správne.
+- **Fotka:** vyberie jednu alebo viac fotiek spevníka z mobilu či počítača (jedna strana aj dvojstrana), prípadne dopíše
+  interpreta. Každá pieseň z fotky sa uloží s akordmi nad správnymi slovami, refrénom, autorom a capom; pieseň, ktorá
+  pokračuje na ďalšej fotke, je jedna. Keď sa slovo nedalo dobre prečítať, vidí „skontroluj slová…“; pri fotke bez
+  piesne alebo nad denný limit vidí, ktorá to je a prečo.
+- Nahrávka väčšia než 512 kB sa odošle (hlasovka, mp3).
 - **Odkaz:** pod tlačidlami vidí overené stránky, každú s ikonou, odkazom a tým, čo z piesne prečíta (Worship Leader, ProScholy,
   4334.sk, Mládežnícky spevník, Brnkni, YouTube, Chordify), a zvlášť Supermusic a Pisnicky-akordy, odkiaľ treba
   pieseň skopírovať. Pieseň z Worship Leader má po importe akordy nad slabikami, refrén, interpreta, capo aj video.
 - Klik na uloženú pieseň otvorí ju: akordy stoja nad textom, vpravo pri Viditeľnosti „na kontrolu, vidí ju každý“.
 - Pieseň, ktorá už v spevníku je, sa druhý raz neuloží: „Už je v spevníku“. Keď je v spevníku bez akordov a import ich
   má, dostane akordy: „Doplnené akordy, na kontrolu“ (len od toho, kto ju pridal, alebo od správcu).
-- **Z fotky spevníka:** pieseň s riadkami `Interpret:`, `Autor:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,
+- **Text s údajmi:** pieseň s riadkami `Interpret:`, `Autor:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,
   ktorý nemá) a `Predohra: G C D G` sa uloží s interpretom a tagom; pri vymyslenom tagu vidí „tagy, ktoré Partsheet nemá,
   vynechané“. V piesni stojí „Autor: …“ a „Predohra“ nad akordmi predohry.
 - Noty v zápise ABC (od `X:` po prázdny riadok) sa k piesni uložia len vtedy, keď sedia všetky takty; inak import povie,

@@ -1,10 +1,11 @@
-// One import run: text, links or a file in, songs "na kontrolu" out, with progress told as it goes
+// One import run: text, photos of a songbook, links or a file in, songs "na kontrolu" out, with progress told as it goes
 // (php/subpage/import_process.php on the old site). An import never makes a finished public song: each one is a
 // draft its owner looks over in the editor. A run goes on to the end even when the page that started it closes.
 // A song the songbook has without chords gets the chords instead; one that has them is left alone.
 import { detectDifficulty, detectLanguage, isChordLine, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { isAudioFile, isAudioUrl, submitAudio, waitAudio } from './audio.ts';
+import { joinPhotos, readPhoto } from './photo.ts';
 import { songFromUrl, youtubeSearch } from './sources.ts';
 import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, takeFields, titleLooksTruncated, tokens } from './text.ts';
 import { all, one } from '../db.ts';
@@ -22,7 +23,9 @@ export type ImportEvent =
 	| { status: 'error'; error: string }
 	| { status: 'complete'; saved: number };
 
-export type ImportInput = { mode: 'text'; text: string } | { mode: 'link'; urls: string[] } | { mode: 'file'; file: File };
+export type ImportInput = { mode: 'text'; text: string } | { mode: 'link'; urls: string[] } | { mode: 'file'; file: File }
+	/** artist: who sings the songs, for a songbook of one performer, which does not print it at each song */
+	| { mode: 'photo'; files: File[]; artist: string };
 export type ImportOptions = { private: boolean; youtube: boolean };
 
 type Draft = {
@@ -143,7 +146,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 	}
 
 	// one piece of text: head (title, artist), capo and the like out, the songbook's style
-	async function* fromText(chunk: string, nr: string): AsyncGenerator<ImportEvent> {
+	async function* fromText(chunk: string, nr: string, performer = ''): AsyncGenerator<ImportEvent> {
 		const [fields, rest] = takeFields(chunk);
 		const meta = extractUploadMeta(rest, known());
 		const [songMeta, body] = stripSongMeta(meta.body);
@@ -153,13 +156,16 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		}
 		yield { status: 'progress', label: `🔄 ${nr}Formátujem — ${meta.title || 'pieseň'}` };
 		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'));
+		// a reader of photos marks a word it could not see well as [word?]
+		const unsure = [...content.matchAll(/\[([^\]\n]*)\?\]/gu)].map((m) => m[1]!.trim() || '?');
+		if (unsure.length) yield { status: 'info', label: `${nr}${meta.title}: skontroluj slová, ktoré sa nedali dobre prečítať: ${unsure.join(', ')}` };
 		yield* finish({
-			title: meta.title, artist: fields.artist || meta.artist, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined,
+			title: meta.title, artist: fields.artist || meta.artist || performer, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined,
 			youtube: fields.youtube, tags: fields.tags, abc: fields.abc
 		}, nr);
 	}
 
-	async function* fromSongs(raw: string): AsyncGenerator<ImportEvent> {
+	async function* fromSongs(raw: string, performer = ''): AsyncGenerator<ImportEvent> {
 		if (raw.trim() === '') {
 			yield { status: 'error', error: 'Prázdny text.' };
 			return;
@@ -167,7 +173,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		yield { status: 'progress', label: '🔍 Hľadám piesne v texte…' };
 		const chunks = splitKnownTitles(splitSongs(raw), all<{ title: string }>('SELECT title FROM songs').map((s) => s.title));
 		yield { status: 'info', label: `Nájdené piesne: ${chunks.length}` };
-		for (const [i, chunk] of chunks.entries()) yield* fromText(chunk, chunks.length > 1 ? `(${i + 1}/${chunks.length}) ` : '');
+		for (const [i, chunk] of chunks.entries()) yield* fromText(chunk, chunks.length > 1 ? `(${i + 1}/${chunks.length}) ` : '', performer);
 	}
 
 	async function* fromRecording(job: { id: string } | { error: string }, nr: string, fallbackTitle: string, fromFile: boolean): AsyncGenerator<ImportEvent> {
@@ -200,7 +206,26 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		yield* finish({ title: song.title || fallbackTitle, artist: song.artist, content: song.content, capo: song.capo, youtube: song.youtube, noSearch: fromFile }, nr);
 	}
 
+	// photos are read a few at a time; the songs are saved once all are read, as one may go on to the next photo
+	async function* fromPhotos(files: File[], performer: string): AsyncGenerator<ImportEvent> {
+		const n = files.length;
+		let read = 0;
+		yield { status: 'progress', label: n > 1 ? `📷 Čítam fotky (0/${n})…` : '📷 Čítam fotku, trvá to asi 10 sekúnd…' };
+		const texts: string[] = [];
+		for (let i = 0; i < n; i += 3) {
+			const part = await Promise.all(files.slice(i, i + 3).map(readPhoto));
+			for (const [j, r] of part.entries()) {
+				if ('error' in r) yield { status: 'error', error: `${n > 1 ? `Fotka ${i + j + 1} (${files[i + j]!.name}): ` : ''}${r.error}` };
+				else texts.push(r.text);
+			}
+			read += part.length;
+			yield { status: 'progress', label: `📷 Čítam fotky (${read}/${n})…` };
+		}
+		if (texts.length) yield* fromSongs(joinPhotos(texts), performer);
+	}
+
 	if (input.mode === 'text') yield* fromSongs(input.text);
+	else if (input.mode === 'photo') yield* fromPhotos(input.files, input.artist.trim());
 	else if (input.mode === 'file') {
 		const { file } = input;
 		if (isAudioFile(file.name)) {

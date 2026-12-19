@@ -48,6 +48,37 @@ try {
 	await p.getByText('Hotovo, uložené piesne: 1.').waitFor({ timeout: 30_000 });
 	await p.getByText('Uložená na kontrolu: štvrtok').waitFor();
 
+	// a recording is far over 512 kB: it has to get as far as the service, which refuses it here
+	const sound = path.join(out, 'nahravka.mp3');
+	fs.writeFileSync(sound, Buffer.alloc(2 * 2 ** 20, 7));
+	await p.locator('input[type=file]').setInputFiles(sound);
+	await p.getByRole('button', { name: 'Importovať' }).click();
+	await p.getByText('skúšobná služba nahrávky nečíta').waitFor({ timeout: 30_000 });
+
+	// a phone's photo of a songbook page: the song with its chords, author, capo, the performer typed in once
+	await p.getByRole('tab', { name: 'Fotka' }).click();
+	const page = path.join(out, 'strana.png');
+	const png = await p.evaluate(() => {
+		const c = document.createElement('canvas');
+		[c.width, c.height] = [4032, 3024];
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#eee';
+		g.fillRect(0, 0, 4032, 3024);
+		return c.toDataURL('image/png').split(',')[1]!;
+	});
+	fs.writeFileSync(page, Buffer.from(png, 'base64'));
+	await p.getByLabel('Fotky spevníka').setInputFiles(page);
+	await p.getByRole('textbox', { name: /Interpret/ }).fill('Zbor na skúšku');
+	await p.screenshot({ path: path.join(out, 'import-fotka.png'), fullPage: true });
+	await p.getByRole('button', { name: 'Importovať' }).click();
+	await p.getByText('Uložená na kontrolu: Ranná z fotky – Zbor na skúšku').waitFor({ timeout: 30_000 });
+	await p.getByText('skontroluj slová, ktoré sa nedali dobre prečítať: dom').waitFor();
+	await p.screenshot({ path: path.join(out, 'import-fotka-hotovo.png'), fullPage: true });
+	await p.setViewportSize({ width: 390, height: 844 });
+	ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'záložka Fotka na mobile vytŕča do strany');
+	await p.screenshot({ path: path.join(out, 'import-fotka-mobil.png'), fullPage: true });
+	await p.setViewportSize({ width: 1366, height: 768 });
+
 	// the sites a link may lead to: every one with its icon, a link and what it gives
 	await p.getByRole('tab', { name: 'Odkaz' }).click();
 	const sites = p.getByRole('region', { name: 'Odkiaľ vie Partsheet prečítať pieseň' });

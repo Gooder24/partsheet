@@ -1,6 +1,7 @@
 // POST the import form here; the answer is a stream of events (text/event-stream, one `data: {json}` each). The
 // run goes on to the end even when the page that started it closes, so no song is left half-saved.
 import { error } from '@sveltejs/kit';
+import { MAX_PHOTOS } from '#lib/photo.ts';
 import { runImport, type ImportEvent, type ImportInput } from '#lib/server/import/run.ts';
 import type { RequestHandler } from './$types';
 
@@ -13,6 +14,12 @@ function inputOf(form: FormData): ImportInput | string {
 	if (mode === 'file') {
 		const file = form.get('file');
 		return file instanceof File && file.size > 0 ? { mode, file } : 'Vyber súbor.';
+	}
+	if (mode === 'photo') {
+		const files = form.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0);
+		if (!files.length) return 'Vyber aspoň jednu fotku.';
+		if (files.length > MAX_PHOTOS) return `Naraz sa dá prečítať najviac ${MAX_PHOTOS} fotiek, vybraných je ${files.length}.`;
+		return { mode, files, artist: String(form.get('artist') ?? '') };
 	}
 	if (mode === 'link') {
 		const urls = String(form.get('urls') ?? '').split(/\s+/).filter(Boolean);

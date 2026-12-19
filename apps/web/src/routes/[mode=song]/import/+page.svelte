@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
 	import { CHECKED, type ImportSite, PASTE_ONLY, SITES } from '#lib/importSites.ts';
+	import { MAX_PHOTOS, shrinkPhoto } from '#lib/photo.ts';
 	import type { ImportEvent } from '#lib/server/import/run.ts';
 	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
@@ -12,7 +13,7 @@
 	const icon = (id: string) => icons[`../../../lib/assets/import/${id}.webp`];
 	const checked = CHECKED.split('-').reverse().map(Number).join('. ');
 
-	const TABS = [['text', 'Text'], ['file', 'Súbor'], ['link', 'Odkaz']] as const;
+	const TABS = [['text', 'Text'], ['photo', 'Fotka'], ['file', 'Súbor'], ['link', 'Odkaz']] as const;
 	let mode = $state<(typeof TABS)[number][0]>('text');
 	let running = $state(false);
 	let now = $state('');
@@ -27,7 +28,17 @@
 		log = [];
 		now = 'Posielam…';
 		try {
-			const res = await fetch(`/${params.mode}/import/beh`, { method: 'POST', body: new FormData(form) });
+			const body = new FormData(form);
+			const photos = body.getAll('photos').filter((f): f is File => f instanceof File && f.size > 0);
+			if (photos.length) {
+				body.delete('photos');
+				for (const [i, f] of photos.entries()) {
+					now = `Pripravujem fotky (${i + 1}/${photos.length})…`;
+					body.append('photos', await shrinkPhoto(f));
+				}
+				now = 'Posielam fotky…';
+			}
+			const res = await fetch(`/${params.mode}/import/beh`, { method: 'POST', body });
 			if (!res.ok || !res.body) throw new Error(res.status === 413 ? 'Súbor je priveľký.' : `HTTP ${res.status}`);
 			const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
 			let buf = '';
@@ -64,7 +75,7 @@
 <Header mode={params.mode} />
 <main class="edit import">
 	<h2>Importovať piesne</h2>
-	<p class="when">Z textu, súboru, odkazu alebo nahrávky. Každá pieseň sa uloží na kontrolu: pozri ju v editore a až potom ju zverejni.</p>
+	<p class="when">Z textu, fotky spevníka, súboru, odkazu alebo nahrávky. Každá pieseň sa uloží na kontrolu: pozri ju v editore a až potom ju zverejni.</p>
 	<form onsubmit={start}>
 		<div class="seg tabs" role="tablist" aria-label="Odkiaľ">
 			{#each TABS as [m, word]}
@@ -80,6 +91,11 @@
 				Pod názvom môže byť <code>Tagy:</code> (len tie, ktoré Partsheet má), <code>Interpret:</code>, <code>YouTube:</code> s odkazom
 				a noty v zápise ABC od riadku <code>X:</code> po prázdny riadok; noty sa uložia, len keď sedia všetky takty.
 				Pieseň, ktorá v spevníku je bez akordov, dostane akordy z importu.</p>
+		{:else if mode === 'photo'}
+			<label class="f"><span>Fotky spevníka</span><input type="file" name="photos" required multiple accept="image/jpeg,image/png,image/webp" /></label>
+			<label class="f"><span>Interpret (nepovinné)</span><input name="artist" autocomplete="off" placeholder="napríklad Kapucíni & Stanley" /></label>
+			<p class="help">Jedna fotka môže mať jednu stranu aj celú dvojstranu, naraz najviac {MAX_PHOTOS} fotiek v poradí strán. Prepíšu sa slová aj akordy nad nimi,
+				refrén a capo. Interpreta vyplň, keď ho spevník pri piesňach neuvádza: podľa neho sa nájde video. Noty sa z fotky nečítajú.</p>
 		{:else if mode === 'file'}
 			<label class="f"><span>Súbor</span><input type="file" name="file" required accept=".txt,.md,.cho,.chopro,.pdf,audio/*,video/mp4,video/webm" /></label>
 			<p class="help">Text piesní (.txt) alebo nahrávka (mp3, m4a, ogg, wav, hlasová správa). Nahrávku spracuje služba na asuse, trvá to niekoľko minút.</p>

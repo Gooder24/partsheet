@@ -4,6 +4,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -134,10 +135,19 @@ const port = await new Promise<number>((resolve) => {
 	});
 });
 const base = `http://127.0.0.1:${port}`;
+// stands in for spevnik-audio on asus: reads every photo as the same songbook page (import.spec.ts), takes no recording
+const audio = http.createServer((req, res) => {
+	req.resume().on('end', () => {
+		const photo = req.url === '/fotka' && req.headers['content-type'] === 'image/jpeg';
+		res.writeHead(photo ? 200 : 503, { 'content-type': 'application/json' });
+		res.end(JSON.stringify(photo ? { text: '# Ranná z fotky\nAutor: Ján Novák\nCapo 2\n\n[G]Ráno ťa chvá[C]lim,\nve[G]čer ti spievam.\n\nR: [Em]Ty si môj [D]Pán,\nty si môj [dom?].' } : { error: 'skúšobná služba nahrávky nečíta' }));
+	});
+});
+const audioPort = await new Promise<number>((resolve) => audio.listen(0, '127.0.0.1', () => resolve((audio.address() as net.AddressInfo).port)));
 const server = spawn(process.execPath, ['serve.js'], {
 	cwd: web,
-	// no recordings service and no old site for passwords: a run that needs one fails at once instead of going out
-	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: 'http://127.0.0.1:9', SPEVNIK_URL: 'http://127.0.0.1:9' },
+	// the real recordings service and the old site for passwords stay out of it
+	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9' },
 	stdio: ['ignore', 'ignore', 'inherit']
 });
 let failed = 0;
@@ -148,12 +158,14 @@ try {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 	for (const spec of specs) {
-		const r = spawnSync(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } });
-		console.log(`${r.status === 0 ? 'ok  ' : 'FAIL'} ${spec}`);
-		if (r.status !== 0) failed++;
+		// not spawnSync: the stand-in service answers from this process
+		const status = await new Promise<number | null>((done) => spawn(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } }).on('close', done));
+		console.log(`${status === 0 ? 'ok  ' : 'FAIL'} ${spec}`);
+		if (status !== 0) failed++;
 	}
 } finally {
 	server.kill();
+	audio.close();
 	fs.rmSync(dir, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

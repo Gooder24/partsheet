@@ -6,7 +6,7 @@ import { renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { markedToIr } from './text.ts';
 
-const base = () => (process.env.PARTSHEET_AUDIO_URL ?? 'http://asus:8767').replace(/\/+$/, '');
+export const audioBase = () => (process.env.PARTSHEET_AUDIO_URL ?? 'http://asus:8767').replace(/\/+$/, '');
 
 /** The sound files the service takes (AUDIO_EXT in its analyze.py). */
 export const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'webm', 'mp4', 'amr', '3gp'];
@@ -27,8 +27,8 @@ type AudioResult = { chordpro?: string; title?: string; artist?: string; capo?: 
 export async function submitAudio(what: { url: string } | { file: File }): Promise<{ id: string } | { error: string }> {
 	try {
 		const res = 'url' in what
-			? await fetch(`${base()}/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: what.url }), signal: AbortSignal.timeout(20_000) })
-			: await fetch(`${base()}/jobs?name=${encodeURIComponent(what.file.name)}`, {
+			? await fetch(`${audioBase()}/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: what.url }), signal: AbortSignal.timeout(20_000) })
+			: await fetch(`${audioBase()}/jobs?name=${encodeURIComponent(what.file.name)}`, {
 					method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: await what.file.arrayBuffer(), signal: AbortSignal.timeout(120_000)
 				});
 		const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -49,7 +49,7 @@ export async function waitAudio(id: string, progress: (label: string) => void): 
 	let fails = 0;
 	while (Date.now() < deadline) {
 		try {
-			const res = await fetch(`${base()}/jobs/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(20_000) });
+			const res = await fetch(`${audioBase()}/jobs/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(20_000) });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const j = (await res.json()) as Job;
 			fails = 0;
