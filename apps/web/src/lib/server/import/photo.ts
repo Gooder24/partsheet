@@ -18,12 +18,19 @@ export async function readPhoto(file: File): Promise<{ text: string } | { error:
 	}
 }
 
-/** The texts of photos in page order as one paste: a song that goes on from the photo before is joined to it. */
-export function joinPhotos(texts: string[]): string {
+/** Does the photo start in the middle of a song whose beginning was not read (the first photo, or after null)? */
+export const startsMidSong = (texts: (string | null)[], i: number) => GOES_ON.test(texts[i] ?? '') && !texts[i - 1];
+
+/** The texts of photos in page order as one paste: a song that goes on from the photo before is joined to it. null is a
+ *  photo that was not read: what follows it does not belong to the song before it and is named after its own photo. */
+export function joinPhotos(texts: (string | null)[], names: string[] = []): string {
 	const songs: string[] = [];
-	for (const text of texts) {
+	for (const [i, text] of texts.entries()) {
+		if (text === null) continue;
+		const alone = startsMidSong(texts, i);
 		for (const part of text.split(/^\s*---+\s*$/m).map((p) => p.trim()).filter(Boolean)) {
-			if (GOES_ON.test(part) && songs.length) songs.push(`${songs.pop()}\n\n${part.replace(GOES_ON, '').trim()}`);
+			if (GOES_ON.test(part) && alone) songs.push(part.replace(GOES_ON, `# Pokračovanie (${names[i] ?? `fotka ${i + 1}`})\n`));
+			else if (GOES_ON.test(part) && songs.length) songs.push(`${songs.pop()}\n\n${part.replace(GOES_ON, '').trim()}`);
 			else songs.push(part);
 		}
 	}

@@ -18,6 +18,7 @@ process.env.PARTSHEET_DB = file;
 const ANSWERS: Record<string, [number, object]> = {
 	left: [200, { text: '# Ranná\nAutor: Ján Novák / Eva Malá\nCapo 2\n\n[G]Ráno ťa chvá[C]lim,\nve[G]čer ti spievam.\n\nR: [Em]Ty si môj [Bb]Pán,\n[G/F#]Ty si môj [G]dom[ov?].\n---\n# Večerná\n\n[Am]Slnko už [F]zapadá' }],
 	right: [200, { text: '# (pokračovanie)\n\n[C]hviezdy sa [G]budia\n---\n# Posledná\n\n[D]Na konci [A]dňa' }],
+	rest: [200, { text: '# (pokračovanie)\n\n[E]zvyšok inej [A]piesne' }],
 	blank: [200, { text: '' }],
 	full: [429, { error: 'Dnes sa už prečítalo 150 fotiek, viac sa dá zajtra.' }]
 };
@@ -87,4 +88,11 @@ it('says which photo gave nothing and why, and reads the others', async () => {
 		{ status: 'error', error: 'Fotka 2 (full.jpg): Dnes sa už prečítalo 150 fotiek, viac sa dá zajtra.' },
 		{ status: 'complete', saved: 0 }
 	]);
+});
+
+it('keeps a song that begins on a photo it could not read apart from the song before', async () => {
+	const events = await run(photos('left', 'blank', 'rest'), 'Iný zbor');
+	expect(events.filter((e) => e.status === 'saved').map((e) => e.title)).toEqual(['Ranná', 'Večerná', 'Pokračovanie (rest)']);
+	expect(events).toContainEqual({ status: 'info', label: 'Fotka 3 (rest.jpg) sa začína uprostred piesne a jej začiatok sa neprečítal. Uloží sa zvlášť ako Pokračovanie.' });
+	expect(songs().find((s) => s.title === 'Večerná' && s.artist === 'Iný zbor')!.content).not.toContain('zvyšok');
 });

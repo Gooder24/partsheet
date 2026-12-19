@@ -245,6 +245,18 @@ describe('what a model writes from a songbook photo', () => {
 		expect(of('Predohra: [Em] [A] (2x)')).toBe('Predohra\nEm  A  2x');
 		expect(of('[Em]Tu [A]som (4x)')).toBe('Em A\nTu som (4x)');
 	});
+	it('reads a lone chord before the chorus and a chord in brackets after a line', () => {
+		const song = formatFinal(renderIr(plaintextToIr('Spievala [G]Glóriu. [D] ([D7])\n\n[C7]\n\nR: [F]Kométa [C]z neba')), true);
+		expect(song).toBe('         G       D (D7)\nSpievala Glóriu.\n\nC7\n\n   F      C\n®: Kométa z neba');
+	});
+	it('reads a chord with another to choose, and C#m5b', () => {
+		const song = formatFinal(renderIr(plaintextToIr('[G(C)]Búcham na bránu\n[Hm (H)]čo to hráš\n[C#m5b]denne')), true);
+		expect(song).toBe('G (C)\nBúcham na bránu\nHm (H)\nčo to hráš\nC#m5b\ndenne');
+	});
+	it('keeps a chorus with the same words and chords in another order', () => {
+		const song = '®: [G]Nad týmto miestom [C]znie nová pieseň\n\nsloha o [G]niečom\n\n®: [C]Nad týmto miestom [G]znie nová pieseň';
+		expect(formatFinal(renderIr(plaintextToIr(song)), true).match(/Nad týmto/g)).toHaveLength(2);
+	});
 	it('keeps an unsure word at the start of a line in its verse', () => {
 		const song = fromResult({ chordpro: 'Na konci bola [Em]svadba,\n[C][pani?] do [Em]postele', capo: 0 });
 		expect(song).toMatchObject({ content: 'Em\nNa konci bola svadba,\nC          Em\n[pani?] do postele'.replace('Em\nNa', '              Em\nNa') });

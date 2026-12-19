@@ -19,7 +19,7 @@ const CHORD_BASE_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9 };
 // otherwise wrap separately from its lyrics. D5# alters the fifth, not the root;
 // D7/9 and A7/4 name two added notes, not a bass;
 // parentheses in E(sus4), Hm7(b5) and Em(maj7)/D# belong to the quality.
-const CHORD_QUALITY = String.raw`(?:maj|min|mi|m|dim|aug|sus|add)?(?:[0-9]+(?:\/[0-9]{1,2})?)?(?:(?:maj|sus|add)[0-9]*)?(?:[#b][0-9]+|[+#-])?(?:\((?:(?:maj|sus|add)[0-9]+|[#b][0-9]+)\))?`;
+const CHORD_QUALITY = String.raw`(?:maj|min|mi|m|dim|aug|sus|add)?(?:[0-9]+(?:\/[0-9]{1,2})?)?(?:(?:maj|sus|add)[0-9]*)?(?:[#b][0-9]+|[+#-]|(?<=[0-9])b)?(?:\((?:(?:maj|sus|add)[0-9]+|[#b][0-9]+)\))?`;
 const CHORD_TOKEN_REGEX = new RegExp(String.raw`^(\()?([A-GH])(#|b|s(?!us))?(${CHORD_QUALITY})(?:\/([A-GH])(#|b|s(?!us))?)?(\))?$`, 'i');
 const CHORD_MARKER_REGEX = /^(®:|®|:|\/:|:\/|-|x[0-9]+|\(?[0-9]+x\)?)$/i;
 

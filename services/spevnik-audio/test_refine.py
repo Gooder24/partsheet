@@ -36,6 +36,9 @@ class Refine(unittest.TestCase):
         self.assertEqual(R.transpose('[A]Ty si môj [dom?]', 2), '[G]Ty si môj [dom?]')
         self.assertEqual(R.words_of('[G]môj [dom?]'), ['moj', 'dom'])
 
+    def test_note_names_the_chords_one_sees(self):
+        self.assertEqual(R.transpose_note('Skontroluj: akord E7 na konci, C#m v refréne, A po zmene', '[A]la [E7]la [C#m]la', 2), 'Skontroluj: akord D7 na konci, Hm v refréne, G po zmene')
+
     def test_capo_gives_open_chords(self):
         cp = '[F]la [Bb]la [C]la [Dm]la'
         capo = R.choose_capo(cp)

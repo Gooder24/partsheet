@@ -152,25 +152,37 @@ def choose_capo(cp):
     return best
 
 
-def transpose(cp, capo):
+def transposer(cp, capo):
+    """-> funkcia akord z prepisu -> hmat s capom a po slovensky (iný text vráti, ako je)"""
     shapes = [split_chord(c) for c in chords_of(cp)]
     roots = [(r - capo) % 12 for r, _ in filter(None, shapes)]
     # slovenské B (Bb) je vždy B; Eb/Ab namiesto D#/G# len keď ich je viac než C#/F#
     flats = sum(1 for r in roots if r in (3, 8)) > sum(1 for r in roots if r in (1, 6))
     names = FLAT if flats else SHARP
 
-    def one(m):
-        p = split_chord(m.group(1))
+    def one(c):
+        p = split_chord(c)
         if not p:
-            return m.group(0)
+            return c
         r, q = p
         bass = ''
         if '/' in q:
             q, b = q.split('/', 1)
             pb = split_chord(b)
             bass = '/' + names[(pb[0] - capo) % 12] if pb else ''
-        return '[' + names[(r - capo) % 12] + q + bass + ']'
-    return re.sub(r'\[([^\]?]+)\]', one, cp)
+        return names[(r - capo) % 12] + q + bass
+    return one
+
+
+def transpose(cp, capo):
+    one = transposer(cp, capo)
+    return re.sub(r'\[([^\]?]+)\]', lambda m: '[' + one(m.group(1)) + ']', cp)
+
+
+def transpose_note(note, cp, capo):
+    """Poznámka menuje akordy ako prepis; človek vidí pieseň s capom, preto tie isté hmaty."""
+    known, one = set(chords_of(cp)), transposer(cp, capo)
+    return re.sub(r'(?<![\w#/])[A-H][\w#/]*(?![\w#])', lambda m: one(m.group(0)) if m.group(0) in known else m.group(0), note)
 
 
 def unsplit_words(cp):
@@ -279,5 +291,7 @@ def refine(info, draft, cache_dir=None):
     except Exception as e:  # import nesmie padnúť na LLM
         note = f'Úprava textu zlyhala: {type(e).__name__}: {str(e)[:200]}'
     capo = choose_capo(cp)
+    if note.startswith('Skontroluj'):
+        note = transpose_note(note, cp, capo)
     return {'title': title, 'artist': artist, 'spiritual': spiritual, 'capo': capo,
             'chordpro': tidy_instrumentals(unsplit_words(transpose(cp, capo))), 'note': note}

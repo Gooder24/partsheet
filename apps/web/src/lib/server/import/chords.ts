@@ -37,8 +37,8 @@ export function normalizeChord(chord: string, english = false): string {
 	return root + rest;
 }
 
-// also "(G" opening a bracket, Es and As, D7/9, D5+ and A4sus; the engine, which shows and transposes, knows the same
-const CHORD = /^\(?([A-Ha-h][#b]?|[AE]s(?!us))(m|mi|maj|min|dim|aug|sus|add|M)?(\d+(\/\d{1,2})?)?(sus\d*)?(add\d+)?\+?([\/\\][A-Ha-h][#b]?)?[)(\d]*$/u;
+// also "(G" opening a bracket, Es and As, D7/9, D5+, C#m5b and A4sus; the engine, which shows and transposes, knows the same
+const CHORD = /^\(?([A-Ha-h][#b]?|[AE]s(?!us))(m|mi|maj|min|dim|aug|sus|add|M)?(\d+(\/\d{1,2})?b?)?(sus\d*)?(add\d+)?\+?([\/\\][A-Ha-h][#b]?)?[)(\d]*$/u;
 
 /** Does the token look like a chord, or like what stands among chords (N.C., %, /: :/, 2x, dashes)? */
 export function isChordToken(tok: string): boolean {
@@ -65,7 +65,11 @@ const len = (s: string) => [...s].length;
 export function renderSegments(segments: Segment[], english = false): [string, string] {
 	let chordLine = '';
 	let lyricLine = '';
+	let before: Segment | undefined;
 	for (const seg of segments) {
+		// "G (C)": the chord to choose instead stands beside the main one, which keeps its word
+		const other = before !== undefined && before.chord !== '' && before.text === '' && /^\(.+\)$/.test(seg.chord ?? '');
+		before = seg;
 		const chord = normalizeChord(seg.chord ?? '', english);
 		if (chord !== '') {
 			const col = len(lyricLine);
@@ -73,7 +77,7 @@ export function renderSegments(segments: Segment[], english = false): [string, s
 			else if (chordLine !== '') chordLine += ' ';
 			// the chord before runs past this one's place: the lyric moves right under it, but a word is never torn
 			const inWord = /\p{L}$/u.test(lyricLine) && /^\p{L}/u.test(seg.text ?? '');
-			if (len(chordLine) > col && !inWord) lyricLine += ' '.repeat(len(chordLine) - col);
+			if (len(chordLine) > col && !inWord && !other) lyricLine += ' '.repeat(len(chordLine) - col);
 			chordLine += chord;
 		}
 		lyricLine += seg.text ?? '';

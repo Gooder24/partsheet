@@ -5,7 +5,7 @@
 import { detectDifficulty, detectLanguage, isChordLine, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { isAudioFile, isAudioUrl, submitAudio, waitAudio } from './audio.ts';
-import { joinPhotos, readPhoto } from './photo.ts';
+import { joinPhotos, readPhoto, startsMidSong } from './photo.ts';
 import { songFromUrl, youtubeSearch } from './sources.ts';
 import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, takeFields, titleLooksTruncated, tokens } from './text.ts';
 import { all, one } from '../db.ts';
@@ -216,17 +216,20 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		const n = files.length;
 		let read = 0;
 		yield { status: 'progress', label: n > 1 ? `📷 Čítam fotky (0/${n})…` : '📷 Čítam fotku, trvá to asi 10 sekúnd…' };
-		const texts: string[] = [];
+		const texts: (string | null)[] = [];
 		for (let i = 0; i < n; i += 3) {
 			const part = await Promise.all(files.slice(i, i + 3).map(readPhoto));
 			for (const [j, r] of part.entries()) {
 				if ('error' in r) yield { status: 'error', error: `${n > 1 ? `Fotka ${i + j + 1} (${files[i + j]!.name}): ` : ''}${r.error}` };
-				else texts.push(r.text);
+				texts.push('error' in r ? null : r.text);
 			}
 			read += part.length;
 			yield { status: 'progress', label: `📷 Čítam fotky (${read}/${n})…` };
 		}
-		if (texts.length) yield* fromSongs(joinPhotos(texts), performer, true);
+		for (const [i, f] of files.entries()) {
+			if (startsMidSong(texts, i)) yield { status: 'info', label: `Fotka ${i + 1} (${f.name}) sa začína uprostred piesne a jej začiatok sa neprečítal. Uloží sa zvlášť ako Pokračovanie.` };
+		}
+		if (texts.some(Boolean)) yield* fromSongs(joinPhotos(texts, files.map((f) => f.name.replace(/\.[^.]+$/, ''))), performer, true);
 	}
 
 	if (input.mode === 'text') yield* fromSongs(input.text);
