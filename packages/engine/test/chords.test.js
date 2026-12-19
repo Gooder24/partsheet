@@ -11,6 +11,7 @@ test('recognizes Czech/Slovak chord lines and rejects lyrics', () => {
     assert.equal(transposeContent('Em  A  4x', 2), 'F#m H  4x');
     assert.equal(isChordLine('C#m5b  G (C)'), true);
     assert.equal(transposeContent('C#m5b', 1), 'Dm5b');
+    assert.equal(transposeContent('C  D  /  G', 2), 'D  E  /  A');
     assert.equal(isChordLine('Hello world'), false);
     assert.equal(isChordLine(''), false);
 });

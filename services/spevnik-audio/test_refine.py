@@ -38,6 +38,7 @@ class Refine(unittest.TestCase):
 
     def test_note_names_the_chords_one_sees(self):
         self.assertEqual(R.transpose_note('Skontroluj: akord E7 na konci, C#m v refréne, A po zmene', '[A]la [E7]la [C#m]la', 2), 'Skontroluj: akord D7 na konci, Hm v refréne, G po zmene')
+        self.assertEqual(R.transpose_note('Skontroluj: A chýba slovo, E7/C#m', '[A]la [E7]la [C#m]la', 2), 'Skontroluj: A chýba slovo, D7/Hm')
 
     def test_capo_gives_open_chords(self):
         cp = '[F]la [Bb]la [C]la [Dm]la'

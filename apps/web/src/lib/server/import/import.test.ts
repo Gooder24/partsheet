@@ -251,7 +251,15 @@ describe('what a model writes from a songbook photo', () => {
 	});
 	it('reads a chord with another to choose, and C#m5b', () => {
 		const song = formatFinal(renderIr(plaintextToIr('[G(C)]Búcham na bránu\n[Hm (H)]čo to hráš\n[C#m5b]denne')), true);
+		expect(formatFinal(renderIr(plaintextToIr('[G(C)]Búcham')), true)).toBe('G (C)\nBúcham');
 		expect(song).toBe('G (C)\nBúcham na bránu\nHm (H)\nčo to hráš\nC#m5b\ndenne');
+	});
+	it('keeps the / between two groups of chords on their line', () => {
+		expect(formatFinal(renderIr(plaintextToIr('[F#m] [A] / [F#m] [A] [H]\n\n[G]Spievam')), true)).toBe('F#m  A  /  F#m  A  H\n\nG\nSpievam');
+	});
+	it('keeps a chorus whose chords to choose changed places', () => {
+		const song = '®: [G (D)]Nad týmto miestom [C (A)]znie nová pieseň\n\nsloha o [G]niečom\n\n®: [G (A)]Nad týmto miestom [C (D)]znie nová pieseň';
+		expect(formatFinal(renderIr(plaintextToIr(song)), true).match(/Nad týmto/g)).toHaveLength(2);
 	});
 	it('keeps a chorus with the same words and chords in another order', () => {
 		const song = '®: [G]Nad týmto miestom [C]znie nová pieseň\n\nsloha o [G]niečom\n\n®: [C]Nad týmto miestom [G]znie nová pieseň';

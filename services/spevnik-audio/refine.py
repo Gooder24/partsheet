@@ -182,7 +182,15 @@ def transpose(cp, capo):
 def transpose_note(note, cp, capo):
     """Poznámka menuje akordy ako prepis; človek vidí pieseň s capom, preto tie isté hmaty."""
     known, one = set(chords_of(cp)), transposer(cp, capo)
-    return re.sub(r'(?<![\w#/])[A-H][\w#/]*(?![\w#])', lambda m: one(m.group(0)) if m.group(0) in known else m.group(0), note)
+
+    def name(m):
+        c = m.group(0)
+        if c in known:
+            return one(c)
+        # "E7/F#m": dva akordy oddelené lomkou, nie bas
+        return '/'.join(map(one, c.split('/'))) if all(p in known for p in c.split('/')) else c
+    # "A" na začiatku vety pred malým písmenom je spojka, nie akord
+    return re.sub(r'(?<![\w#/])(?!(?:(?<=^)|(?<=[.:!?]\s))A\s[a-zá-ž])[A-H][\w#/]*(?![\w#])', name, note)
 
 
 def unsplit_words(cp):

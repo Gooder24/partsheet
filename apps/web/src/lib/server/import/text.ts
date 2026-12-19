@@ -32,27 +32,28 @@ export function markedToIr(marked: string): IrLine[] {
  *  ("Em A 4x"); null for a line with words. */
 function chordsAlone(line: string): string | null {
 	const rest = line.replace(/\[([^\]]{1,10})\]/gu, (m, c: string) => (isChordToken(trim(c)) ? '\x01' : m));
-	const m = /^\s*(\p{L}+\s*:)?((?:[\s\x01|]|\/:|:\/|\(?\d+\s*[x×]\)?)*)$/u.exec(rest);
+	const m = /^\s*(\p{L}+\s*:)?((?:[\s\x01|/]|:\/|\/:|\(?\d+\s*[x×]\)?)*)$/u.exec(rest);
 	if (!m || !m[2]!.includes('\x01')) return null;
 	const times = /(\d+)\s*[x×]/u.exec(m[2]!)?.[1] ?? (m[2]!.includes('/:') ? '2' : '');
-	const chords = [...line.matchAll(/\[([^\]]{1,10})\]/gu)].map((c) => trim(c[1]!));
+	// a "/" between two groups of chords stays, "/:" and ":/" are the repeat above
+	const chords = [...line.matchAll(/\[([^\]]{1,10})\]|(?<=\s)\/(?=\s)/gu)].map((c) => trim(c[1] ?? c[0]));
 	return [m[1]?.replace(/\s+:/u, ':'), ...chords, times && `${times}x`].filter(Boolean).join(' ');
 }
 
 /** Plain text with chords over the lyrics, or with inline [C] chords → IR. */
 export function plaintextToIr(text: string): IrLine[] {
-	text = text.replace(/\r\n?/g, '\n').replaceAll('\t', '    ');
+	// "([D7])" is the chord (D7), its brackets are not words; "[G (C)]" is G with C to choose instead, two chords
+	text = text
+		.replace(/\r\n?/g, '\n')
+		.replaceAll('\t', '    ')
+		.replace(/\(\[([^\]\n]{1,8})\]\)/gu, (m, c: string) => (isChordToken(trim(c)) ? `[(${trim(c)})]` : m))
+		.replace(/\[([^\]()\n]{1,8})\(([^\]()\n]{1,8})\)\]/gu, (m, a: string, b: string) => (!isChordToken(a + `(${b})`) && isChordToken(trim(a)) && isChordToken(trim(b)) ? `[${trim(a)}][(${trim(b)})]` : m));
 	// inline [chord]? [Chorus] and [Bridge] are marks, not chords starting with C or B
 	const inline = [...text.matchAll(/\[([^\]\r\n]{1,10})\]/gu)].some((m) => isChordToken(trim(m[1]!)));
 	const lines = text.split('\n');
 	const ir: IrLine[] = [];
 	if (inline) {
-		// "([D7])" is the chord (D7), its brackets are not words; "[G (C)]" is G with C to choose instead, two chords
-		const brackets = (l: string) =>
-			l
-				.replace(/\(\[([^\]]{1,8})\]\)/gu, (m, c: string) => (isChordToken(trim(c)) ? `[(${trim(c)})]` : m))
-				.replace(/\[([^\]()]{1,8})\(([^\]()]{1,8})\)\]/gu, (m, a: string, b: string) => (!isChordToken(a + `(${b})`) && isChordToken(trim(a)) && isChordToken(trim(b)) ? `[${trim(a)}][(${trim(b)})]` : m));
-		for (const line of lines.map(brackets)) {
+		for (const line of lines) {
 			const alone = chordsAlone(line);
 			if (trim(line) === '') ir.push({ type: 'blank' });
 			else if (alone) ir.push(isChordLine(alone) ? { type: 'chordonly', chords: alone.split(' ') } : { type: 'lyric', segments: [{ chord: '', text: alone }] });

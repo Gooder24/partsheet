@@ -39,7 +39,7 @@ afterAll(() => {
 });
 const { runImport } = await import('./run.ts');
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };
-const photos = (...names: string[]) => names.map((n) => new File([n], `${n}.jpg`, { type: 'image/jpeg' }));
+const photos = (...names: string[]) => names.map((n) => new File([n], n === 'rest' ? 'rest - a$&.jpg' : `${n}.jpg`, { type: 'image/jpeg' }));
 const run = async (files: File[], artist = '') => {
 	const out = [];
 	for await (const e of runImport(anna, { mode: 'photo', files, artist }, { private: false, youtube: false })) if (e.status !== 'progress') out.push(e);
@@ -92,7 +92,7 @@ it('says which photo gave nothing and why, and reads the others', async () => {
 
 it('keeps a song that begins on a photo it could not read apart from the song before', async () => {
 	const events = await run(photos('left', 'blank', 'rest'), 'Iný zbor');
-	expect(events.filter((e) => e.status === 'saved').map((e) => e.title)).toEqual(['Ranná', 'Večerná', 'Pokračovanie (rest)']);
-	expect(events).toContainEqual({ status: 'info', label: 'Fotka 3 (rest.jpg) sa začína uprostred piesne a jej začiatok sa neprečítal. Uloží sa zvlášť ako Pokračovanie.' });
+	expect(events.filter((e) => e.status === 'saved').map((e) => e.title)).toEqual(['Ranná', 'Večerná', 'Pokračovanie (rest a$&)']);
+	expect(events).toContainEqual({ status: 'info', label: 'Fotka 3 (rest - a$&.jpg) sa začína uprostred piesne a jej začiatok sa neprečítal. Uloží sa zvlášť ako Pokračovanie.' });
 	expect(songs().find((s) => s.title === 'Večerná' && s.artist === 'Iný zbor')!.content).not.toContain('zvyšok');
 });

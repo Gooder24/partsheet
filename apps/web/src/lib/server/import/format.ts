@@ -179,7 +179,7 @@ function blockChords(lines: string[], exact: boolean): string[] {
 	const out: string[] = [];
 	for (const l of lines) {
 		if (!isChordLine(l)) continue;
-		for (const t of trim(l).split(/\s+/u)) if (/^[A-H]/u.test(t) && (exact || !out.includes(t))) out.push(t);
+		for (const t of trim(l).split(/\s+/u)) if ((exact ? /^\(?[A-H]/u : /^[A-H]/u).test(t) && (exact || !out.includes(t))) out.push(t);
 	}
 	return out;
 }
