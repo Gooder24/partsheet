@@ -1,0 +1,8 @@
+# torch/torchaudio z CPU indexu: pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+yt-dlp
+faster-whisper
+librosa
+mir_eval
+pyyaml
+demucs
+soundfile

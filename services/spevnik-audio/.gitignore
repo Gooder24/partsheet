@@ -1,0 +1,4 @@
+cache/
+venv/
+btc/
+__pycache__/

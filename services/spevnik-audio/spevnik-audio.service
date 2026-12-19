@@ -1,0 +1,16 @@
+[Unit]
+Description=Spevník import: nahrávka -> akordy a text (demucs, BTC, faster-whisper, Claude)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+User=asus-vivobook-x1504v
+WorkingDirectory=/home/asus-vivobook-x1504v/spevnik-audio
+ExecStart=/home/asus-vivobook-x1504v/spevnik-audio/venv/bin/python /home/asus-vivobook-x1504v/spevnik-audio/server.py
+Restart=always
+RestartSec=5
+# nech diktovanie na tom istom CPU ostane svižné
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
