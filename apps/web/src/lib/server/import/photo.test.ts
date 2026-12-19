@@ -56,7 +56,7 @@ const songs = () => {
 it('saves the songs of photos, one that goes on to the next photo as one', async () => {
 	const events = await run(photos('left', 'right'), 'Zbor na skúšku');
 	expect(events.filter((e) => e.status === 'saved').map((e) => e.title)).toEqual(['Ranná', 'Večerná', 'Posledná']);
-	expect(events).toContainEqual({ status: 'info', label: '(1/3) Ranná: skontroluj slová, ktoré sa nedali dobre prečítať: ov' });
+	expect(events).toContainEqual({ status: 'info', label: '(1/3) Ranná: skontroluj slová, ktoré nie sú isté: ov' });
 	const [morning, evening] = songs();
 	expect(morning).toMatchObject({ artist: 'Zbor na skúšku', capo: 2, needs_review: 1 });
 	expect(morning!.content).toMatchInlineSnapshot(`

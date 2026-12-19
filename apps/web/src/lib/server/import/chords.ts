@@ -71,8 +71,9 @@ export function renderSegments(segments: Segment[], english = false): [string, s
 			const col = len(lyricLine);
 			if (len(chordLine) < col) chordLine += ' '.repeat(col - len(chordLine));
 			else if (chordLine !== '') chordLine += ' ';
-			// the chord before runs past this one's place: the lyric moves right under it
-			if (len(chordLine) > col) lyricLine += ' '.repeat(len(chordLine) - col);
+			// the chord before runs past this one's place: the lyric moves right under it, but a word is never torn
+			const inWord = /\p{L}$/u.test(lyricLine) && /^\p{L}/u.test(seg.text ?? '');
+			if (len(chordLine) > col && !inWord) lyricLine += ' '.repeat(len(chordLine) - col);
 			chordLine += chord;
 		}
 		lyricLine += seg.text ?? '';

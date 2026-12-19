@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Surový ChordPro z analyze.py -> pieseň v štýle spevníka.
 
-1. Claude (claude -p, Karchiho prihlásenie na asuse) opraví zle počuté slová, zlomí riadky,
-   zoskupí slohy a označí refrén/bridge. Akordy ostávajú pri svojich slabikách.
-2. Kontrola: text sa nesmie odkloniť od prepisu a akordy sa nesmú stratiť, inak ostane návrh.
+1. Claude (claude -p, Karchiho prihlásenie na asuse) opraví zle počuté slová, zlomí riadky, zapíše refrén raz,
+   zjednotí akordy slôh a refrénov a nechá ich nad prvou slohou, ako ich píšu ľudia do spevníka.
+2. Kontrola: text sa nesmie odkloniť od prepisu a akordy musia byť z neho, inak ostane návrh.
 3. Capo: akordy sa posunú na najľahšie hmaty (capo 0-5), B/H po slovensky.
 """
 import hashlib, json, os, re, unicodedata
@@ -13,36 +13,48 @@ import claude
 MODEL = os.environ.get('SPEVNIK_REFINE_MODEL', 'claude-opus-5-5')
 TIMEOUT = int(os.environ.get('SPEVNIK_REFINE_TIMEOUT', '300'))
 
-PROMPT = """Dostaneš automatický prepis piesne z nahrávky v tvare ChordPro: text je zo speech-to-text \
-(whisper, slovenčina) a má chyby, akordy [X] sú z automatickej detekcie a stoja pred slabikou, kde akord zaznie. \
-Riadky sú zlomené podľa páuz v speve, prázdny riadok je dlhá pauza. Riadok iba s akordmi je inštrumentálna časť.
+PROMPT = """Dostaneš automatický prepis piesne z nahrávky v tvare ChordPro: text je zo speech-to-text (whisper) a má \
+chyby, akordy [X] sú z automatickej detekcie a stoja pred slabikou, kde akord zaznie. Riadky sú zlomené podľa páuz \
+v speve, prázdny riadok je dlhá pauza. Riadok iba s akordmi je inštrumentálna časť.
 
-Vráť pieseň tak, ako by vyzerala v dobrom slovenskom spevníku:
-1. Oprav zle počuté slová na správnu slovenčinu podľa zmyslu a rýmu (ide spravidla o kresťanskú chválovú \
-pieseň). Ber do úvahy, ako slovo znie. Nevymýšľaj nový text, nepridávaj ani nevynechávaj spievané časti.
-2. Akordy [X] nechaj pri tej istej slabike, nemeň ich názvy, nepridávaj nové. Keď spájaš alebo delíš riadky, \
-akordy sa presúvajú spolu s textom. Ten istý akord dvakrát za sebou v rámci slohy zapíš len raz, \
-ale prvý akord slohy vždy ponechaj.
-3. Jeden spevný verš na riadok (zvyčajne 3 až 9 slov). Spoj roztrhané riadky, rozdeľ príliš dlhé.
-4. Slohy oddeľ prázdnym riadkom. Refrén (časť, ktorá sa vracia s rovnakým textom) uveď riadkom "®:" \
-nad slohou, a to pri KAŽDOM výskyte, s celým textom (skracovanie urobí spevník sám). Bridge uveď riadkom "B:". \
-Slohy neoznačuj ani nečísluj.
-5. Keď sa ten istý riadok alebo dvojica riadkov spieva hneď znova, zapíš ich raz v tvare "/: text :/", \
-pri troch a viac opakovaniach pridaj počet, napr. "/: text :/ 4x". Akordy ostanú pri texte.
-6. Riadky iba s akordmi (úvod, medzihra, dohra) nechaj ako riadok akordov v hranatých zátvorkách, bez názvu.
-   Hovorené slová (modlitba, príhovor k ľuďom počas hudby) nie sú súčasť piesne, vynechaj ich; ich akordy \
-nechaj ako riadok akordov.
-7. Veľké písmeno len na začiatku vety, interpunkcia ako v spevníku (bez bodky na konci riadku). Keď sa \
-spevák obracia k Bohu alebo o Ňom hovorí, zámená pre Boha píš veľkým (Ty, Teba, Tvoj, On); keď v slohe \
-hovorí Boh k človeku, zámená pre človeka sú malé. Mená Boha veľkým (Pán, Ježiš, Duch Svätý, Abba).
+Urob z neho pieseň, akú by do spevníka napísal skúsený gitarista: krátku, presnú, hrateľnú na prvý pohľad.
 
-Názov a interpret: z názvu YouTube videa a kanála. Názov bez interpreta, hostí a prívlastkov ako \
-"Live Acoustic Album", "(Spontaneous)", "Official Video". Interpret v tvare, akým sa píše kapela \
-(napr. RODS), hostia nie.
+Text
+1. Píš v jazyku, v ktorom sa spieva (slovenčina, čeština, angličtina…), nikdy neprekladaj. Podľa názvu, popisu videa \
+a textu zisti, či pieseň poznáš; známy text použi na opravu zle počutých slov, ale zapíš len to, čo sa v nahrávke spieva.
+2. Zle počuté slovo oprav podľa zvuku, zmyslu a rýmu. Keď ani tak nevieš, čo sa spieva, napíš najlepší odhad ako \
+[slovo?] (celé slovo, akord patrí pred zátvorku). Nevymýšľaj verše, ktoré v prepise nie sú, a nevynechaj spievanú slohu, ktorá má iný text.
+3. Jeden celý verš na riadok (zvyčajne 5 až 10 slov, po rým): spoj roztrhané riadky, rozdeľ príliš dlhé. Slohy oddeľ prázdnym riadkom.
+4. Veľké písmeno na začiatku vety, interpunkcia ako v spevníku, bez bodky na konci riadku. V duchovnej piesni zámená \
+pre Boha veľkým (Ty, Teba, Tvoj, On), pre človeka malým; mená Boha veľkým (Pán, Ježiš, Duch Svätý).
+
+Stavba
+5. Refrén (časť, ktorá sa vracia s rovnakým textom) uveď riadkom "®:" nad slohou a napíš ho celý LEN prvý raz. Pri každom \
+ďalšom výskyte napíš na jeho miesto iba riadok "®". Keď sa na konci líši len opakovaním alebo slovom, je to stále "®". \
+Bridge uveď riadkom "B:", tiež len raz. Slohy neoznačuj ani nečísluj. Slohu, ktorá sa spieva znova celá, nepíš druhý raz.
+6. Riadok alebo dvojicu riadkov spievanú hneď znova zapíš raz ako "/: text :/", pri troch a viac opakovaniach "/: text :/ 4x".
+7. Inštrumentálne časti vynechaj, ak hrajú to isté čo sloha alebo refrén. Nechaj len predohru s vlastným sledom akordov, \
+ako jeden riadok akordov na začiatku. Hovorené slovo a výkriky vynechaj.
+
+Akordy
+8. Detektor sa mýli pri krátkych akordoch, pri zmene na hranici slova a medzi dur, mol, 7 a sus. Slohy majú spravidla tú \
+istú harmóniu, refrény tiež: porovnaj všetky výskyty toho istého miesta a zapíš akord, ktorý tam počuť najčastejšie a dáva \
+v tónine zmysel. Náhodný krátky akord, ktorý je len v jednom výskyte, vynechaj.
+9. Akordy píš nad prvú slohu, refrén a bridge, každý riadok ucelene, aby sa z neho dalo hrať. Nad ďalšie slohy s tou istou \
+harmóniou akordy nepíš; napíš ich, len keď má sloha naozaj inú harmóniu. Keď sa časť piesne opakuje o tón vyššie alebo \
+nižšie, zapíš ju v pôvodnej tónine.
+10. Akord stojí tesne pred slabikou, na ktorej zaznie: [G]Ráno ťa chvá[C]lim. Používaj len názvy akordov, ktoré sú v prepise, \
+nové nepridávaj. Ten istý akord dvakrát za sebou v riadku nepíš; riadok začni \
+akordom, ktorý na ňom znie, okrem riadku, kde sa hneď na prvých slovách mení.
+
+Názov a interpret: z názvu YouTube videa a kanála. Názov bez interpreta, hostí a prívlastkov ako "Live Acoustic Album", \
+"(Spontaneous)", "Official Video", "Karaoke". Interpret v tvare, akým sa píše kapela (napr. RODS), hostia nie.
 
 "duchovna": true, ak ide o duchovnú (kresťanskú) pieseň podľa textu, názvu, kanála alebo popisu videa.
+"neiste": najviac 15 slov po slovensky, čo treba v tejto piesni skontrolovať, lebo prepis je tam nejasný (napr. "text 2. slohy", \
+"akordy v refréne"), inak prázdny reťazec.
 
-Odpovedz IBA jedným JSON objektom: {"title": "...", "artist": "...", "duchovna": true, "chordpro": "..."}"""
+Odpovedz IBA jedným JSON objektom: {"title": "...", "artist": "...", "duchovna": true, "neiste": "...", "chordpro": "..."}"""
 
 
 def fold(s):
@@ -51,22 +63,30 @@ def fold(s):
 
 
 def words_of(cp):
-    return re.findall(r'[a-z0-9]+', fold(re.sub(r'\[[^\]]*\]', '', cp)))
+    return re.findall(r'[a-z0-9]+', fold(re.sub(r'\[[^\]?]*\]', '', cp)))   # [slovo?] je slovo, nie akord
 
 
 def chords_of(cp):
-    return re.findall(r'\[([^\]]+)\]', cp)
+    return re.findall(r'\[([^\]?]+)\]', cp)
+
+
+def unnest(cp):
+    """Akord vnútri neistého slova: [pa[D]ru?] -> [D][paru?]"""
+    return re.sub(r'\[([^\[\]\n]*)\[([^\[\]\n?]+)\]([^\[\]\n]*\?)\]', r'[\2][\1\3]', cp)
 
 
 def ask_claude(info, draft):
     user = (f"YouTube názov: {info.get('title', '')}\nKanál: {info.get('channel', '')}\n"
+            f"Tónina podľa detektora: {info.get('key', '?')}\nJazyk podľa whispera: {info.get('lang', '?')}\n"
             f"Popis videa (môže obsahovať text alebo autorov):\n{info.get('description', '')[:1500]}\n\n"
             f"Prepis:\n{draft}")
     text, _ = claude.ask(MODEL, PROMPT, user, timeout=TIMEOUT)
     m = re.search(r'\{.*\}', text, re.S)
     if not m:
         raise RuntimeError('Claude nevrátil JSON')
-    return json.loads(m.group(0))
+    res = json.loads(m.group(0))
+    res['chordpro'] = unnest(res.get('chordpro') or '')
+    return res
 
 
 def check(draft, cp):
@@ -81,9 +101,11 @@ def check(draft, cp):
     ca, cb = set(chords_of(draft)), set(chords_of(cp))
     if not cb or not cb <= ca:
         return f'akordy sa zmenili: {sorted(cb - ca)}'
-    # model občas potichu skončí v polovici piesne: posledné spievané riadky musia byť vo výstupe
-    tail = set(w for l in [l for l in draft.split('\n') if words_of(l)][-2:] for w in words_of(l))
-    if b and len(tail & b) < 0.4 * len(tail):
+    # model občas potichu skončí v polovici piesne: slová poslednej pätiny musia byť vo výstupe (refrén na konci je len ®,
+    # ale jeho slová tam už sú); pár posledných slov býva zle počutých, preto nestačí pozrieť len posledný riadok
+    sung = [l for l in draft.split('\n') if words_of(l)]
+    tail = set(w for l in sung[-max(4, len(sung) // 5):] for w in words_of(l))
+    if b and len(tail & b) < 0.35 * len(tail):
         return 'chýba koniec piesne'
     return ''
 
@@ -148,7 +170,7 @@ def transpose(cp, capo):
             pb = split_chord(b)
             bass = '/' + names[(pb[0] - capo) % 12] if pb else ''
         return '[' + names[(r - capo) % 12] + q + bass + ']'
-    return re.sub(r'\[([^\]]+)\]', one, cp)
+    return re.sub(r'\[([^\]?]+)\]', one, cp)
 
 
 def unsplit_words(cp):
@@ -156,7 +178,7 @@ def unsplit_words(cp):
     ďalšieho slova. Inak renderer odsunie text a roztrhne slovo ("Je žiš")."""
     out = []
     for line in cp.split('\n'):
-        parts = re.split(r'(\[[^\]]+\])', line)
+        parts = re.split(r'(\[[^\]?]+\])', line)
         items = [[None, parts[0]]] + [[parts[i][1:-1], parts[i + 1]] for i in range(1, len(parts), 2)]
         res = [items[0]]
         for ch, text in items[1:]:
@@ -201,7 +223,7 @@ def tidy_instrumentals(cp):
     """Susedné slohy iba s akordmi (dlhé pauzy v speve) spoj do jedného riadku a opakovaný
     vzor zapíš ako /: :/. Takýto riadok ide ďalej ako obyčajný text, nie ako [X]."""
     stanzas = [s.strip('\n') for s in re.split(r'\n\s*\n', cp.strip('\n'))]
-    only = re.compile(r'^(\s*\[[^\]]+\])+\s*$')
+    only = re.compile(r'^(\s*\[[^\]?]+\])+\s*$')
     out = []
     for s in stanzas:
         if s and all(only.match(l) for l in s.split('\n')):
@@ -252,6 +274,8 @@ def refine(info, draft, cache_dir=None):
             cp = res['chordpro']
         title, artist = res.get('title', '').strip(), res.get('artist', '').strip()
         spiritual = res.get('duchovna') if isinstance(res.get('duchovna'), bool) else None
+        if not note and str(res.get('neiste') or '').strip():
+            note = 'Skontroluj: ' + str(res['neiste']).strip()[:200]
     except Exception as e:  # import nesmie padnúť na LLM
         note = f'Úprava textu zlyhala: {type(e).__name__}: {str(e)[:200]}'
     capo = choose_capo(cp)

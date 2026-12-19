@@ -58,7 +58,7 @@ function stripJunk(lines: string[]): string[] {
 }
 
 // every mark ends with : . ) or ], so it may stand without a space after it
-const MARKER = '(®:?|\\(r\\)|R[.:]|Ref\\.?:|\\d+\\.|B[.:]|\\[[^\\]]+\\]|(?:intro|chorus|verse|sloka|refr[eé]n|bridge|solo|outro|medzihra|mezihra|predohra|dohra)\\s*:)';
+const MARKER = '(®:?|\\(r\\)|R[.:]|Ref\\.?:|\\d+\\.|B[.:]|\\[[^\\]?]+\\]|(?:intro|chorus|verse|sloka|refr[eé]n|bridge|solo|outro|medzihra|mezihra|predohra|dohra)\\s*:)';
 const STARTS_MARKER = new RegExp(`^\\s*${MARKER}`, 'iu');
 const WHOLE_MARKER = new RegExp(`^${MARKER}$`, 'iu');
 const INLINE_MARKER = new RegExp(`^(\\s*)${MARKER}(\\s*)`, 'iu');
@@ -188,9 +188,12 @@ type Words = [string[], string[], number];
 /**
  * Does block a repeat the earlier block b? A repeat may change a word, add /: :/ or a repeated line, or be part of
  * the chorus, but not end differently, change key or be a single reminding line: those a person writes on purpose.
+ * exact: the text is copied word by word (a photo of a songbook, a recording), so a changed word or chords the
+ * earlier block does not have are another text.
  */
-function blockRepeats([wa, ca, na]: Words, [wb, cb]: Words): boolean {
+function blockRepeats([wa, ca, na]: Words, [wb, cb]: Words, exact: boolean): boolean {
 	if (ca.length && cb.length && ca.some((c) => !cb.includes(c))) return false;
+	if (exact && ca.length && !cb.length) return false;
 	if (wa.length === wb.length && wa.every((w, i) => w === wb[i])) return true;
 	if (wa.length < 4 || wb.length < 4) return false;
 	const pairs = (w: string[]) => [...new Set(w.slice(0, -1).map((x, i) => x + ' ' + w[i + 1]))];
@@ -199,7 +202,7 @@ function blockRepeats([wa, ca, na]: Words, [wb, cb]: Words): boolean {
 	if (na < 2 && pa.length < 0.6 * pb.length) return false;
 	if (pa.filter((p) => pb.includes(p)).length < 0.8 * pa.length) return false;
 	const ua = [...new Set(wa)];
-	return ua.filter((w) => !wb.includes(w)).length <= Math.max(1, Math.floor(ua.length / 15));
+	return ua.filter((w) => !wb.includes(w)).length <= (exact ? 0 : Math.max(1, Math.floor(ua.length / 15)));
 }
 
 /** A run of more than three same letters cut to three; the chord line over it loses the spaces under the cut. */
@@ -266,7 +269,7 @@ type Parsed = {
 	words: Words;
 };
 
-function formatOnce(content: string): string {
+function formatOnce(content: string, exact: boolean): string {
 	let raw = stripJunk(content.replace(/\r\n?/g, '\n').split('\n'));
 	raw = presplit(raw);
 
@@ -316,7 +319,7 @@ function formatOnce(content: string): string {
 		// the same words in another key stay apart: only words and chords together give a shared key
 		p.sigFold += ':' + i;
 		for (let j = 0; j < i; j++) {
-			if (parsed[j]!.lyric && blockRepeats(p.words, parsed[j]!.words)) {
+			if (parsed[j]!.lyric && blockRepeats(p.words, parsed[j]!.words, exact)) {
 				p.sigFold = parsed[j]!.sigFold;
 				break;
 			}
@@ -412,11 +415,11 @@ function formatOnce(content: string): string {
 	return normalizeOutput(out.join('\n'));
 }
 
-/** Formats until the result is stable: some sources show a mark only after the first pass. */
-export function formatFinal(content: string): string {
+/** Formats until the result is stable: some sources show a mark only after the first pass. exact: see blockRepeats. */
+export function formatFinal(content: string, exact = false): string {
 	let current = content;
 	for (let pass = 0; pass < 8; pass++) {
-		const next = formatOnce(current);
+		const next = formatOnce(current, exact);
 		if (next === current) return next;
 		current = next;
 	}

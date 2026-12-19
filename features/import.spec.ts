@@ -72,7 +72,7 @@ try {
 	await p.screenshot({ path: path.join(out, 'import-fotka.png'), fullPage: true });
 	await p.getByRole('button', { name: 'Importovať' }).click();
 	await p.getByText('Uložená na kontrolu: Ranná z fotky – Zbor na skúšku').waitFor({ timeout: 30_000 });
-	await p.getByText('skontroluj slová, ktoré sa nedali dobre prečítať: dom').waitFor();
+	await p.getByText('skontroluj slová, ktoré nie sú isté: dom').waitFor();
 	await p.screenshot({ path: path.join(out, 'import-fotka-hotovo.png'), fullPage: true });
 	await p.setViewportSize({ width: 390, height: 844 });
 	ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'záložka Fotka na mobile vytŕča do strany');

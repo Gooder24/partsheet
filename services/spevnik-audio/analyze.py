@@ -11,7 +11,7 @@ takže ho nájdeme a analyzujeme to isté audio:
 Každý krok sa ukladá do cache/<video_id>/, takže ladenie neskorších krokov nič neprepočítava.
 Úpravu textu a štruktúru piesne robí refine.py (Claude), tento súbor je čisto zvukový.
 """
-import json, os, re, sys, unicodedata
+import json, os, re, shutil, sys, unicodedata
 
 import numpy as np
 
@@ -20,6 +20,7 @@ CACHE = os.environ.get('SPEVNIK_AUDIO_CACHE', os.path.join(HERE, 'cache'))
 BTC_DIR = os.environ.get('SPEVNIK_BTC_DIR', os.path.join(HERE, 'btc'))
 WHISPER_MODEL = os.environ.get('SPEVNIK_WHISPER_MODEL', 'deepdml/faster-whisper-large-v3-turbo-ct2')
 WHISPER_DIR = os.environ.get('SPEVNIK_WHISPER_DIR', os.path.expanduser('~/diktovanie/models'))
+NODE_PATH = os.environ.get('PATH', '') + os.pathsep + os.path.expanduser('~/.local/bin')
 THREADS = int(os.environ.get('SPEVNIK_AUDIO_THREADS', '8'))
 
 NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -42,7 +43,8 @@ def fold(s):
 
 def _yt(opts=None):
     import yt_dlp
-    base = {'quiet': True, 'no_warnings': True, 'noprogress': True}
+    # YouTube bez spustenia svojho JavaScriptu dáva 403; yt-dlp[default] na to má skripty, node je na asuse
+    base = {'quiet': True, 'no_warnings': True, 'noprogress': True, 'js_runtimes': {'node': {'path': shutil.which('node', path=NODE_PATH)}}}
     base.update(opts or {})
     return yt_dlp.YoutubeDL(base)
 
@@ -433,14 +435,33 @@ HALLUCINATION = re.compile(r'titulk|ďakujem za pozornosť|ďakujem za pozretie|
 HALLUCINATION_SHORT = re.compile(r'^\W*(ďakujem|ďakujeme|zdravím|zdravíšte|dobrý deň|ahoj|amen)\W*$', re.I)
 
 
+def language_of(model, vocals):
+    """Jazyk spevu: pravdepodobnosti z viacerých 30 s kusov. Whisper si blízke jazyky mýli (slovenčinu s poľštinou či
+    slovinčinou), preto vyberá len z tých, v ktorých sa u nás spieva."""
+    sung = ('sk', 'cs', 'en', 'pl', 'hu', 'de', 'it', 'es', 'fr', 'la', 'uk', 'he')
+    sr = 16000
+    step, total = 30 * sr, dict.fromkeys(sung, 0.0)
+    loud = sorted(range(0, max(1, len(vocals) - step // 2), step),
+                  key=lambda i: -float(np.sqrt(np.mean(vocals[i:i + step] ** 2))))[:4]
+    for i in loud:
+        _, _, probs = model.detect_language(vocals[i:i + step])
+        for lang, pr in probs:
+            if lang in total:
+                total[lang] += pr
+    return max(total, key=total.get)
+
+
 def words(vocals, d, prompt=''):
-    p = os.path.join(d, 'words.json')
+    """-> (slová s časmi, jazyk)"""
+    p = os.path.join(d, 'slova.json')
     if os.path.exists(p):
-        return json.load(open(p))
+        r = json.load(open(p))
+        return r['words'], r['lang']
     from faster_whisper import WhisperModel
     m = WhisperModel(WHISPER_MODEL, device='cpu', compute_type='int8', cpu_threads=THREADS,
                      download_root=WHISPER_DIR)
-    segs, _ = m.transcribe(vocals, language='sk', word_timestamps=True, beam_size=5, temperature=0,
+    lang = language_of(m, vocals)
+    segs, _ = m.transcribe(vocals, language=lang, word_timestamps=True, beam_size=5, temperature=0,
                            condition_on_previous_text=False, vad_filter=True,
                            vad_parameters={'threshold': 0.25, 'min_silence_duration_ms': 1000,
                                            'speech_pad_ms': 300},
@@ -455,8 +476,8 @@ def words(vocals, d, prompt=''):
             t = w.word.strip()
             if t:
                 out.append([round(w.start, 3), round(w.end, 3), t, round(w.probability, 3)])
-    json.dump(out, open(p, 'w'), ensure_ascii=False)
-    return out
+    json.dump({'lang': lang, 'words': out}, open(p, 'w'), ensure_ascii=False)
+    return out, lang
 
 
 # ---------------------------------------------------------------------------
@@ -627,6 +648,15 @@ def chordpro(ch, ws):
 
 # ---------------------------------------------------------------------------
 
+def weak(ws):
+    """Upozornenie, keď sa whisper na spev nedá spoľahnúť; bežné piesne majú pod 8 % neistých slov."""
+    if len(ws) < 15:
+        return 'V nahrávke je málo zrozumiteľného spevu, text skontroluj alebo doplň.'
+    if sum(1 for w in ws if w[3] < 0.5) > 0.15 * len(ws):
+        return 'Spev je v nahrávke zle počuť, skontroluj celý text.'
+    return ''
+
+
 def analyze(url, progress=lambda step, label: None):
     info = resolve(url)
     d = os.path.join(CACHE, info['id'])
@@ -639,11 +669,12 @@ def analyze(url, progress=lambda step, label: None):
     progress(3, 'Počúvam akordy')
     ch = chords(*harmony_source(vocals, accomp), d)
     progress(4, 'Prepisujem text')
-    ws = words(vocals, d, prompt=info['title'])
+    ws, lang = words(vocals, d, prompt=info['title'])
+    info.update(lang=lang, key=ch['key'])
     cp = chordpro(ch, ws)
     open(os.path.join(d, 'draft.cho'), 'w').write(cp)
     return {'info': info, 'key': ch['key'], 'tempo': ch['tempo'], 'chordpro': cp,
-            'n_words': len(ws), 'n_chords': len(ch['chords'])}
+            'weak': weak(ws), 'n_words': len(ws), 'n_chords': len(ch['chords'])}
 
 
 if __name__ == '__main__':

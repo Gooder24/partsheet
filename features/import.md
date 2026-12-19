@@ -7,9 +7,12 @@ Prihlásený v Akordoch klikne **Importovať** vedľa „Nová pieseň“.
 - **Súbor:** vyberie .txt uložený v starom kódovaní Windows (CP1250); pieseň sa uloží s háčikmi správne.
 - **Fotka:** vyberie jednu alebo viac fotiek spevníka z mobilu či počítača (jedna strana aj dvojstrana), prípadne dopíše
   interpreta. Každá pieseň z fotky sa uloží s akordmi nad správnymi slovami, refrénom, autorom a capom; pieseň, ktorá
-  pokračuje na ďalšej fotke, je jedna. Keď sa slovo nedalo dobre prečítať, vidí „skontroluj slová…“; pri fotke bez
+  pokračuje na ďalšej fotke, je jedna. Keď sa slovo nedalo dobre prečítať, stojí v piesni ako „[slovo?]“ a vidí „skontroluj slová…“; pri fotke bez
   piesne alebo nad denný limit vidí, ktorá to je a prečo.
 - Nahrávka väčšia než 512 kB sa odošle (hlasovka, mp3).
+- **Nahrávka** (odkaz na YouTube či Chordify, alebo zvukový súbor): pieseň príde v tvare spevníka. Text je v jazyku,
+  v ktorom sa spieva (slovenčina, čeština, angličtina), akordy stoja nad prvou slohou a refrénom, refrén je raz celý a potom
+  len „®“, capo je vybrané. Keď si prepis niečím nie je istý, import napíše „Skontroluj: …“ a pri slovách „skontroluj slová…“.
 - **Odkaz:** pod tlačidlami vidí overené stránky, každú s ikonou, odkazom a tým, čo z piesne prečíta (Worship Leader, ProScholy,
   4334.sk, Mládežnícky spevník, Brnkni, YouTube, Chordify), a zvlášť Supermusic a Pisnicky-akordy, odkiaľ treba
   pieseň skopírovať. Pieseň z Worship Leader má po importe akordy nad slabikami, refrén, interpreta, capo aj video.

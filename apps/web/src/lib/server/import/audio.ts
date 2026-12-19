@@ -64,9 +64,9 @@ export async function waitAudio(id: string, progress: (label: string) => void): 
 	return { ok: false, error: 'Analýza nahrávky trvá priveľa, skús to znova neskôr.' };
 }
 
-/** The service writes ChordPro with Slovak B/H; the songbook's style comes from the same formatter as for text. */
+/** The service writes ChordPro with Slovak B/H, and [slovo?] for a word it did not hear well; the songbook's style comes from the same formatter as for text. */
 export function fromResult(r: AudioResult): AudioSong {
-	const content = formatFinal(renderIr(markedToIr((r.chordpro ?? '').replace(/\[([^\]\n]+)\]/gu, '\x01$1\x01'))));
+	const content = formatFinal(renderIr(markedToIr((r.chordpro ?? '').replace(/\[([^\]\n?]+)\]/gu, '\x01$1\x01'))), true);
 	if (content.trim() === '') return { ok: false, error: 'Z nahrávky sa nepodarilo získať text ani akordy.' };
 	return { ok: true, title: r.title ?? '', artist: r.artist ?? '', content, capo: Number(r.capo ?? 0) || 0, youtube: r.youtube_url ?? '', note: r.note ?? '' };
 }

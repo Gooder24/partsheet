@@ -218,6 +218,10 @@ describe('recordings', () => {
 			content: 'G  D\n\n   G         D\n®: Ježiš, si Kráľ\n\nEm         C\nPrvá sloha tu\n®\n\n   B     H\n/: Volám Abba :/ 4x'
 		});
 	});
+	it('keeps a word the service is not sure of as a word, and a chorus sung again as ®', () => {
+		const song = fromResult({ chordpro: '[G]Ráno ti [C]spievam\n\n®:\n[D]Ty si môj [G][dom?]\n\nVečer ťa chválim\n\n®\n' });
+		expect(song).toMatchObject({ content: 'G       C\nRáno ti spievam\n\n   D         G\n®: Ty si môj [dom?]\n\nVečer ťa chválim\n®' });
+	});
 });
 
 describe('what a model writes from a songbook photo', () => {
@@ -233,6 +237,24 @@ describe('what a model writes from a songbook photo', () => {
 	});
 	it('keeps the name of an intro over its chords', () => {
 		expect(formatFinal('Predohra: G C D G\n\nG       C\nDlho som blúdil')).toBe('Predohra\nG  C  D  G\n\nG       C\nDlho som blúdil');
+	});
+	it('keeps chords without words on one line with their name and repeat', () => {
+		const of = (t: string) => formatFinal(renderIr(plaintextToIr(`${t}\n\n[G]Dlho som [C]blúdil`))).split('\n\n')[0];
+		expect(of('[Em] [A] (4x)')).toBe('Em  A  4x');
+		expect(of('/: [Em] [A] :/')).toBe('Em  A  2x');
+		expect(of('Predohra: [Em] [A] (2x)')).toBe('Predohra\nEm  A  2x');
+		expect(of('[Em]Tu [A]som (4x)')).toBe('Em A\nTu som (4x)');
+	});
+	it('keeps an unsure word at the start of a line in its verse', () => {
+		const song = fromResult({ chordpro: 'Na konci bola [Em]svadba,\n[C][pani?] do [Em]postele', capo: 0 });
+		expect(song).toMatchObject({ content: 'Em\nNa konci bola svadba,\nC          Em\n[pani?] do postele'.replace('Em\nNa', '              Em\nNa') });
+	});
+	it('keeps a chorus of a photo whose words change, and does not tear a word under crowded chords', () => {
+		const song = '®: [G]Nad týmto miestom znie\nnová pieseň [D]nádeje\n\n®: [G]Nad Slovenskom znie\nnová pieseň [D]nádeje';
+		expect(formatFinal(renderIr(plaintextToIr(song)), true)).toContain('Nad Slovenskom znie');
+		const key = '®: Vo viere otcov vytrváme\n\nNebudem o milosť prosiť\n\n®: Vo [A]viere otcov [D]vytrváme';
+		expect(formatFinal(renderIr(plaintextToIr(key)), true)).toMatch(/A +D\n®: Vo viere/);
+		expect(renderIr(plaintextToIr('[C]J[(D)]e[Em]šu[D/H]a, [G]Pán'))).toBe('C (D) Em D/H G\nJešua,       Pán');
 	});
 	it('parts songs at "# Title" also where others are parted by ---, and drops code fences', () => {
 		expect(splitSongs('```\n# A\nC\nla la\n# B\nG\nlu lu\n---\n# C\nD\nli li\n```')).toEqual(['# A\nC\nla la', '# B\nG\nlu lu', '# C\nD\nli li']);

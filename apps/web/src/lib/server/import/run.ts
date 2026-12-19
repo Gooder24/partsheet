@@ -146,7 +146,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 	}
 
 	// one piece of text: head (title, artist), capo and the like out, the songbook's style
-	async function* fromText(chunk: string, nr: string, performer = ''): AsyncGenerator<ImportEvent> {
+	async function* fromText(chunk: string, nr: string, performer = '', exact = false): AsyncGenerator<ImportEvent> {
 		const [fields, rest] = takeFields(chunk);
 		const meta = extractUploadMeta(rest, known());
 		const [songMeta, body] = stripSongMeta(meta.body);
@@ -155,17 +155,21 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			return;
 		}
 		yield { status: 'progress', label: `🔄 ${nr}Formátujem — ${meta.title || 'pieseň'}` };
-		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'));
-		// a reader of photos marks a word it could not see well as [word?]
-		const unsure = [...content.matchAll(/\[([^\]\n]*)\?\]/gu)].map((m) => m[1]!.trim() || '?');
-		if (unsure.length) yield { status: 'info', label: `${nr}${meta.title}: skontroluj slová, ktoré sa nedali dobre prečítať: ${unsure.join(', ')}` };
+		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'), exact);
+		yield* unsureWords(content, meta.title, nr);
 		yield* finish({
 			title: meta.title, artist: fields.artist || meta.artist || performer, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined,
 			youtube: fields.youtube, tags: fields.tags, abc: fields.abc
 		}, nr);
 	}
 
-	async function* fromSongs(raw: string, performer = ''): AsyncGenerator<ImportEvent> {
+	// the reader of photos and of recordings marks a word it is not sure of as [word?]
+	function* unsureWords(content: string, title: string, nr: string): Generator<ImportEvent> {
+		const unsure = [...content.matchAll(/\[([^\]\n]*)\?\]/gu)].map((m) => m[1]!.trim() || '?');
+		if (unsure.length) yield { status: 'info', label: `${nr}${title}: skontroluj slová, ktoré nie sú isté: ${unsure.join(', ')}` };
+	}
+
+	async function* fromSongs(raw: string, performer = '', exact = false): AsyncGenerator<ImportEvent> {
 		if (raw.trim() === '') {
 			yield { status: 'error', error: 'Prázdny text.' };
 			return;
@@ -173,7 +177,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		yield { status: 'progress', label: '🔍 Hľadám piesne v texte…' };
 		const chunks = splitKnownTitles(splitSongs(raw), all<{ title: string }>('SELECT title FROM songs').map((s) => s.title));
 		yield { status: 'info', label: `Nájdené piesne: ${chunks.length}` };
-		for (const [i, chunk] of chunks.entries()) yield* fromText(chunk, chunks.length > 1 ? `(${i + 1}/${chunks.length}) ` : '', performer);
+		for (const [i, chunk] of chunks.entries()) yield* fromText(chunk, chunks.length > 1 ? `(${i + 1}/${chunks.length}) ` : '', performer, exact);
 	}
 
 	async function* fromRecording(job: { id: string } | { error: string }, nr: string, fallbackTitle: string, fromFile: boolean): AsyncGenerator<ImportEvent> {
@@ -201,7 +205,8 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			yield { status: 'error', error: nr + song.error };
 			return;
 		}
-		if (song.note) yield { status: 'info', label: nr + song.note };
+		if (song.note) yield { status: 'info', label: `${nr}${song.title || fallbackTitle}: ${song.note}` };
+		yield* unsureWords(song.content, song.title || fallbackTitle, nr);
 		// a recording from a file is mostly one's own song: a search would find someone else's video
 		yield* finish({ title: song.title || fallbackTitle, artist: song.artist, content: song.content, capo: song.capo, youtube: song.youtube, noSearch: fromFile }, nr);
 	}
@@ -221,7 +226,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			read += part.length;
 			yield { status: 'progress', label: `📷 Čítam fotky (${read}/${n})…` };
 		}
-		if (texts.length) yield* fromSongs(joinPhotos(texts), performer);
+		if (texts.length) yield* fromSongs(joinPhotos(texts), performer, true);
 	}
 
 	if (input.mode === 'text') yield* fromSongs(input.text);

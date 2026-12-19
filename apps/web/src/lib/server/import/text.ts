@@ -28,6 +28,17 @@ export function markedToIr(marked: string): IrLine[] {
 	return ir;
 }
 
+/** "[Em] [A] (4x)", "/: [G] [C] :/" or "Predohra: [G] [C]": chords without words, with a name or a repeat, as a chord line
+ *  ("Em A 4x"); null for a line with words. */
+function chordsAlone(line: string): string | null {
+	const rest = line.replace(/\[([^\]]{1,10})\]/gu, (m, c: string) => (isChordToken(trim(c)) ? '\x01' : m));
+	const m = /^\s*(\p{L}+\s*:)?((?:[\s\x01|]|\/:|:\/|\(?\d+\s*[x×]\)?)*)$/u.exec(rest);
+	if (!m || !m[2]!.includes('\x01')) return null;
+	const times = /(\d+)\s*[x×]/u.exec(m[2]!)?.[1] ?? (m[2]!.includes('/:') ? '2' : '');
+	const chords = [...line.matchAll(/\[([^\]]{1,10})\]/gu)].map((c) => trim(c[1]!));
+	return [m[1]?.replace(/\s+:/u, ':'), ...chords, times && `${times}x`].filter(Boolean).join(' ');
+}
+
 /** Plain text with chords over the lyrics, or with inline [C] chords → IR. */
 export function plaintextToIr(text: string): IrLine[] {
 	text = text.replace(/\r\n?/g, '\n').replaceAll('\t', '    ');
@@ -37,8 +48,10 @@ export function plaintextToIr(text: string): IrLine[] {
 	const ir: IrLine[] = [];
 	if (inline) {
 		for (const line of lines) {
+			const alone = chordsAlone(line);
 			if (trim(line) === '') ir.push({ type: 'blank' });
 			else if (isPureMarker(line)) ir.push({ type: 'marker', text: rtrim(line) });
+			else if (alone) ir.push(isChordLine(alone) ? { type: 'chordonly', chords: alone.split(' ') } : { type: 'lyric', segments: [{ chord: '', text: alone }] });
 			else ir.push(...markedToIr(line.replace(/\[([^\]]{1,10})\]/gu, (m, c: string) => (isChordToken(trim(c)) ? `\x01${c}\x01` : m))));
 		}
 		return ir;
