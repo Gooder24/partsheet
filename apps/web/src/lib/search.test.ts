@@ -9,9 +9,9 @@ const song = (id: number, title: string, lyrics: string, more: Partial<SearchInd
 // most opened first, as the server sends it
 const index: SearchIndex = {
 	songs: [
-		song(7, 'Svätý', 'Svätý, svätý, svätý Pán\nNebo i zem sú plné tvojej slávy', { views: 90, tags: [{ name: 'omša', color: null }], difficulty: 'easy' }),
-		song(3, 'Vietor', 'Duch Svätý ako vietor\nveje kam chce', { views: 40, artist: 'Lámači', instruments: ['guitar'] }),
-		song(5, 'Ticho', 'Tichá noc, svätá noc', { views: 10, tempo: 66 })
+		song(7, 'Svätý', 'Svätý, svätý, svätý Pán\nNebo i zem sú plné tvojej slávy', { views: 90, category: 'Duchovné', tags: [{ name: 'omša', color: null }], difficulty: 'easy' }),
+		song(3, 'Vietor', 'Duch Svätý ako vietor\nveje kam chce', { views: 40, category: 'Duchovné', artist: 'Lámači', instruments: ['guitar'] }),
+		song(5, 'Ticho', 'Tichá noc, svätá noc', { views: 10, category: 'Ľudovky', tempo: 66 })
 	],
 	categories: [],
 	facets: { tags: [], difficulties: [], instruments: [], tempos: [] }
@@ -48,6 +48,11 @@ describe('searchOffline', () => {
 	it('narrows by the tempo band of the notes', () => {
 		expect(find('?tempo=pomale').order.map((s) => s.id)).toEqual([5]);
 		expect(find('?tempo=rychle').total).toBe(0);
+	});
+
+	it('narrows by category', () => {
+		expect(find('?kategoria=%C4%BDudovky').order.map((s) => s.id)).toEqual([5]);
+		expect(find('?kategoria=Duchovn%C3%A9').order.map((s) => s.id)).toEqual([7, 3]);
 	});
 
 	it('keeps the query for Späť and the filter chips', () => {

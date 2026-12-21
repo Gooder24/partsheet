@@ -2,16 +2,18 @@
 // (php/subpage/import_process.php on the old site). An import never makes a finished public song: each one is a
 // draft its owner looks over in the editor. A run goes on to the end even when the page that started it closes.
 // A song the songbook has without chords gets the chords instead; one that has them is left alone.
+import { lyricsOf } from '@partsheet/engine';
 import { detectDifficulty, detectLanguage, isChordLine, renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { isAudioFile, isAudioUrl, submitAudio, waitAudio } from './audio.ts';
 import { joinPhotos, readPhoto, startsMidSong } from './photo.ts';
 import { songFromUrl, youtubeSearch } from './sources.ts';
-import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, takeFields, titleLooksTruncated, tokens } from './text.ts';
+import { cleanTitle, extractUploadMeta, plaintextToIr, splitKnownTitles, splitSongs, stripSongMeta, takeFields, titleKey, titleLooksTruncated } from './text.ts';
 import { all, one } from '../db.ts';
 import { saveSong, type SongEdit } from '../edit.ts';
 import { canEdit, type User } from '../auth.ts';
 import { cleanAbc, notesOf, saveNotes } from '../songNotes.ts';
+import { saveSource } from '../songSources.ts';
 import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
 export type ImportEvent =
@@ -19,6 +21,7 @@ export type ImportEvent =
 	| { status: 'info'; label: string }
 	| { status: 'saved'; id: number; title: string; artist: string | null }
 	| { status: 'duplicate'; id: number; title: string }
+	| { status: 'source'; id: number; title: string; source: string }
 	| { status: 'updated'; id: number; title: string }
 	| { status: 'error'; error: string }
 	| { status: 'complete'; saved: number };
@@ -26,20 +29,68 @@ export type ImportEvent =
 export type ImportInput = { mode: 'text'; text: string } | { mode: 'link'; urls: string[] } | { mode: 'file'; file: File }
 	/** artist: who sings the songs, for a songbook of one performer, which does not print it at each song */
 	| { mode: 'photo'; files: File[]; artist: string };
-export type ImportOptions = { private: boolean; youtube: boolean };
+export type ImportOptions = { private: boolean; youtube: boolean; category?: string; source?: string };
 
 type Draft = {
 	title: string; artist: string; content: string; capo?: number; difficulty?: SongEdit['difficulty']; youtube?: string; noSearch?: boolean;
-	tags?: string[]; abc?: string;
+	tags?: string[]; abc?: string; category?: string; source?: string;
 };
 
 const YOUTUBE = /^https:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/;
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const authorOf = (text: string) => fold(/^autor\s*:\s*(.+)$/im.exec(text)?.[1] ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
+const lyricWords = (lyrics: string) =>
+	fold(lyrics.split('\n').filter((l) => !/^(autor|hudba|text)\s*:/i.test(l.trim())).join(' '))
+		.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
 
-/** A song with the same title and artist is already there (as the sync treats copies). */
-function existing(title: string, artist: string): { id: number; title: string } | undefined {
-	const key = tokens(`${title} | ${artist}`).join(' ');
-	return all<{ id: number; title: string; artist: string | null }>('SELECT id, title, artist FROM songs')
-		.find((s) => tokens(`${s.title} | ${s.artist ?? ''}`).join(' ') === key);
+function bigramStats(a: string, b: string) {
+	const wa = lyricWords(a);
+	const wb = lyricWords(b);
+	if (!wa.length || !wb.length) return { jaccard: 0, overlap: 0, minLen: 0, waLen: wa.length, wbLen: wb.length };
+	if (wa.length < 6 || wb.length < 6) {
+		const sa = new Set(wa);
+		const sb = new Set(wb);
+		let sh = 0;
+		for (const w of sa) if (sb.has(w)) sh++;
+		return { jaccard: sh / (sa.size + sb.size - sh), overlap: sh / Math.min(sa.size, sb.size), minLen: Math.min(sa.size, sb.size), waLen: wa.length, wbLen: wb.length };
+	}
+	const ba = new Set(wa.slice(0, -1).map((w, i) => `${w} ${wa[i + 1]}`));
+	const bb = new Set(wb.slice(0, -1).map((w, i) => `${w} ${wb[i + 1]}`));
+	let sh = 0;
+	for (const p of ba) if (bb.has(p)) sh++;
+	return { jaccard: sh / (ba.size + bb.size - sh), overlap: sh / Math.min(ba.size, bb.size), minLen: Math.min(ba.size, bb.size), waLen: wa.length, wbLen: wb.length };
+}
+
+/**
+ * Finds the same song already in the database: distinguishes different songs with the same or numbered title
+ * ("František", "Fotky", "Rock and roll 2", "Žalm 51") by lyrics and author, while catching copies under
+ * another artist or a slightly different title (e.g. "Verný Boh", "Reckless Love / Nekonečná láska").
+ */
+function existing(title: string, artist: string, content: string): { id: number; title: string } | undefined {
+	const tk = titleKey(title);
+	const ak = titleKey(artist);
+	const lyr = lyricsOf(content);
+	const auth = authorOf(content);
+	const rows = all<{ id: number; title: string; artist: string | null; lyrics: string; content: string; public: number; views: number }>(
+		'SELECT id, title, artist, lyrics, content, public, views FROM songs ORDER BY public DESC, views DESC, id');
+	let best: { id: number; title: string; score: number } | undefined;
+	for (const s of rows) {
+		const sAuth = authorOf(s.content);
+		if (auth && sAuth && auth !== sAuth) continue;
+		const sameTitle = tk !== '' && titleKey(s.title) === tk;
+		const st = bigramStats(lyr, s.lyrics);
+		let match = false;
+		if (sameTitle) {
+			const stubSameArtist = (st.waLen < 4 || st.wbLen < 4) && titleKey(s.artist ?? '') === ak;
+			match = stubSameArtist || st.jaccard >= 0.35 || (st.minLen >= 8 && st.overlap >= 0.65 && st.jaccard >= 0.25);
+		} else {
+			match = st.minLen >= 15 && st.jaccard >= 0.55;
+		}
+		if (!match) continue;
+		const score = (s.public ? 2 : 0) + (sameTitle ? 1 : 0) + st.jaccard;
+		if (!best || score > best.score) best = { id: s.id, title: s.title, score };
+	}
+	return best && { id: best.id, title: best.title };
 }
 
 const hasChords = (content: string) => content.split('\n').some((l) => l.trim() !== '' && isChordLine(l));
@@ -72,6 +123,14 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		const unknown = (d.tags ?? []).filter((t) => !names.has(t.toLowerCase()));
 		if (unknown.length) yield { status: 'info', label: `${nr}${title}: tagy, ktoré Partsheet nemá, vynechané: ${unknown.join(', ')}` };
 
+		// only categories the database knows
+		const cats = new Map(all<{ name: string }>('SELECT name FROM categories').map((c) => [c.name.toLowerCase(), c.name]));
+		const rawCat = (d.category || opt.category || '').trim();
+		const category = rawCat ? cats.get(rawCat.toLowerCase()) : undefined;
+		if (rawCat && !category) yield { status: 'info', label: `${nr}${title}: neznáma kategória „${rawCat}“, použitá predvolená` };
+		const source = (d.source || opt.source || '').trim();
+		const capo = Math.min(11, Math.max(0, d.capo ?? 0));
+
 		async function* video(): AsyncGenerator<ImportEvent, string> {
 			if (d.youtube && YOUTUBE.test(d.youtube)) return d.youtube;
 			if (!opt.youtube || d.noSearch) return '';
@@ -85,7 +144,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			return found;
 		}
 
-		const copy = existing(title, artist);
+		const copy = existing(title, artist, d.content);
 		if (copy) {
 			const old = one<{ id: number; title: string; artist: string | null; content: string; public: number; difficulty: SongEdit['difficulty']; youtube: string | null; nsfw: number; capo: number; owner_id: number | null }>(
 				'SELECT id, title, artist, content, public, difficulty, youtube, nsfw, capo, owner_id FROM songs WHERE id = ?', copy.id)!;
@@ -102,12 +161,17 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 						tags: [...new Set([...of('SELECT t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = ?'), ...tags])],
 						capo: Math.min(11, Math.max(0, d.capo ?? old.capo))
 					}, old.id);
+					if (source) saveSource(old.id, { source, title, artist: artist || null, capo, content: d.content, by: user.name });
 					saved++;
 					yield { status: 'updated', id: old.id, title: old.title };
 				} catch (e) {
 					yield { status: 'error', error: `${nr}Uloženie zlyhalo: ${e instanceof Error ? e.message : String(e)}` };
 					return;
 				}
+			} else if (source) {
+				// keep the user's existing working song untouched as primary, attach the trusted book version alongside it
+				saveSource(old.id, { source, title, artist: artist || null, capo, content: d.content, by: user.name });
+				yield { status: 'source', id: old.id, title: old.title, source };
 			} else {
 				if (adds) yield { status: 'info', label: `${nr}${old.title}: v spevníku je bez akordov, doplniť ich môže ten, kto ju pridal, alebo správca` };
 				yield { status: 'duplicate', id: copy.id, title: copy.title };
@@ -121,8 +185,9 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			const id = saveSong(user, {
 				title, artist: artist || null, content: d.content, needsReview: true, public: !opt.private,
 				difficulty: d.difficulty ?? detectDifficulty(d.content), instruments: [], tags, youtube: youtube || null, nsfw: false,
-				capo: Math.min(11, Math.max(0, d.capo ?? 0))
+				capo, ...(category ? { category } : {})
 			});
+			if (source) saveSource(id, { source, title, artist: artist || null, capo, content: d.content, by: user.name });
 			saved++;
 			yield { status: 'saved', id, title, artist: artist || null };
 			yield* notes(id, title, d.abc, nr);
@@ -155,11 +220,12 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			return;
 		}
 		yield { status: 'progress', label: `🔄 ${nr}Formátujem — ${meta.title || 'pieseň'}` };
-		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'), exact);
+		const keepExact = exact || Boolean(fields.source || opt.source);
+		const content = formatFinal(renderIr(plaintextToIr(body), detectLanguage(body) === 'en'), keepExact);
 		yield* unsureWords(content, meta.title, nr);
 		yield* finish({
 			title: meta.title, artist: fields.artist || meta.artist || performer, content, capo: songMeta.capo, difficulty: songMeta.difficulty || undefined,
-			youtube: fields.youtube, tags: fields.tags, abc: fields.abc
+			youtube: fields.youtube, tags: fields.tags, abc: fields.abc, category: fields.category, source: fields.source
 		}, nr);
 	}
 

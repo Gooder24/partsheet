@@ -121,6 +121,27 @@ try {
 	ok(/Autor: Slavomír Horov/.test(photo) && /Predohra\s*\n\s*G\s+C\s+D\s+G/.test(photo), `chýba autor alebo predohra:\n${photo.slice(0, 300)}`);
 	ok((await p.locator('body').innerText()).includes('overiť s nahrávkou'), 'pieseň nemá tag z importu');
 	await p.screenshot({ path: path.join(out, 'import-z-fotky-piesen.png') });
+
+	// category Ľudovky + attaching a book source to an existing song while keeping the original first
+	await p.goto(`${base}/chords/import`);
+	await p.getByRole('textbox', { name: 'Text piesní' }).fill('# A ja taká dzivočka\nKategória: Ľudovky\nC        G\nA ja taká dzivočka cingi lingi bom\n---\n# Pod Tvojím krídlom\nIný interpret\nZdroj: Godzone spevník, s. 12\nF#m        D\nPod Tvojím krídlom skrytý\nA          E\nnebojím sa ničoho');
+	await p.getByRole('checkbox', { name: /Nájsť video/ }).uncheck();
+	await p.getByRole('button', { name: 'Importovať' }).click();
+	await p.getByText('Uložená na kontrolu: A ja taká dzivočka').waitFor({ timeout: 30_000 });
+	await p.getByText('Pridaný zdroj (Godzone spevník, s. 12): Pod Tvojím krídlom').waitFor();
+	await p.getByRole('link', { name: 'Pod Tvojím krídlom' }).click();
+	await p.waitForURL('**/song/**');
+	// primary version stays first
+	ok(/Em\s+C\s*\n\s*Pod Tvojím krídlom skrytý/.test(await p.locator('article.sheet').innerText()), 'pôvodná verzia neostala prvá');
+	await p.getByRole('tab', { name: /Zdroj: Godzone spevník/ }).click();
+	ok(/F#m\s+D\s*\n\s*Pod Tvojím krídlom skrytý/.test(await p.locator('article.sheet').innerText()), 'prepnutie na zdroj z knihy neukázalo akordy zo zdroja');
+	await p.screenshot({ path: path.join(out, 'import-zdroj.png') });
+	// category Ľudovky filter works in library
+	await p.goto(`${base}/chords`);
+	await p.locator('.cats a', { hasText: 'Ľudovky' }).click();
+	await p.waitForURL('**/chords?kategoria=*');
+	await p.getByRole('link', { name: /A ja taká dzivočka/ }).waitFor();
+	await p.screenshot({ path: path.join(out, 'kategoria-ludovky.png') });
 	ok(!errors.length, `chyby na stránke: ${errors.join('; ')}`);
 } finally {
 	await browser.close();

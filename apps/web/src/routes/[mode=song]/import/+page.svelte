@@ -6,7 +6,7 @@
 	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
 
-	let { params }: PageProps = $props();
+	let { data, params }: PageProps = $props();
 
 	// each site's own icon, named by its id; YouTube's comes from Simple Icons
 	const icons = import.meta.glob<string>('../../../lib/assets/import/*.webp', { eager: true, import: 'default', query: '?url' });
@@ -104,6 +104,16 @@
 				<textarea name="urls" required spellcheck="false" wrap="off" rows="6" inputmode="url" placeholder="https://songs.worshipleaderapp.com/#songinfo?song_id=…"></textarea>
 			</label>
 		{/if}
+		<div class="imp-meta">
+			<label class="f"><span>Kategória</span>
+				<select name="category">
+					{#each data.categories as c}<option value={c} selected={c === data.defaultCategory}>{c}</option>{/each}
+				</select>
+			</label>
+			<label class="f"><span>Zdroj (nepovinné)</span>
+				<input name="source" autocomplete="off" placeholder="napr. Godzone spevník, Kapucíni a Stanley" />
+			</label>
+		</div>
 		<div class="ticks">
 			<label class="chk"><input type="checkbox" name="private" /><span>Súkromné<small>uvidíš ich len ty</small></span></label>
 			<label class="chk"><input type="checkbox" name="youtube" checked /><span>Nájsť video<small>na YouTube</small></span></label>
@@ -120,6 +130,7 @@
 				{#each log as e}
 					{#if e.status === 'saved'}<li class="ok">Uložená na kontrolu: <a href="/{params.mode}/song/{e.id}">{e.title}</a>{#if e.artist}{` – ${e.artist}`}{/if}</li>
 					{:else if e.status === 'updated'}<li class="ok">Doplnené akordy, na kontrolu: <a href="/{params.mode}/song/{e.id}">{e.title}</a></li>
+					{:else if e.status === 'source'}<li class="ok">Pridaný zdroj ({e.source}): <a href="/{params.mode}/song/{e.id}">{e.title}</a></li>
 					{:else if e.status === 'duplicate'}<li>Už je v spevníku: <a href="/{params.mode}/song/{e.id}">{e.title}</a></li>
 					{:else if e.status === 'error'}<li class="err">{e.error}</li>
 					{:else if e.status === 'info'}<li>{e.label}</li>
@@ -139,3 +150,5 @@
 		</section>
 	{/if}
 </main>
+
+<!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

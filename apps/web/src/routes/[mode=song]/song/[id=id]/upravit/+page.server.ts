@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
 import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
 import { song } from '#lib/server/songs.ts';
+import { sourcesOf } from '#lib/server/songSources.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function allowed(locals: App.Locals, url: URL, id: number) {
@@ -17,7 +18,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	allowed(locals, url, s.id);
 	return {
-		id: s.id, category: s.category, choices: editChoices(), deletable: ownSong(s.id),
+		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id),
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};

@@ -157,8 +157,15 @@ describe('the songbook style', () => {
 
 	const chorus = '®:\nEm C\nAko sa zlato v ohni prepaľuje\nD Em\ntak Bože moje srdce v ohni prepáľ\nC G D\nJa túžim chváliť Ťa so srdcom čistým\nktoré hľadí len na Teba';
 	const chorusOut = chorus.replace('®:\nEm C\n', '   Em C\n®: ');
-	it('a two-line piece of the chorus becomes a reference', () => {
-		expect(formatFinal(chorus + '\n\nEm C D\nJa túžim chváliť Ťa so srdcom čistým\nEm\nktoré hľadí len na Teba')).toBe(chorusOut + '\n®');
+	it('a two-line piece of the chorus without different chords becomes a reference, with changed chords stays full', () => {
+		expect(formatFinal(chorus + '\n\nJa túžim chváliť Ťa so srdcom čistým\nktoré hľadí len na Teba')).toBe(chorusOut + '\n®');
+		expect(formatFinal(chorus + '\n\nEm C D\nJa túžim chváliť Ťa so srdcom čistým\nEm\nktoré hľadí len na Teba')).toContain('Em C D\nJa túžim');
+	});
+	it('keeps a repeated chorus whose chords change, reorder or appear only at the end even in plain pasted text', () => {
+		const reordered = '®:\nEm\nTemnota padá,\nC\ntemnota padá,\nG\nkeď Kráľ so svetlom\nD\nvstupuje k nám.\n\nC\nSvetlo vládne a víťazí.\n\n®:\nC\nTemnota padá,\nD\ntemnota padá,\nEm\nkeď Kráľ so svetlom,\nG\nvstupuje k nám.';
+		expect(formatFinal(reordered).match(/Temnota padá/gi)).toHaveLength(4);
+		const keyAtEnd = '®:\nVo viere otcov vytrváme,\ntu ťa náš spev zvelebí.\n\nD       F# Hm   G\nNebudem o milosť prosiť\n\n®:\nA           D\nVo viere otcov vytrváme,\nE              A\ntu ťa náš spev zvelebí.';
+		expect(formatFinal(keyAtEnd)).toContain('A           D');
 	});
 	it('a one-line reminder of a longer chorus keeps its words', () => {
 		expect(formatFinal(chorus + '\n\nEm\nktoré hľadí len na Teba')).toBe(chorusOut + '\n\nEm\nktoré hľadí len na Teba');
@@ -225,9 +232,9 @@ describe('recordings', () => {
 });
 
 describe('what a model writes from a songbook photo', () => {
-	it('reads tags, the performer, a video and notes out of a song', () => {
-		const [f, rest] = takeFields('# Loď\nKapucíni\nTagy: radostná; pokojná\nYouTube: https://youtu.be/ATzOE3-6BAY\nC\nla\n\nNoty:\nX:1\nK:G\nGABc\n\nR: G\nlu');
-		expect(f).toEqual({ tags: ['radostná', 'pokojná'], artist: '', youtube: 'https://youtu.be/ATzOE3-6BAY', abc: 'X:1\nK:G\nGABc' });
+	it('reads tags, the performer, category, source, a video and notes out of a song', () => {
+		const [f, rest] = takeFields('# Loď\nKapucíni\nTagy: radostná; pokojná\nKategória: Ľudovky\nZdroj: Godzone spevník, s. 12\nYouTube: https://youtu.be/ATzOE3-6BAY\nC\nla\n\nNoty:\nX:1\nK:G\nGABc\n\nR: G\nlu');
+		expect(f).toEqual({ tags: ['radostná', 'pokojná'], artist: '', category: 'Ľudovky', source: 'Godzone spevník, s. 12', youtube: 'https://youtu.be/ATzOE3-6BAY', abc: 'X:1\nK:G\nGABc' });
 		expect(rest).toBe('# Loď\nKapucíni\nC\nla\n\nR: G\nlu');
 		expect(takeFields('# A\nInterpret: Pokáč\nC\nla')[0].artist).toBe('Pokáč');
 	});

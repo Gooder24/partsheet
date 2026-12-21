@@ -11,7 +11,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-import-'));
 const file = path.join(dir, 'test.sqlite');
 const db = new DatabaseSync(file);
 db.exec(fs.readFileSync(new URL('../../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
+db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné'), (9, 'Ľudovky');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO tag_groups (id, slug, name, color, position) VALUES (1, 'nalada', 'Nálada', '#000', 1);
 	INSERT INTO tags (id, name, group_id) VALUES (1, 'radostná', 1), (2, 'pokojná', 1);
@@ -121,5 +121,36 @@ describe('a text import', () => {
 		const bytes = new Uint8Array([...new TextEncoder().encode('# '), 0x9a, 0x74, 0x76, 0x72, 0x74, 0x6f, 0x6b, 10, 0x43, 10, 0x9e, 0x69, 0x76, 0x6f, 0x74]); // # štvrtok / C / život
 		const events = await run(anna, { mode: 'file', file: new File([bytes], 'piesen.txt') }, { private: false, youtube: false });
 		expect(events).toContainEqual(expect.objectContaining({ status: 'saved', title: 'štvrtok' }));
+	});
+	it('keeps different songs with the same or numbered title separate, and saves categories like Ľudovky', async () => {
+		const text = [
+			'# František\nInterpret: Kapucíni & Stanley\nAutor: Milan Majda\nDm F G\nFrantišek do boja šiel, cestou Kráľa uvidel\nčlovek múdry stál',
+			'# František\nInterpret: Kapucíni & Stanley\nAutor: Jakub Patay\nD C D C\nZaprášenou planinou kráča človek sám\ns roztrhanou kapucňou',
+			'# Rock and roll\nInterpret: Kapucíni & Stanley\nG C D G\nMal by si byť veľmi dobrý vravievala moja mať',
+			'# Rock and roll 2\nInterpret: Kapucíni & Stanley\nG C7 D G\nBiely čierny žltý sivý alebo aj červený',
+			'# A ja taká dzivočka\nKategória: Ľudovky\nC G C\nA ja taká dzivočka cingi lingi bom'
+		].join('\n---\n');
+		const events = await run(anna, { mode: 'text', text }, quiet);
+		const saved = events.filter((e) => e.status === 'saved');
+		expect(saved.map((e) => e.title)).toEqual(['František', 'František', 'Rock and roll', 'Rock and roll 2', 'A ja taká dzivočka']);
+		const folk = saved.at(-1)!;
+		expect(query('SELECT c.name FROM songs s JOIN categories c ON c.id = s.category_id WHERE s.id = ?', folk.id)).toEqual([{ name: 'Ľudovky' }]);
+	});
+	it('keeps an existing song as primary and attaches a book source when the same song comes from another artist', async () => {
+		const d = new DatabaseSync(file);
+		d.exec(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics, views) VALUES
+			(50, 'Verný Boh', 'Heartbeat', 1, 2, 1, 0, '2026-11-01', '2026-11-01',
+			 'G        D\nTy si verný Boh aj keď sa zdá že spíš\nEm       C\nTvoja láska nikdy nekončí môj Kráľ',
+			 'Ty si verný Boh aj keď sa zdá že spíš\nTvoja láska nikdy nekončí môj Kráľ', 50);`);
+		d.close();
+		const text = '# Verný Boh\nInterpret: Jana Zubajová\nZdroj: Godzone spevník (Chvály), s. 65\nCapo 2\n\nA        E\nTy si verný Boh aj keď sa zdá že spíš\nF#m      D\nTvoja láska nikdy nekončí môj Kráľ';
+		const events = await run(anna, { mode: 'text', text }, quiet);
+		expect(events).toContainEqual({ status: 'source', id: 50, title: 'Verný Boh', source: 'Godzone spevník (Chvály), s. 65' });
+		// Karchi's edited version stays untouched
+		expect(query('SELECT artist, content FROM songs WHERE id = 50')).toEqual([
+			{ artist: 'Heartbeat', content: 'G        D\nTy si verný Boh aj keď sa zdá že spíš\nEm       C\nTvoja láska nikdy nekončí môj Kráľ' }
+		]);
+		const srcs = JSON.parse(fs.readFileSync(path.join(dir, 'song-sources.json'), 'utf8'));
+		expect(srcs['50']).toMatchObject([{ source: 'Godzone spevník (Chvály), s. 65', artist: 'Jana Zubajová', capo: 2, content: expect.stringContaining('A        E') }]);
 	});
 });

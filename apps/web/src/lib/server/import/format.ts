@@ -174,12 +174,12 @@ function blockWords(lines: string[]): string[] {
 	return fold(text.join(' ').toLowerCase()).split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '');
 }
 
-/** The chords of a block: each once, or (exact) all of them in their order. */
-function blockChords(lines: string[], exact: boolean): string[] {
+/** All chords of a block in order, so a repeated chorus with changed, reordered or added chords stays intact. */
+function blockChords(lines: string[]): string[] {
 	const out: string[] = [];
 	for (const l of lines) {
 		if (!isChordLine(l)) continue;
-		for (const t of trim(l).split(/\s+/u)) if ((exact ? /^\(?[A-H]/u : /^[A-H]/u).test(t) && (exact || !out.includes(t))) out.push(t);
+		for (const t of trim(l).split(/\s+/u)) if (/^\(?[A-H]/u.test(t)) out.push(t);
 	}
 	return out;
 }
@@ -188,13 +188,12 @@ type Words = [string[], string[], number];
 
 /**
  * Does block a repeat the earlier block b? A repeat may change a word, add /: :/ or a repeated line, or be part of
- * the chorus, but not end differently, change key or be a single reminding line: those a person writes on purpose.
- * exact: the text is copied word by word (a photo of a songbook, a recording), so a changed word or other
- * chords are another text.
+ * the chorus, but never when it carries chords that differ from b (a key change, reordered chords or added chords
+ * at the end of the song stay with their full text and chords).
+ * exact: the text is copied word by word (a photo of a songbook, a recording), so a changed word is another text.
  */
 function blockRepeats([wa, ca, na]: Words, [wb, cb]: Words, exact: boolean): boolean {
-	if (ca.length && cb.length && ca.some((c) => !cb.includes(c))) return false;
-	if (exact && ca.length && ca.join(' ') !== cb.join(' ')) return false;
+	if (ca.length && (!cb.length || ca.join(' ') !== cb.join(' '))) return false;
 	if (wa.length === wb.length && wa.every((w, i) => w === wb[i])) return true;
 	if (wa.length < 4 || wb.length < 4) return false;
 	const pairs = (w: string[]) => [...new Set(w.slice(0, -1).map((x, i) => x + ' ' + w[i + 1]))];
@@ -313,7 +312,7 @@ function formatOnce(content: string, exact: boolean): string {
 	const refNums = new Set<number>();
 	parsed.forEach((p, i) => {
 		p.lyric = p.sig !== '' && p.type !== 'bridge' && p.type !== 'interlude';
-		p.words = p.lyric ? [blockWords(p.lines), blockChords(p.lines, exact), p.lyricLines] : [[], [], 0];
+		p.words = p.lyric ? [blockWords(p.lines), blockChords(p.lines), p.lyricLines] : [[], [], 0];
 		const ref = /^(\d+)\.?$/.exec(p.markerRaw);
 		if (p.type === 'verse' && p.sig === '' && ref) refNums.add(Number(ref[1]));
 		if (!p.lyric) return;

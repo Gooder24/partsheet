@@ -84,6 +84,7 @@ function narrowed(q: string, f: Filter, viewer: Viewer) {
 	const where: string[] = [seenBy(viewer)];
 	const params: string[] = [];
 	if (terms.length) { where.push('songs_fts MATCH ?'); params.push(matchOf(terms)); }
+	if (f.category) { where.push('s.category_id IN (SELECT id FROM categories WHERE name = ?)'); params.push(f.category); }
 	if (f.tag) { where.push('s.id IN (SELECT st.song_id FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE t.name = ?)'); params.push(f.tag); }
 	if (f.difficulty) { where.push('s.difficulty = ?'); params.push(f.difficulty); }
 	if (f.instrument) {

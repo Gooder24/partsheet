@@ -30,6 +30,7 @@ const db = path.join(dir, 'features.sqlite');
 const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db.mjs'), db], { stdio: 'inherit' });
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
+d.exec("INSERT OR IGNORE INTO categories (id, name) VALUES (8, 'Duchovné'), (9, 'Ľudovky')");
 d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07'), ('druhy', 'Druhý človek', '', '2026-12-17')");
 // kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video)
 {

@@ -15,11 +15,11 @@ export function matchedLine(lyrics: string, terms: string[]): Segment[] | null {
 	return line.split(/(\s+)/).map((t) => ({ t, hit: /\S/.test(t) && terms.some((term) => fold(t).replace(/[^\p{L}\p{N}]/gu, '').startsWith(term)) }));
 }
 
-/** What the library is narrowed to besides the search words: one tag, one difficulty, one instrument, one tempo band. */
-export type Filter = { tag: string; difficulty: string; instrument: string; tempo: string };
-export const NO_FILTER: Filter = { tag: '', difficulty: '', instrument: '', tempo: '' };
+/** What the library is narrowed to besides the search words: one category, tag, difficulty, instrument, tempo band. */
+export type Filter = { category?: string; tag: string; difficulty: string; instrument: string; tempo: string };
+export const NO_FILTER: Filter = { category: '', tag: '', difficulty: '', instrument: '', tempo: '' };
 export const filterOf = (p: URLSearchParams): Filter => ({
-	tag: p.get('tag') ?? '', difficulty: p.get('obtiaznost') ?? '', instrument: p.get('nastroj') ?? '', tempo: p.get('tempo') ?? ''
+	category: p.get('kategoria') ?? '', tag: p.get('tag') ?? '', difficulty: p.get('obtiaznost') ?? '', instrument: p.get('nastroj') ?? '', tempo: p.get('tempo') ?? ''
 });
 
 type Indexed = SearchIndex['songs'][number];
@@ -40,6 +40,7 @@ export function searchOffline(index: SearchIndex, url: URL): LibraryPage {
 	const terms = termsOf(q);
 	const found = index.songs.filter((s) =>
 		terms.every((t) => words(s).some((w) => w.startsWith(t)))
+		&& (!filter.category || s.category === filter.category)
 		&& (!filter.tag || s.tags.some((t) => t.name === filter.tag))
 		&& (!filter.difficulty || s.difficulty === filter.difficulty)
 		&& (!filter.instrument || s.instruments.includes(filter.instrument))

@@ -33,7 +33,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const user = locals.user;
 	const form = await request.formData();
 	const input = inputOf(form);
-	const opt = { private: form.get('private') === 'on', youtube: form.get('youtube') === 'on' };
+	const category = String(form.get('category') ?? '').trim() || undefined;
+	const source = String(form.get('source') ?? '').trim() || undefined;
+	const opt = { private: form.get('private') === 'on', youtube: form.get('youtube') === 'on', category, source };
 
 	const enc = new TextEncoder();
 	let open = true;

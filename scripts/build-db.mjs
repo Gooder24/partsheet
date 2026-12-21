@@ -62,6 +62,8 @@ export function buildDatabase(T, out) {
     }
     return tagId.get(n);
   };
+  // seed every grouped tag so import and editor know them even before a public song carries them
+  for (const g of GROUPS) for (const t of g.tags) tagFor(t);
   const instrId = new Map(rows('instruments').map((i) => [i.name.toLowerCase(), i.id]));
   const DIFF = new Set(['easy', 'normal', 'hard']);
 

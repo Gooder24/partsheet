@@ -17,7 +17,7 @@
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
 	// one value per filter; choosing the chosen one again takes it off
-	const PARAM = { tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj', tempo: 'tempo' } as const;
+	const PARAM = { category: 'kategoria', tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj', tempo: 'tempo' } as const;
 	const WORD = { easy: 'ľahká', normal: 'stredná', hard: 'ťažká' } as const;
 	function link(key: keyof Filter, value: string) {
 		const p = new URLSearchParams();
@@ -33,6 +33,7 @@
 	const instrument = (name: string) => INSTRUMENTS[name as InstrumentName];
 	const chosen = $derived(
 		[
+			data.filter.category && { key: 'category' as const, value: data.filter.category, label: data.filter.category },
 			data.filter.tag && { key: 'tag' as const, value: data.filter.tag, label: data.filter.tag },
 			data.filter.difficulty && { key: 'difficulty' as const, value: data.filter.difficulty, label: WORD[data.filter.difficulty as keyof typeof WORD] ?? data.filter.difficulty },
 			data.filter.instrument && { key: 'instrument' as const, value: data.filter.instrument, label: instrument(data.filter.instrument)?.[0] ?? data.filter.instrument },
@@ -48,8 +49,12 @@
 	<aside class="lists">
 		<h2>Knižnica</h2>
 		<p class="when">hľadá sa v názvoch, interpretoch aj v textoch, bez ohľadu na diakritiku</p>
-		<ul class="list flat">
-			{#each data.categories as c}<li><span class="t">{c.name}</span><span class="c">{c.n}</span></li>{/each}
+		<ul class="list flat cats">
+			{#each data.categories as c}
+				<li aria-current={data.filter.category === c.name || undefined}>
+					<a href={link('category', c.name)}><span class="t">{c.name}</span></a><span class="c">{c.n}</span>
+				</li>
+			{/each}
 		</ul>
 		<section class="facet">
 			<h3>Obtiažnosť</h3>

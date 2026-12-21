@@ -169,10 +169,11 @@ const songs = [...live, ...extra].map((s) => {
   // a song from the live site takes what the site does not show from the dump; the others carry it themselves
   const old = fromLive.has(s) ? fromDump.get(id) : s;
   const tags = [s.tags, s.difficulty].filter(Boolean).join(',');
-  const hash = crypto.createHash('sha1').update(JSON.stringify([s.title, s.artist, s.content, tags, s.capo, s.instruments])).digest('hex');
+  const given = localById.get(id);
+  const cat = given?.category ?? s.category ?? category.id;
+  const hash = crypto.createHash('sha1').update(JSON.stringify([s.title, s.artist, s.content, tags, s.capo, s.instruments, cat])).digest('hex');
   const seen = state[id];
   // dates written in local-songs.json win over the remembered ones
-  const given = localById.get(id);
   const modified = given?.modified_date ?? (!seen ? (old?.modified_date ?? old?.create_date ?? now) : seen.hash === hash ? seen.modified : now);
   state[id] = { hash, modified, created: given?.create_date ?? seen?.created ?? old?.create_date ?? now };
   if (s.owner?.username && !known.has(s.owner.username)) {
@@ -181,7 +182,7 @@ const songs = [...live, ...extra].map((s) => {
   }
   return {
     id, title: s.title, artist: s.artist, content: s.content, capo: s.capo, capo_alt: s.capo_alt, owner: s.owner?.username ?? null,
-    tags, instruments: s.instruments, category: category.id, is_public: given && 'is_public' in given ? given.is_public : 1, is_fixed: (s.fixed ?? !unfinished.has(id)) ? 1 : 0,
+    tags, instruments: s.instruments, category: cat, is_public: given && 'is_public' in given ? given.is_public : 1, is_fixed: (s.fixed ?? !unfinished.has(id)) ? 1 : 0,
     // what Partsheet's editor set in local-songs.json wins over the dump here too
     is_nsfw: given && 'is_nsfw' in given ? given.is_nsfw : (old?.is_nsfw ?? 0),
     youtube_link: given && 'youtube_link' in given ? given.youtube_link : (old?.youtube_link ?? null), views: s.views ?? visible.get(id), create_date: state[id].created, modified_date: state[id].modified

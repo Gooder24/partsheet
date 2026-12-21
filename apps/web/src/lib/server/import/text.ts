@@ -104,6 +104,11 @@ export function tokens(s: string): string[] {
 	return [...new Set(ascii.replace(/[^a-z0-9]+/g, ' ').split(' ').filter((t) => t.length >= 2))];
 }
 
+/** Normalized title preserving digits and single-letter initials ("Rock and roll 2", "S.O.S."). */
+export function titleKey(s: string): string {
+	return s.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 const CAPO_MAX = 12;
 const CAPO_CORE = '(?:capo|kapod[aá]ster)\\s+(?:na\\s+)?([ivxlcdm]+|\\d+)\\.?\\s*(?:pra[žz](?:ec|ci|cu))?\\.?';
 const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
@@ -293,14 +298,14 @@ export function extractUploadMeta(chunk: string, knownTags: string[] = []): { ti
 	return { title: trim(title), artist: trim(artist), body };
 }
 
-export type Fields = { tags: string[]; artist: string; youtube: string; abc: string };
+export type Fields = { tags: string[]; artist: string; youtube: string; abc: string; category: string; source: string };
 
 /**
- * Takes out of one song the lines the import reads as fields: "Tagy: a, b", "Interpret: …", "YouTube: <link>" and
- * notes in ABC, from a line "X:" (or "Noty:" above it) to the first blank line, as an ABC tune ends.
+ * Takes out of one song the lines the import reads as fields: "Tagy: a, b", "Interpret: …", "Kategória: …",
+ * "Zdroj: …", "YouTube: <link>" and notes in ABC, from a line "X:" (or "Noty:" above it) to the first blank line.
  */
 export function takeFields(chunk: string): [Fields, string] {
-	const f: Fields = { tags: [], artist: '', youtube: '', abc: '' };
+	const f: Fields = { tags: [], artist: '', youtube: '', abc: '', category: '', source: '' };
 	const out: string[] = [];
 	const lines = chunk.split('\n');
 	for (let i = 0; i < lines.length; i++) {
@@ -308,6 +313,8 @@ export function takeFields(chunk: string): [Fields, string] {
 		let m: RegExpExecArray | null;
 		if ((m = /^(?:tagy|tags|štítky)\s*:\s*(.*)$/iu.exec(t))) f.tags.push(...m[1]!.split(/[,;]/).map(trim).filter((x) => x !== ''));
 		else if ((m = /^interpret\s*:\s*(.+)$/iu.exec(t))) f.artist ||= trim(m[1]!);
+		else if ((m = /^(?:kateg[oó]ria|category)\s*:\s*(.+)$/iu.exec(t))) f.category ||= trim(m[1]!);
+		else if ((m = /^(?:zdroj|source)\s*:\s*(.+)$/iu.exec(t))) f.source ||= trim(m[1]!);
 		else if ((m = /^(?:youtube|video)\s*:\s*(\S+)$/iu.exec(t))) f.youtube ||= m[1]!;
 		else if (/^X:\s*\d*$/.test(t) || (/^(?:noty|notes)\s*:?$/iu.test(t) && /^X:/.test(trim(lines[i + 1] ?? '')))) {
 			if (!t.startsWith('X:')) i++;

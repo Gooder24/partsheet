@@ -25,7 +25,12 @@
 	// E0 shows the song plainly so the mode switch can be tried on it; the real Akordy page is E1, Texty E2
 	let { data, params }: PageProps = $props();
 	const s = $derived(data.song);
-	const stanzas = $derived(s.lyrics.split(/\n{2,}/));
+	const altSources = $derived(data.sources.filter((src) => src.content.trim() !== s.content.trim()));
+	// always open the user's primary working version first; book sources are one click away
+	let pickedSource = $derived.by(() => (s.id, ''));
+	const shownSource = $derived(altSources.find((src) => src.source === pickedSource) ?? null);
+	const baseContent = $derived(shownSource ? shownSource.content : s.content);
+	const stanzas = $derived((shownSource ? shownSource.content.split('\n').filter((l) => !isChordLine(l)).join('\n') : s.lyrics).split(/\n{2,}/));
 	const chords = $derived(params.mode === 'chords');
 
 	// the list the song was opened from; without one, the whole library
@@ -49,11 +54,11 @@
 	// until another one opens
 	const book = $derived(inList ? list?.book : undefined);
 	const bookKey = $derived(book ? (list?.songs.find((x) => x.id === s.id)?.key ?? null) : null);
-	const bookSteps = $derived(bookKey ? stepsTo(s.content, bookKey) : null);
+	const bookSteps = $derived(bookKey ? stepsTo(baseContent, bookKey) : null);
 	let moved = $derived.by(() => (s.id, 0));
 	const steps = $derived(bookSteps === null ? (prefs.transpose[s.id] ?? 0) : normalSteps(bookSteps + moved));
-	const content = $derived(steps ? transposeContent(s.content, steps) : s.content);
-	const key = $derived(keyOf(s.content, steps));
+	const content = $derived(steps ? transposeContent(baseContent, steps) : baseContent);
+	const key = $derived(keyOf(baseContent, steps));
 	const setSteps = (to: number) => (bookSteps === null ? setTranspose(s.id, to) : (moved = normalSteps(to - bookSteps)));
 	const shift = (by: number) => setSteps(steps + by);
 	// the songbook's owner keeps the key shown now as the songbook's key; the list in this tab may come from before a
@@ -205,6 +210,22 @@
 					{/if}
 				</div>
 			{/if}
+			{#if altSources.length && (chords || params.mode === 'lyrics')}
+				<div class="src-bar">
+					<div class="seg src-tabs" role="tablist" aria-label="Verzia piesne">
+						<button type="button" role="tab" aria-selected={!shownSource} onclick={() => (pickedSource = '')}>Naša verzia</button>
+						{#each altSources as src}
+							<button type="button" role="tab" aria-selected={pickedSource === src.source} onclick={() => (pickedSource = src.source)}>Zdroj: {src.source}</button>
+						{/each}
+					</div>
+					{#if shownSource}
+						<p class="src-note">
+							Originál zo zdroja <b>{shownSource.source}</b>{#if shownSource.artist}, {shownSource.artist}{/if}{#if shownSource.capo}, capo {shownSource.capo}{/if}.
+							{#if data.editable} <a class="lnk" href="/chords/song/{s.id}/upravit">Porovnať v editore</a>{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
 			{#if chords}
 				<div class="fitbox" bind:clientWidth={boxWidth}>
 					<pre style="font-size:{chordPx}px">{#each sheetLines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
@@ -230,7 +251,8 @@
 		<h2>O piesni</h2>
 		<dl>
 			<div><dt>Interpret</dt><dd>{s.artist ?? 'bez interpreta'}</dd></div>
-			{#if s.category}<div><dt>Kategória</dt><dd>{s.category}</dd></div>{/if}
+			{#if s.category}<div><dt>Kategória</dt><dd><a class="lnk" href="/{params.mode}?kategoria={encodeURIComponent(s.category)}">{s.category}</a></dd></div>{/if}
+			{#if data.sources.length}<div><dt>Zdroj z knihy</dt><dd>{data.sources.map((x) => x.source).join('; ')}</dd></div>{/if}
 			{#if s.tempo}<div><dt>Tempo</dt><dd><a class="lnk" href="/{params.mode}?tempo={tempoBand(s.tempo).id}" title="Piesne s takým tempom">{tempoBand(s.tempo).label}</a>, <span class="num">{s.tempo}</span> úderov za minútu</dd></div>{/if}
 			{#if s.difficulty}<div><dt>Obtiažnosť</dt><dd><Difficulty level={s.difficulty} label /></dd></div>{/if}
 			{#if instruments.length}

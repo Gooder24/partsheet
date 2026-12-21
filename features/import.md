@@ -19,9 +19,11 @@ Prihlásený v Akordoch klikne **Importovať** vedľa „Nová pieseň“.
 - Klik na uloženú pieseň otvorí ju: akordy stoja nad textom, vpravo pri Viditeľnosti „na kontrolu, vidí ju každý“.
 - Pieseň, ktorá už v spevníku je, sa druhý raz neuloží: „Už je v spevníku“. Keď je v spevníku bez akordov a import ich
   má, dostane akordy: „Doplnené akordy, na kontrolu“ (len od toho, kto ju pridal, alebo od správcu).
-- **Text s údajmi:** pieseň s riadkami `Interpret:`, `Autor:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,
-  ktorý nemá) a `Predohra: G C D G` sa uloží s interpretom a tagom; pri vymyslenom tagu vidí „tagy, ktoré Partsheet nemá,
+- **Text s údajmi:** pieseň s riadkami `Interpret:`, `Autor:`, `Kategória:`, `Zdroj:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,
+  ktorý nemá) a `Predohra: G C D G` sa uloží s interpretom, kategóriou (napr. `Ľudovky` – viditeľnou aj vo filtri knižnice) a tagom; pri vymyslenom tagu vidí „tagy, ktoré Partsheet nemá,
   vynechané“. V piesni stojí „Autor: …“ a „Predohra“ nad akordmi predohry.
+- **Rôzne piesne s rovnakým názvom a verzia zo zdroja:** dve rôzne piesne s rovnakým alebo očíslovaným názvom sa uložia ako samostatné piesne. Keď import so zdrojom (`Zdroj:` alebo pole Zdroj) narazí na pieseň, ktorá už v spevníku je s akordmi, pôvodná verzia ostane prvá a funkčná, ale pri piesni pribudne prepínač na verziu zo zdroja (aj v editore).
+- **Refrény so zmenenými akordmi:** pri opakovanom refréne, kde sa menia akordy alebo poradie akordov, import refrén neskráti na `®`, ale nechá celý text aj s akordmi.
 - Noty v zápise ABC (od `X:` po prázdny riadok) sa k piesni uložia len vtedy, keď sedia všetky takty; inak import povie,
   ktoré takty nesedia. Editor nôt píše to isté nad osnovou („Nesedia takty: takt 2 má 5/4 namiesto 4/4“).
 - Video z YouTube sa uloží len vtedy, keď má v názve názov piesne a v názve alebo kanáli interpreta; inak „bez videa“.

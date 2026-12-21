@@ -8,6 +8,7 @@ import { ownerOf } from '#lib/server/edit.ts';
 import { videoId, waiting } from '#lib/server/kontrola.ts';
 import { keyOf, normalSteps } from '#lib/key.ts';
 import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
+import { sourcesOf } from '#lib/server/songSources.ts';
 import { zaradeniePiesne } from '#lib/server/zaradenie.ts';
 import { kamSaHodi } from '#lib/program/typy.ts';
 import { defaultPart } from '#lib/notes/parts.ts';
@@ -32,7 +33,7 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	// "list" keeps the song's own copy, the one the phone downloaded for everyone
 	if (s.public && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': 'list' });
 	const kam = zaradeniePiesne(s.id, locals.user);
-	return { song: s, hodiSa: kam && { na: kamSaHodi(kam), potvrdene: kam.potvrdene }, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable, signedIn: !!locals.user, list: walked, around };
+	return { song: s, sources: sourcesOf(s.id), hodiSa: kam && { na: kamSaHodi(kam), potvrdene: kam.potvrdene }, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable, signedIn: !!locals.user, list: walked, around };
 };
 
 export const actions: Actions = {

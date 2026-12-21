@@ -14,19 +14,20 @@
 	import { isChordLine } from '@partsheet/engine';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
-	import Lock from '~icons/iconoven/lock';
+	import type { BookSource } from '#lib/server/songSources.ts';
 
-	type Choices = { instruments: string[]; tags: { name: string; color: string | null }[] };
+	type Choices = { instruments: string[]; tags: { name: string; color: string | null }[]; categories?: string[] };
 	// `actions`: more buttons next to Uložiť, inside the form (kontrola's „Overené – ďalšia“); `deletable`: the song was
 	// made in Partsheet, so its page offers „Vymazať pieseň“ (the form's action gets vymazat=on)
-	let { song, choices, category = 'Duchovné', error = null, cancel, actions, deletable = false }:
-		{ song: EditedSong; choices: Choices; category?: string | null; error?: string | null; cancel: string; actions?: Snippet; deletable?: boolean } = $props();
+	let { song, choices, category = 'Duchovné', sources = [], error = null, cancel, actions, deletable = false }:
+		{ song: EditedSong; choices: Choices; category?: string | null; sources?: BookSource[]; error?: string | null; cancel: string; actions?: Snippet; deletable?: boolean } = $props();
 
 	// what is typed, kept when the server sends the form back with an error
 	const start = untrack(() => song);
 	let title = $state(start.title);
 	let noArtist = $state(!start.artist);
 	let artist = $state(start.artist ?? '');
+	let pickedCategory = $state(untrack(() => category) ?? 'Duchovné');
 	let content = $state(start.content);
 	let visibility = $state(start.visibility);
 	let difficulty = $state(start.difficulty);
@@ -83,11 +84,16 @@
 				<input name="artist" bind:value={artist} maxlength="200" autocomplete="off" aria-label="Interpret" />
 			{/if}
 		</div>
-		<div class="f">
-			<span>Kategória*</span>
-			<span class="locked">{category ?? 'bez kategórie'}<Lock width="18" height="18" aria-hidden="true" /></span>
-			<small class="help">*Partsheet má zatiaľ len jednu kategóriu, synchronizácia s main inú nepozná.</small>
-		</div>
+		<label class="f">
+			<span>Kategória</span>
+			{#if choices.categories?.length}
+				<select name="category" bind:value={pickedCategory}>
+					{#each choices.categories as c}<option value={c}>{c}</option>{/each}
+				</select>
+			{:else}
+				<input name="category" bind:value={pickedCategory} readonly />
+			{/if}
+		</label>
 		<div class="f">
 			<span>Obtiažnosť</span>
 			<div class="seg dseg" role="radiogroup" aria-label="Obtiažnosť" tabindex="-1"
@@ -154,6 +160,16 @@
 			<textarea name="content" bind:value={content} required spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" rows="24" aria-label="Text s akordmi"></textarea>
 		</div>
 		<p class="when">Akordy píš do riadku nad slovo, na ktoré patria, v slovenskej notácii: H je anglické B, B je B♭. Refrén ®:, opakovanie /: … :/.</p>
+		{#each sources as src}
+			<details class="src-ref">
+				<summary>Zdroj z knihy: {src.source}{#if src.capo} (capo {src.capo}){/if}</summary>
+				<p class="src-meta">
+					{#if src.artist}Interpret v knihe: {src.artist}. {/if}
+					<button type="button" class="btn sm" onclick={() => { content = src.content; capo = src.capo; }}>Prevziať text a akordy zo zdroja</button>
+				</p>
+				<pre>{#each src.content.split('\n') as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+			</details>
+		{/each}
 	</div>
 	<section class="look" aria-label="Náhľad">
 		<span class="f"><span>Náhľad</span></span>

@@ -3,6 +3,7 @@ import { canEdit } from '#lib/server/auth.ts';
 import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
 import { checked, nextAfter, queue, videoId, waiting } from '#lib/server/kontrola.ts';
 import { song } from '#lib/server/songs.ts';
+import { sourcesOf } from '#lib/server/songSources.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function allowed(locals: App.Locals, url: URL, id: number) {
@@ -19,7 +20,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const user = allowed(locals, url, s.id);
 	const order = queue(user);
 	return {
-		id: s.id, category: s.category, choices: editChoices(), deletable: ownSong(s.id), video: videoId(s.youtube), youtube: s.youtube,
+		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id), video: videoId(s.youtube), youtube: s.youtube,
 		waiting: waiting(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
