@@ -153,4 +153,22 @@ describe('a text import', () => {
 		const srcs = JSON.parse(fs.readFileSync(path.join(dir, 'song-sources.json'), 'utf8'));
 		expect(srcs['50']).toMatchObject([{ source: 'Godzone spevník (Chvály), s. 65', artist: 'Jana Zubajová', capo: 2, content: expect.stringContaining('A        E') }]);
 	});
+
+	it('matches an existing song even when stored lyrics contain zero-width joiners', async () => {
+		const d = new DatabaseSync(file);
+		d.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics)
+			VALUES (637, 'Ješua', 'John Wilds', 1, 2, 1, 0, '2026-01-01', '2026-01-01', ?, ?)`).run(
+			'Am          F\nMôj milo\u200dvaný najkrajší z tisícov\nC          G\nJešua a a a a',
+			'Môj milo\u200dvaný najkrajší z tisícov\nJešua a a a a'
+		);
+		d.close();
+		const evs = await run(anna, {
+			mode: 'text',
+			text: '# Ješua\nInterpret: Bdúr\nZdroj: Godzone spevník (Chvály), s. 26\n\nF          G\nMôj milovaný najkrajší z tisícov\nAm         Em\nJešua a a a a'
+		}, quiet);
+		expect(evs).toContainEqual({ status: 'source', id: 637, title: 'Ješua', source: 'Godzone spevník (Chvály), s. 26' });
+		expect(query("SELECT id FROM songs WHERE title = 'Ješua'")).toEqual([{ id: 637 }]);
+		const srcs = JSON.parse(fs.readFileSync(path.join(dir, 'song-sources.json'), 'utf8'));
+		expect(srcs['637']).toMatchObject([{ source: 'Godzone spevník (Chvály), s. 26', artist: 'Bdúr' }]);
+	});
 });

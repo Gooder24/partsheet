@@ -117,13 +117,25 @@
 	const awakeSupported = canKeepAwake();
 
 	const onkeydown = (e: KeyboardEvent) => {
-		if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+		if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select, [role="tablist"]')) return;
 		if (e.key === 'ArrowLeft') go('prev');
 		else if (e.key === 'ArrowRight') go('next');
 		else if (chords && (e.key === '+' || e.key === '=')) shift(1);
 		else if (chords && e.key === '-') shift(-1);
 		else return;
 		e.preventDefault();
+	};
+
+	const onTabKey = (e: KeyboardEvent) => {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+		const keys = ['', ...altSources.map((x) => x.source)];
+		const at = Math.max(0, keys.indexOf(pickedSource));
+		const next = e.key === 'Home' ? 0 : e.key === 'End' ? keys.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
+		pickedSource = keys[next]!;
+		const tabs = (e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]');
+		tabs[next]?.focus();
+		e.preventDefault();
+		e.stopPropagation();
 	};
 </script>
 
@@ -212,7 +224,7 @@
 			{/if}
 			{#if altSources.length && (chords || params.mode === 'lyrics')}
 				<div class="src-bar">
-					<div class="seg src-tabs" role="tablist" aria-label="Verzia piesne">
+					<div class="seg src-tabs" role="tablist" aria-label="Verzia piesne" tabindex="-1" onkeydown={onTabKey}>
 						<button type="button" role="tab" aria-selected={!shownSource} onclick={() => (pickedSource = '')}>Naša verzia</button>
 						{#each altSources as src}
 							<button type="button" role="tab" aria-selected={pickedSource === src.source} onclick={() => (pickedSource = src.source)}>Zdroj: {src.source}</button>

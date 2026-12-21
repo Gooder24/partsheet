@@ -131,10 +131,13 @@ try {
 	await p.getByText('Pridaný zdroj (Godzone spevník, s. 12): Pod Tvojím krídlom').waitFor();
 	await p.getByRole('link', { name: 'Pod Tvojím krídlom' }).click();
 	await p.waitForURL('**/song/**');
-	// primary version stays first
+	// primary version stays first; ArrowRight on the tablist switches tabs instead of leaving the song
+	const songUrl = p.url();
 	ok(/Em\s+C\s*\n\s*Pod Tvojím krídlom skrytý/.test(await p.locator('article.sheet').innerText()), 'pôvodná verzia neostala prvá');
-	await p.getByRole('tab', { name: /Zdroj: Godzone spevník/ }).click();
-	ok(/F#m\s+D\s*\n\s*Pod Tvojím krídlom skrytý/.test(await p.locator('article.sheet').innerText()), 'prepnutie na zdroj z knihy neukázalo akordy zo zdroja');
+	await p.getByRole('tab', { name: 'Naša verzia' }).focus();
+	await p.keyboard.press('ArrowRight');
+	ok(p.url() === songUrl, `šípka na záložke verzie opustila pieseň (${p.url()})`);
+	ok(/F#m\s+D\s*\n\s*Pod Tvojím krídlom skrytý/.test(await p.locator('article.sheet').innerText()), 'prepnutie šípkou na zdroj z knihy neukázalo akordy zo zdroja');
 	await p.screenshot({ path: path.join(out, 'import-zdroj.png') });
 	// category Ľudovky filter works in library
 	await p.goto(`${base}/chords`);

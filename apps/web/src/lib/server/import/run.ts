@@ -37,7 +37,8 @@ type Draft = {
 };
 
 const YOUTUBE = /^https:\/\/(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}/;
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+// strip zero-width joiners/spaces and soft hyphens before splitting words (some live songs have \u200d inside words)
+const fold = (s: string) => s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const authorOf = (text: string) => fold(/^autor\s*:\s*(.+)$/im.exec(text)?.[1] ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
 const lyricWords = (lyrics: string) =>
 	fold(lyrics.split('\n').filter((l) => !/^(autor|hudba|text)\s*:/i.test(l.trim())).join(' '))

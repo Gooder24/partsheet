@@ -11,6 +11,6 @@
 <Header mode={params.mode} />
 <main class="edit">
 	<h2>Nová pieseň</h2>
-	<p class="when">Pieseň bude hneď v Partsheete, v kategórii Duchovné. Na spevnik.mustangy.sk sa neprenesie.</p>
+	<p class="when">Pieseň bude hneď v Partsheete vo vybranej kategórii. Na spevnik.mustangy.sk sa neprenesie.</p>
 	<SongEditor song={NEW_SONG} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}" />
 </main>
