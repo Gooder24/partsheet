@@ -21,6 +21,10 @@ test('the playlist and the research give the same keys, so what people did survi
 test('a disputed song of the research stays disputed also when it is in the plan, and its note is cleaned', () => {
   const [p] = zFeedu({ items: [{ key: 'k', title: 'T', artists: ['A'], spotifyId: ID(1), suggestedStatus: 'edge', note: 'Rap. Z poznámky v Keep.' }] }, [{ spotifyId: ID(1) }]);
   assert.deepEqual([p.zaklad, p.poznamka], ['edge', 'Rap.']);
+  const poznamka = (note) => zFeedu({ items: [{ key: 'k', title: 'T', artists: [], note }] }, [])[0].poznamka;
+  assert.equal(poznamka('rap (Empo); pôvodne bez zhody ISRC; zhoda názvu, interpreta a verzie, rovnaký album „Hlas (feat. B; C)“, rozdiel dĺžky 0.3 s'), 'Rap (Empo)');
+  assert.equal(poznamka('pôvodne bez zhody ISRC; na YouTube som nenašiel nahrávku s týmto názvom od tohto interpreta'), 'Na YouTube sa nahrávka nenašla');
+  assert.equal(poznamka('pôvodne odlišná dĺžka; najbližší kandidát https://youtu.be/aaaaaaaaaaa (X): rozdiel dĺžky 7 s'), null);
 });
 
 test('the plan is 16 different songs', () => assert.equal(new Set(plan.map((p) => p.spotifyId)).size, 16));
