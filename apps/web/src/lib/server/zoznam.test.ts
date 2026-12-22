@@ -104,6 +104,10 @@ describe('who sees what', () => {
 		expect(vsetky(null).celkom.spolu).toBe(7);
 		expect(vsetky(anna).celkom.spolu).toBe(8);
 		expect(z.pas(null)).toMatchObject({ ja: null, rebricek: [], clenovia: [] });
+		z.priradClena(boris, K(4), 'anna');
+		expect(z.detail(anna, K(4))!.clen).toBe('anna');
+		expect(z.detail(null, K(4))!.clen).toBeNull();
+		expect(JSON.stringify([z.detail(null, K(4)), vsetky(null)])).not.toContain('anna');
 	});
 });
 

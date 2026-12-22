@@ -80,7 +80,7 @@
 	<h2>Importovať piesne</h2>
 	<p class="when">Z textu, fotky spevníka, súboru, odkazu alebo nahrávky. Každá pieseň sa uloží na kontrolu: pozri ju v editore a až potom ju zverejni.</p>
 	{#if data.zoznam}
-		<p class="help zo-zoznamu">Zo zoznamu: <b>{data.zoznam.title}</b>{data.zoznam.artist ? ` – ${data.zoznam.artist}` : ''}. <a class="lnk" href="/zoznam?p={encodeURIComponent(data.zoznam.key)}">Späť na zoznam</a></p>
+		<p class="when">Zo zoznamu: <b>{data.zoznam.title}</b>{data.zoznam.artist ? ` – ${data.zoznam.artist}` : ''}. <a class="lnk" href="/zoznam?p={encodeURIComponent(data.zoznam.key)}">Späť na zoznam</a></p>
 		{#if data.zoznam.piesen}<p class="help">V spevníku už je: <a class="lnk" href="/{params.mode}/song/{data.zoznam.piesen}">otvoriť pieseň</a>.</p>
 		{:else if data.zoznam.skryta}<p class="help">Túto pieseň už niekto do spevníka pridal ako súkromnú a pripravuje ju. Nemusíš ju pridávať znova.</p>{/if}
 	{/if}
