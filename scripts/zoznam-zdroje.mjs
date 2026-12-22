@@ -3,8 +3,14 @@ import { klucInterpretov, klucNazvu, ytId } from '../apps/web/src/lib/zoznam.ts'
 
 const cisty = (s) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 
-// where a song was written down before is nobody's business on the page
-const poznamkaZFeedu = (n) => cisty(String(n ?? '').split(/(?<=[.;])\s+/).filter((v) => !/\bkeep\b/i.test(v)).join(' '));
+// where a song was written down before is nobody's business on the page, and how the research matched its video says
+// nothing to a singer
+const PRACOVNE = /^(pôvodne|zhoda názvu|najbližší kandidát|kandidát)[\s,]/i;
+const poznamkaZFeedu = (n) => {
+  const vety = String(n ?? '').split(/(?<=[.;])\s+(?![^„]*“)/).filter((v) => !/\bkeep\b/i.test(v) && !PRACOVNE.test(v)).join(' ').replace(/;$/, '')
+    .replace(/na YouTube som nenašiel nahrávku s týmto názvom od tohto interpreta/i, 'na YouTube sa nahrávka nenašla').replace(/skladby zo Spotify pozície (?=\d)/, 'piesne #');
+  return cisty(vety.charAt(0).toUpperCase() + vety.slice(1));
+};
 
 /** Partsheet, from the research: zoznam-feed.json, every row with its key. */
 export function zFeedu(feed, plan) {
