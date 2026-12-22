@@ -70,7 +70,7 @@ function naRiadok(r: Db, songs: Map<number, Song>, user: User | null): Riadok | 
 	const viditelna = s && vidi(user, s) ? s : null;
 	return {
 		key: r.key, pozicia: r.pozicia, title: r.title, artist: r.artist, trvanie: r.trvanie_ms, spotify: !!r.in_spotify || !!r.spotify_id, spotifyId: r.spotify_id, yt: r.yt_id,
-		stav: stavRiadku(r.stav, r.zaklad, viditelna), poznamka: r.poznamka || null, clen: r.clen,
+		stav: stavRiadku(r.stav, r.zaklad, viditelna), poznamka: r.poznamka || null, clen: user ? r.clen : null,
 		piesen: viditelna && { id: viditelna.id, upravi: canEdit(user, viditelna.owner_id), video: !!ytId(viditelna.youtube) }
 	};
 }
