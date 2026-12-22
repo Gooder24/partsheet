@@ -9,6 +9,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/server/zoznamDb.ts';
 
 const root = path.join(import.meta.dirname, '..');
 const web = path.join(root, 'apps', 'web');
@@ -119,6 +120,22 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		spolocenstva: [{ id: 1, meno: 'Zbor na skúšku', popis: '', clenovia: [{ id: tester, spravca: true }], pozvanka: 'skusobnapozvanka', vytvoril: tester, kedy: '2026-12-17 10:00:00' }],
 		miesta: [], spevniky: { 9902: { spolocenstvo: 1, miesto: null } }
 	}));
+}
+// zoznam.spec.ts: the catalogue beside the songbook, with a finished song, one druhy may check (its video is set), a disputed
+// one, one in the plan and enough others for a second page
+{
+	const druhy = (d.prepare("SELECT id FROM users WHERE username = 'druhy'").get() as { id: number }).id;
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
+		VALUES (990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', ?, 1, 1, 'https://www.youtube.com/watch?v=zoznam00002', '2026-12-22', '2026-12-22', '1. Čaká na kontrolu', 'Čaká na kontrolu', 0)`).run(druhy);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', 'Čaká na kontrolu');
+	const riadok = (n: number, title: string, o: object = {}) => ({ key: `sp:zoznam${n}:${n}`, pozicia: n, title, artist: 'Zbor zo zoznamu', spotifyId: `zoznam${n}`, inSpotify: true, ...o });
+	const z = otvorZoznam(path.join(dir, 'zoznam.sqlite'));
+	naplnKatalog(z, [
+		riadok(1, 'Ruty šuty', { piesen: 84, ytId: 'zoznam00001' }), riadok(2, 'Čaká na kontrolu', { ytId: 'zoznam00002' }), riadok(3, 'Rapová modlitba', { zaklad: 'edge', poznamka: 'Rap, akordy nemajú zmysel.' }),
+		riadok(4, 'Pieseň z plánu', { zaklad: 'plan', ytId: 'zoznam00004' }), riadok(5, 'Bez nahrávky'), riadok(6, 'Len na YouTube', { key: 'yt:zoznam00006', pozicia: null, spotifyId: null, inSpotify: false, ytId: 'zoznam00006' }),
+		...Array.from({ length: 60 }, (_, i) => riadok(i + 10, `Ďalšia pieseň ${i + 1}`))
+	], d.prepare('SELECT id, title, artist, youtube FROM songs').all() as Piesen[]);
+	z.close();
 }
 d.close();
 // sessions for tester and for another person, signed with this database's secret as lib/server/auth.ts signs one

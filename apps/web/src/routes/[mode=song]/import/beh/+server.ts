@@ -3,6 +3,7 @@
 import { error } from '@sveltejs/kit';
 import { MAX_PHOTOS } from '#lib/photo.ts';
 import { runImport, type ImportEvent, type ImportInput } from '#lib/server/import/run.ts';
+import { vyberZisky, zaradPiesen } from '#lib/server/zoznam.ts';
 import type { RequestHandler } from './$types';
 
 function inputOf(form: FormData): ImportInput | string {
@@ -35,6 +36,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const input = inputOf(form);
 	const category = String(form.get('category') ?? '').trim() || undefined;
 	const source = String(form.get('source') ?? '').trim() || undefined;
+	let zoznam = String(form.get('zoznam') ?? '');
 	const opt = { private: form.get('private') === 'on', youtube: form.get('youtube') === 'on', category, source };
 
 	const enc = new TextEncoder();
@@ -47,7 +49,15 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 			void (async () => {
 				try {
 					if (typeof input === 'string') send({ status: 'error', error: input }), send({ status: 'complete', saved: 0 });
-					else for await (const e of runImport(user, input, opt)) send(e);
+					else for await (const e of runImport(user, input, opt)) {
+						// opened from a row of /zoznam: the first song that comes out of it is that row's song
+						if (zoznam && (e.status === 'saved' || e.status === 'updated' || e.status === 'duplicate' || e.status === 'source')) {
+							zaradPiesen(user, zoznam, e.id, e.status === 'saved');
+							zoznam = '';
+						}
+						if (e.status === 'complete') for (const z of vyberZisky(user.username)) send({ status: 'info', label: `+${z.body} XP · ${z.popis}` });
+						send(e);
+					}
 				} catch (e) {
 					send({ status: 'error', error: `Import spadol: ${e instanceof Error ? e.message : String(e)}` });
 					send({ status: 'complete', saved: 0 });

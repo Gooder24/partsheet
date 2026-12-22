@@ -44,4 +44,4 @@ jobs:
       # the one for partsheet.dvoriste.xyz turns down every form posted from 127.0.0.1 (CSRF)
       - name: Features in a browser
         if: runner.environment != 'github-hosted'
-        run: node features/run.ts offline && env -u ORIGIN pnpm build && node features/run.ts import kontrola mazanie premietanie program spolocenstva
+        run: node features/run.ts offline && env -u ORIGIN pnpm build && node features/run.ts import kontrola mazanie premietanie program spolocenstva zoznam

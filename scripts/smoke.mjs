@@ -51,6 +51,10 @@ const checks = {
   'a song page shows the song': async () => assert.match(await page('/chords/song/84'), /Ruty šuty/),
   'a missing song is a 404': () => page('/chords/song/999', 404),
   'Spevníky lists the songbooks': async () => assert.match(await page('/manager'), /Tábor 2026/),
+  'Zoznam opens for a visitor, also with filters and before its first sync': async () => {
+    assert.match(await page('/zoznam'), /Prihlás sa/);
+    assert.match(await page('/zoznam?q=nic&stav=plan&playlist=oba&strana=9'), /aria-current/);
+  },
   'plain http behind the proxy is sent to https': async () => {
     const r = await get('/chords', { 'x-forwarded-proto': 'http' });
     assert.equal(r.status, 301);

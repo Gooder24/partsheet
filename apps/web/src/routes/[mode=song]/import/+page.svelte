@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Header from '#lib/components/Header.svelte';
+	import { untrack } from 'svelte';
 	import { CHECKED, type ImportSite, PASTE_ONLY, SITES } from '#lib/importSites.ts';
 	import { MAX_PHOTOS, shrinkPhoto } from '#lib/photo.ts';
 	import type { ImportEvent } from '#lib/server/import/run.ts';
@@ -14,7 +15,9 @@
 	const checked = CHECKED.split('-').reverse().map(Number).join('. ');
 
 	const TABS = [['text', 'Text'], ['photo', 'Fotka'], ['file', 'Súbor'], ['link', 'Odkaz']] as const;
-	let mode = $state<(typeof TABS)[number][0]>('text');
+	// from a row of /zoznam: its video in Odkaz, or its title and artist to write the words under in Text
+	let mode = $state<(typeof TABS)[number][0]>(untrack(() => (data.odkaz ? 'link' : 'text')));
+	const text = $derived(data.zoznam && !data.odkaz ? `# ${data.zoznam.title}\nInterpret: ${data.zoznam.artist}\n\n` : '');
 	let running = $state(false);
 	let now = $state('');
 	let log = $state<ImportEvent[]>([]);
@@ -76,7 +79,13 @@
 <main class="edit import">
 	<h2>Importovať piesne</h2>
 	<p class="when">Z textu, fotky spevníka, súboru, odkazu alebo nahrávky. Každá pieseň sa uloží na kontrolu: pozri ju v editore a až potom ju zverejni.</p>
+	{#if data.zoznam}
+		<p class="help zo-zoznamu">Zo zoznamu: <b>{data.zoznam.title}</b>{data.zoznam.artist ? ` – ${data.zoznam.artist}` : ''}. <a class="lnk" href="/zoznam?p={encodeURIComponent(data.zoznam.key)}">Späť na zoznam</a></p>
+		{#if data.zoznam.piesen}<p class="help">V spevníku už je: <a class="lnk" href="/{params.mode}/song/{data.zoznam.piesen}">otvoriť pieseň</a>.</p>
+		{:else if data.zoznam.skryta}<p class="help">Túto pieseň už niekto do spevníka pridal ako súkromnú a pripravuje ju. Nemusíš ju pridávať znova.</p>{/if}
+	{/if}
 	<form onsubmit={start}>
+		{#if data.zoznam}<input type="hidden" name="zoznam" value={data.zoznam.key} />{/if}
 		<div class="seg tabs" role="tablist" aria-label="Odkiaľ">
 			{#each TABS as [m, word]}
 				<button type="button" role="tab" aria-selected={mode === m} onclick={() => (mode = m)}>{word}</button>
@@ -85,7 +94,7 @@
 		<input type="hidden" name="mode" value={mode} />
 		{#if mode === 'text'}
 			<label class="f"><span>Text piesní</span>
-				<textarea name="text" required spellcheck="false" wrap="off" rows="18" placeholder={'# Názov\nInterpret\nTagy: radostná, chvály\nC        G\nText piesne…\n---\n# Ďalšia pieseň'}></textarea>
+				<textarea name="text" required spellcheck="false" wrap="off" rows="18" placeholder={'# Názov\nInterpret\nTagy: radostná, chvály\nC        G\nText piesne…\n---\n# Ďalšia pieseň'} defaultValue={text}></textarea>
 			</label>
 			<p class="help">Viac piesní oddeľ riadkom <code>---</code> alebo ich vlož za sebou s názvom na začiatku. Akordy môžu byť nad textom aj v ňom, napríklad <code>[C]slovo</code>.
 				Pod názvom môže byť <code>Tagy:</code> (len tie, ktoré Partsheet má), <code>Interpret:</code>, <code>YouTube:</code> s odkazom
@@ -101,7 +110,7 @@
 			<p class="help">Text piesní (.txt) alebo nahrávka (mp3, m4a, ogg, wav, hlasová správa). Nahrávku spracuje služba na asuse, trvá to niekoľko minút.</p>
 		{:else}
 			<label class="f"><span>Odkazy, každý na nový riadok</span>
-				<textarea name="urls" required spellcheck="false" wrap="off" rows="6" inputmode="url" placeholder="https://songs.worshipleaderapp.com/#songinfo?song_id=…"></textarea>
+				<textarea name="urls" required spellcheck="false" wrap="off" rows="6" inputmode="url" placeholder="https://songs.worshipleaderapp.com/#songinfo?song_id=…" defaultValue={data.odkaz ?? ''}></textarea>
 			</label>
 		{/if}
 		<div class="imp-meta">

@@ -6,6 +6,8 @@ import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
 import { songChanged } from './premietanie.ts';
+import { TAG } from './kontrola.ts';
+import { piesenUlozena } from './zoznam.ts';
 
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
@@ -98,6 +100,8 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	const lyrics = lyricsOf(edit.content);
 	const entries = readOverlay();
 	const db = new DatabaseSync(dbFile);
+	const nova = !id;
+	let overena = false;
 	let categoryId: number | null = null;
 	try {
 		db.exec('BEGIN IMMEDIATE');
@@ -106,8 +110,10 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			return (db.prepare('SELECT id FROM categories WHERE lower(name) = lower(?)').get(name.trim()) as { id: number } | undefined)?.id ?? null;
 		};
 		if (id) {
-			const old = db.prepare('SELECT title, artist, lyrics, category_id FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string; category_id: number | null } | undefined;
+			const old = db.prepare('SELECT title, artist, lyrics, category_id, needs_review FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string; category_id: number | null; needs_review: number } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
+			// a private song saved in the editor is not „na kontrolu“ either, but nobody has checked it
+			overena = !!old.needs_review && !edit.needsReview && edit.public;
 			categoryId = edit.category !== undefined ? (resolveCategory(edit.category) ?? old.category_id) : old.category_id;
 			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
 			db.prepare(`UPDATE songs SET title = ?, artist = ?, category_id = ?, content = ?, lyrics = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
@@ -147,7 +153,37 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		db.close();
 	}
 	songChanged(id);
+	piesenUlozena(user, id, { nova, overena });
 	return id;
+}
+
+/** Marks a song checked with its recording, or back „na kontrolu“, without the editor (/zoznam): its words stay as they are. */
+export function setChecked(user: User, id: number, checked: boolean) {
+	const at = now();
+	const entries = readOverlay();
+	const db = new DatabaseSync(dbFile);
+	try {
+		db.exec('BEGIN IMMEDIATE');
+		const old = db.prepare('SELECT needs_review FROM songs WHERE id = ?').get(id) as { needs_review: number } | undefined;
+		if (!old) throw new Error(`no song ${id}`);
+		if (!old.needs_review === checked) { db.exec('ROLLBACK'); return; }
+		db.prepare('UPDATE songs SET needs_review = ?, modified = ? WHERE id = ?').run(checked ? 0 : 1, at, id);
+		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
+		if (!entries.includes(entry)) entries.push(entry);
+		if (checked && db.prepare('DELETE FROM song_tags WHERE song_id = ? AND tag_id IN (SELECT id FROM tags WHERE name = ?)').run(id, TAG).changes) {
+			entry.tags = (db.prepare('SELECT t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = ?').all(id) as { name: string }[]).map((t) => t.name).join(',');
+		}
+		Object.assign(entry, { fixed: checked, modified_date: at, source: `upravené v Partsheete: ${user.username}, ${at}` });
+		writeOverlay(entries);
+		db.exec('COMMIT');
+	} catch (e) {
+		if (db.isTransaction) db.exec('ROLLBACK');
+		throw e;
+	} finally {
+		db.close();
+	}
+	songChanged(id);
+	piesenUlozena(user, id, { overena: checked });
 }
 
 /** Whether a song was made in Partsheet, not taken from spevnik.mustangy.sk (whose songs the sync brings back). */

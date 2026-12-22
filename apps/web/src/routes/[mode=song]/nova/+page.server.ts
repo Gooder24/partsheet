@@ -1,11 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { cleanEdit, editChoices, saveSong } from '#lib/server/edit.ts';
+import { naPridanie, zaradPiesen } from '#lib/server/zoznam.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// anyone signed in may add a song; it is theirs to edit afterwards
+// anyone signed in may add a song; it is theirs to edit afterwards. ?zoznam=<key>: a row of /zoznam, filled in
 export const load: PageServerLoad = ({ locals, url }) => {
-	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
-	return { choices: editChoices(), category: process.env.SPEVNIK_CATEGORY ?? 'Duchovné' };
+	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname + url.search)}`);
+	return { zoznam: naPridanie(locals.user, url.searchParams.get('zoznam')), choices: editChoices(), category: process.env.SPEVNIK_CATEGORY ?? 'Duchovné' };
 };
 
 export const actions: Actions = {
@@ -13,6 +14,9 @@ export const actions: Actions = {
 		if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
 		const edit = cleanEdit(await request.formData());
 		if (typeof edit === 'string') return fail(400, { error: edit });
-		redirect(303, `/${params.mode}/song/${saveSong(locals.user, edit)}`);
+		const id = saveSong(locals.user, edit);
+		const key = url.searchParams.get('zoznam');
+		if (key) zaradPiesen(locals.user, key, id, true);
+		redirect(303, `/${params.mode}/song/${id}`);
 	}
 };

@@ -23,10 +23,11 @@ Záložka módu vyrastá z linky pod hlavičkou a je zároveň tlačidlo značky
 | `--sivy` | #545C63 | vedľajší text, AA na papieri aj na stole |
 | `--linka` | #CDD4D8 | okraje listov, oddeľovače, rámiky polí |
 | `--diera` | #C3CBD0 | dierky v listoch |
-| `--texty` `--akordy` `--noty` `--spevniky` | #F4C430 #7FB2EE #9CCB74 #F39A8A | len mód: záložka, linka pod hlavičkou, výsek na tlači, jemné podfarbenie zhody alebo miesta pre pustenie (`color-mix` 14 až 45 %) |
+| `--texty` `--akordy` `--noty` `--spevniky` `--zoznam` | #F4C430 #7FB2EE #9CCB74 #F39A8A #8FB9A8 | len mód: záložka, linka pod hlavičkou, výsek na tlači, jemné podfarbenie zhody alebo miesta pre pustenie (`color-mix` 14 až 45 %) |
 | `--akordy-tlac` | #1D5DAE | akordové riadky v editore zápisu |
 | `--chyba` | #B42318 | len chyby a povinné pole |
 | `--lahka` `--stredna` `--tazka` | #1E8449 #B87400 #C62F28 | len stĺpiky obtiažnosti, ako v main zelená, žltá a červená (grafika, 3 : 1 aj na stole) |
+| `--st-done` `--st-review` `--st-plan` `--st-work` `--st-edge` `--st-none` | #1E8449 #C85A00 #1D5DAE #B87400 #9E4A4A #6B737A | len stav piesne v Zozname: bodka a jemné podfarbenie štítku, vždy s názvom stavu |
 | YouTube | #FF0000 | len logo YouTube v tlačidle, nie naša farba |
 | `FARBY` v `lib/program/den.ts` | #1E8449 #6A3FA5 #FFFFFF #C62F28 #E58FB0 | len prúžok liturgickej farby dňa pri omši a chválach (`.farba`), vždy s názvom farby v texte alebo v titulku |
 
@@ -118,6 +119,9 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
   rýchlosť 1 až 5 menia šípky hore a dole.
 - **Ľudia:** fotka v krúžku, bez fotky prvé písmeno na `--linka`. Meno v jeho farbe, level je číslo v Sofii a pod ním
   tenký pruh k ďalšiemu levelu. Level n potrebuje 25 × n² XP (L10 = 2 500, L20 = 10 000, L30 = 22 500).
+- **Zoznam** (`/zoznam`): riadok má pozíciu, názov, interpreta, štítky `✓ Spotify` a `✓ YT` (čiarkovaný, keď odkaz chýba), stav a jedno
+  tlačidlo s ďalším krokom. Vedľa je otvorená pieseň, na mobile nahradí zoznam. Hore je pás s postupom, týždenným cieľom a levelom.
+- **XP** oznámi krátky tmavý lístok dole („+25 XP · Pieseň overená s nahrávkou“) a po chvíli zmizne. Žiadne konfety ani odznaky.
 - **Mriežka aktivity** na profile: rok po týždňoch od pondelka, päť stupňov (0, 1–2, 3–6, 7–19, 20+) vo farbe
   prezývky, vedľa séria teraz, najdlhšia séria a aktívne dni.
 - **Zmeny** (`feed`): po dňoch, v každom riadku fotka, kto, čo a čas. Dávka rovnakých akcií je jeden riadok
