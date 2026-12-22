@@ -8,8 +8,8 @@
 	// list: a page whose main thing is a list (library, Spevníky). On a phone its search field is a card under
 	// the coloured line; elsewhere (a song, Nastavenia) the field waits behind the magnifier so the page keeps its height.
 	let { mode, q = '', list = false }: { mode: Mode; q?: string; list?: boolean } = $props();
-	// the manager has no library of its own; a search from there lands in Akordy
-	const target = $derived(isSongMode(mode) ? mode : 'chords');
+	// the manager has no library of its own; a search from there lands in Akordy. Zoznam searches its catalogue.
+	const target = $derived(isSongMode(mode) || mode === 'zoznam' ? mode : 'chords');
 	let input: HTMLInputElement;
 	let open = $state(false);
 	// a tap before the page runs would do nothing; disabled until then, so it waits instead
@@ -42,7 +42,7 @@
 	</div>
 	<form class="search" action="/{target}" method="get" role="search">
 		<Search width="17" height="17" aria-hidden="true" />
-		<input bind:this={input} name="q" defaultValue={q} placeholder="Hľadaj" aria-label="Hľadať piesne" autocomplete="off" enterkeyhint="search" />
+		<input bind:this={input} name="q" defaultValue={q} placeholder={mode === 'zoznam' ? 'Názov, interpret alebo #49' : 'Hľadaj'} aria-label="Hľadať piesne" autocomplete="off" enterkeyhint="search" />
 		<kbd>/</kbd>
 	</form>
 	{#if !list}

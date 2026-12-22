@@ -13,6 +13,7 @@
 	import { loadPrefs } from '#lib/prefs.svelte.ts';
 	import { startOffline } from '#lib/offline.svelte.ts';
 	import { applyHide } from '#lib/listParts.ts';
+	import ZiskXp from '#lib/components/ZiskXp.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -33,4 +34,4 @@
 	<meta name="apple-mobile-web-app-title" content="Dvorište" />
 </svelte:head>
 
-<div class="ps">{@render children()}</div>
+<div class="ps">{@render children()}<ZiskXp /></div>

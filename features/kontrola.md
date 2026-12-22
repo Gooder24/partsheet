@@ -13,4 +13,5 @@ Paródiu „bez kontroly“ s videom, ktorej slovám prepis z nahrávky neveril 
   ukáže stránku piesne (s ?text v adrese), bez návratu na kontrolu.
 - Na stránke piesne s videom, ktorú smie upraviť, je tlačidlo **Kontrola s videom**.
 - Keď na stránke piesne odškrtne alebo zaškrtne **Skontrolovaná**, ostane na stránke piesne (s ?text), neskočí na kontrolu.
+- Paródiu „bez kontroly“ s istými slovami otvorí na kontrolu Zoznam; aj tam je **Overené – ďalšia**.
 - Bez prihlásenia ho /kontrola pošle na prihlásenie.

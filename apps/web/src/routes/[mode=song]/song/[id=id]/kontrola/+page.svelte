@@ -37,7 +37,7 @@
 			{#key data.id}
 			<SongEditor song={data.song} choices={data.choices} category={data.category} error={form?.error} cancel="/{params.mode}/song/{data.id}?text">
 				{#snippet actions()}
-					{#if data.waiting}
+					{#if data.review}
 						<button class="btn" name="overene" value="on" bind:this={done}>Overené – ďalšia <kbd>Ctrl Enter</kbd></button>
 					{/if}
 				{/snippet}

@@ -8,6 +8,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/server/zoznamDb.ts';
 
 const root = path.join(import.meta.dirname, '..');
 const web = path.join(root, 'apps', 'web');
@@ -29,7 +30,7 @@ const db = path.join(dir, 'features.sqlite');
 const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db.mjs'), db], { stdio: 'inherit' });
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
-d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07')");
+d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07'), ('druhy', 'Druhý človek', '', '2026-12-17')");
 // kontrola.spec.ts: two of tester's public songs „bez kontroly“ with unsure words wait for a check against their
 // recording; the third is „bez kontroly“ too, but its words were sure, so it does not
 {
@@ -44,12 +45,30 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `Prvý riadok piesne ${title}`);
 	}
 }
+// zoznam.spec.ts: the catalogue beside the songbook, with a finished song, one druhy may check (its video is set), a disputed
+// one, one in the plan and enough others for a second page
+{
+	const druhy = (d.prepare("SELECT id FROM users WHERE username = 'druhy'").get() as { id: number }).id;
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
+		VALUES (990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', ?, 1, 1, 'https://www.youtube.com/watch?v=zoznam00002', '2026-12-22', '2026-12-22', '1. Čaká na kontrolu', 'Čaká na kontrolu', 0)`).run(druhy);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', 'Čaká na kontrolu');
+	const riadok = (n: number, title: string, o: object = {}) => ({ key: `sp:zoznam${n}:${n}`, pozicia: n, title, artist: 'Zbor zo zoznamu', spotifyId: `zoznam${n}`, inSpotify: true, ...o });
+	const z = otvorZoznam(path.join(dir, 'zoznam.sqlite'));
+	naplnKatalog(z, [
+		riadok(1, 'Ruty šuty', { piesen: 84, ytId: 'zoznam00001' }), riadok(2, 'Čaká na kontrolu', { ytId: 'zoznam00002' }), riadok(3, 'Rapová modlitba', { zaklad: 'edge', poznamka: 'Rap, akordy nemajú zmysel.' }),
+		riadok(4, 'Pieseň z plánu', { zaklad: 'plan', ytId: 'zoznam00004' }), riadok(5, 'Bez nahrávky'), riadok(6, 'Len na YouTube', { key: 'yt:zoznam00006', pozicia: null, spotifyId: null, inSpotify: false, ytId: 'zoznam00006' }),
+		...Array.from({ length: 60 }, (_, i) => riadok(i + 10, `Ďalšia pieseň ${i + 1}`))
+	], d.prepare('SELECT id, title, artist, youtube FROM songs').all() as Piesen[]);
+	z.close();
+}
 d.close();
-// a session for tester, signed with this database's secret as lib/server/auth.ts signs one
+// sessions for tester and for another person, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);
 fs.writeFileSync(path.join(dir, 'session-secret'), secret.toString('hex'), { mode: 0o600 });
-const payload = `${Buffer.from('tester').toString('base64url')}.${Math.floor(Date.now() / 1000) + 3600}`;
-const cookie = `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('base64url')}`;
+const session = (username: string) => {
+	const payload = `${Buffer.from(username).toString('base64url')}.${Math.floor(Date.now() / 1000) + 3600}`;
+	return `${payload}.${crypto.createHmac('sha256', secret).update(payload).digest('base64url')}`;
+};
 
 // PS_PORT: a fixed port, for a build whose ORIGIN names it (one without ORIGIN takes every request for https)
 const port = process.env.PS_PORT ? Number(process.env.PS_PORT) : await new Promise<number>((resolve) => {
@@ -73,7 +92,7 @@ try {
 		await new Promise((r) => setTimeout(r, 100));
 	}
 	for (const spec of specs) {
-		const r = spawnSync(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: cookie, PS_OUT: out } });
+		const r = spawnSync(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } });
 		console.log(`${r.status === 0 ? 'ok  ' : 'FAIL'} ${spec}`);
 		if (r.status !== 0) failed++;
 	}

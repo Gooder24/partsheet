@@ -20,7 +20,8 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const order = queue(user);
 	return {
 		id: s.id, category: s.category, choices: editChoices(), video: videoId(s.youtube), youtube: s.youtube,
-		waiting: waiting(s), at: order.indexOf(s.id) + 1, of: order.length,
+		// Zoznam sends here every song „bez kontroly“, also one whose words the import was sure of
+		waiting: waiting(s), review: s.public && s.needsReview, at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};

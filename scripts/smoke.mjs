@@ -37,20 +37,30 @@ const checks = {
     assert.equal(r.status, 307);
     assert.equal(r.headers.get('location'), '/chords');
   },
-  'Akordy lists the songs': async () => {
-    const html = await page('/chords');
+  'Texty lists the songs': async () => {
+    const html = await page('/lyrics');
     assert.match(html, /Ruty šuty/);
     assert.match(html, /Bez účtu/);
+  },
+  // Dvorište: chords, notes and songbooks are for someone signed in (hooks.server.ts)
+  'a visitor is sent from Akordy, Noty and Spevníky to Texty': async () => {
+    for (const [from, to] of [['/chords', '/lyrics'], ['/notes', '/lyrics'], ['/manager', '/lyrics'], ['/chords/song/84', '/lyrics/song/84']]) {
+      const r = await get(from);
+      assert.equal(r.status, 302, from);
+      assert.equal(r.headers.get('location'), to);
+    }
   },
   'search finds a song without its diacritics and leaves the rest out': async () => {
     const html = await page('/lyrics?q=suty');
     assert.match(html, /Ruty šuty/);
     assert.doesNotMatch(html, /Bez účtu/);
   },
-  'Noty serves': () => page('/notes'),
-  'a song page shows the song': async () => assert.match(await page('/chords/song/84'), /Ruty šuty/),
-  'a missing song is a 404': () => page('/chords/song/999', 404),
-  'Spevníky lists the songbooks': async () => assert.match(await page('/manager'), /Tábor 2026/),
+  'a song page shows the song': async () => assert.match(await page('/lyrics/song/84'), /Ruty šuty/),
+  'a missing song is a 404': () => page('/lyrics/song/999', 404),
+  'Zoznam opens for a visitor, also with filters and before its first sync': async () => {
+    assert.match(await page('/zoznam'), /Prihlás sa/);
+    assert.match(await page('/zoznam?q=nic&stav=plan&playlist=oba&strana=9'), /aria-current/);
+  },
   'plain http behind the proxy is sent to https': async () => {
     const r = await get('/chords', { 'x-forwarded-proto': 'http' });
     assert.equal(r.status, 301);

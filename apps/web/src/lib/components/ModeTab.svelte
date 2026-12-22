@@ -6,7 +6,7 @@
 	import ChevronDown from '~icons/iconoven/chevron-down';
 	import Settings from '~icons/iconoven/settings';
 
-	// the brand button: the tab of the current mode opens the four modes; keys 1 to 4 switch outside text fields
+	// the brand button: the tab of the current mode opens the five modes; keys 1 to 5 switch outside text fields
 	let { mode }: { mode: Mode } = $props();
 	let open = $state(false);
 	// a tap before the page runs would do nothing (found 7. 11. in Safari); disabled until then, so it waits instead
@@ -14,8 +14,8 @@
 	onMount(() => (ready = true));
 	let root: HTMLElement;
 	const cur = $derived(modeOf(mode));
-	// Dvorište: a visitor has Texty alone, the other modes are behind signing in (hooks.server.ts)
-	const modes = $derived(MODES.filter((m) => page.data.user || m.id === 'lyrics'));
+	// Dvorište: a visitor has Texty and Zoznam, the other modes are behind signing in (hooks.server.ts)
+	const modes = $derived(MODES.filter((m) => page.data.user || m.id === 'lyrics' || m.id === 'zoznam'));
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') open = false;

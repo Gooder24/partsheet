@@ -143,6 +143,11 @@ self.addEventListener('fetch', (event) => {
 	if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === LIST) return;
 	// signing in and editing (a song, its notes) need the server; a kept copy would show an old form
 	if (/\/(upravit|noty|nova|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	// Zoznam changes under many hands: no kept copy
+	if (/^\/zoznam(\/|$)/.test(url.pathname)) {
+		if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => offlinePage(request)));
+		return;
+	}
 	if (precached.has(url.pathname) || url.pathname.startsWith('/_app/immutable/')) event.respondWith(fromShell(request));
 	else event.respondWith(networkFirst(request));
 });

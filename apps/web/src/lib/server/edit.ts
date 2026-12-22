@@ -5,6 +5,7 @@ import { lyricsOf, normalizeContent } from '@partsheet/engine';
 import { all, dbFile, one } from './db.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
+import { piesenUlozena } from './zoznam.ts';
 
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
@@ -80,11 +81,15 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	const lyrics = lyricsOf(edit.content);
 	const entries = readOverlay();
 	const db = new DatabaseSync(dbFile);
+	const nova = !id;
+	let overena = false;
 	try {
 		db.exec('BEGIN IMMEDIATE');
 		if (id) {
 			const old = db.prepare('SELECT title, artist, lyrics, content, needs_review FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string; content: string; needs_review: number } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
+			// a private song saved in the editor is not „na kontrolu“ either, but nobody has checked it
+			overena = !!old.needs_review && !edit.needsReview && edit.public;
 			if (old.title !== edit.title || old.content !== edit.content || !!old.needs_review !== edit.needsReview)
 				fs.appendFileSync(correctionsFile, JSON.stringify({ id, at, user: user.username, checked: !edit.needsReview,
 					before: { title: old.title, content: old.content }, after: { title: edit.title, content: edit.content } }) + '\n');
@@ -124,6 +129,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	} finally {
 		db.close();
 	}
+	piesenUlozena(user, id, { nova, overena });
 	return id;
 }
 
@@ -152,6 +158,7 @@ export function setChecked(user: User, id: number, checked: boolean) {
 	} finally {
 		db.close();
 	}
+	piesenUlozena(user, id, { overena: checked });
 }
 
 export const ownerOf = (id: number) => one<{ owner_id: number | null }>('SELECT owner_id FROM songs WHERE id = ?', id)?.owner_id ?? null;
