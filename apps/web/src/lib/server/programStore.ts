@@ -20,11 +20,11 @@ export interface Ulozeny {
 	polozky: Ulozena[];
 }
 
-const { read, write } = subor<Record<string, Ulozeny>>('programy.json', {});
+const { look, read, write } = subor<Record<string, Ulozeny>>('programy.json', {});
 
 /** Every programme on the site by the id of its songbook. */
 export function programy(): Map<number, Ulozeny> {
-	const ulozene = read(), ids = Object.keys(ulozene).map(Number).filter(Number.isInteger);
+	const ulozene = look(), ids = Object.keys(ulozene).map(Number).filter(Number.isInteger);
 	if (!ids.length) return new Map();
 	return new Map(all<{ id: number }>(`SELECT id FROM songbooks WHERE public = 1 AND id IN (${ids.join(',')})`).map(({ id }) => [id, ulozene[id]]));
 }

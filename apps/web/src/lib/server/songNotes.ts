@@ -8,16 +8,16 @@ export type { Notes };
 // The notes of a song for Noty, as one ABC tune in the key the song sounds in (lib/notes): { "<song id>": Notes }
 // in data/song-notes.json next to the database. The sync rebuilds the database but never touches this file, and the
 // old site has no notes at all.
-const { read, write } = subor<Record<string, Notes>>('song-notes.json', {});
+const { look, read, write } = subor<Record<string, Notes>>('song-notes.json', {});
 
-export const notesOf = (songId: number): Notes | null => read()[songId] ?? null;
+export const notesOf = (songId: number): Notes | null => look()[songId] ?? null;
 
 /** When each song's notes last changed: the offline list counts it as a change of the song (its tempo is on its pages). */
 export const notesChanged = (): Map<number, string> => new Map(Object.entries(read()).map(([id, n]) => [Number(id), n.at]));
 
 /** Each song whose notes give a tempo, with its beats a minute: what the library's Tempo filter sorts by. */
 export const tempos = (): Map<number, number> =>
-	new Map(Object.entries(read()).flatMap(([id, n]) => { const t = tempoOf(n.abc); return t ? [[Number(id), t] as const] : []; }));
+	new Map(Object.entries(look()).flatMap(([id, n]) => { const t = tempoOf(n.abc); return t ? [[Number(id), t] as const] : []; }));
 
 /** An ABC tune Noty can keep: a header with K: and at least one note, of a size a song has. */
 export function cleanAbc(text: string): string | null {

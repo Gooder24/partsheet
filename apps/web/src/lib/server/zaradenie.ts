@@ -13,7 +13,7 @@ import zaklad from './zaradenie.json' with { type: 'json' };
 // Where each song fits ("Hodí sa na" on its page). What a person saved is in data/zaradenie.json next to the database,
 // { "<song id>": Zaradenie & { kto, kedy } }, which the sync never touches; under it lies zaradenie.json beside this
 // file, the 433 songs sorted once by a computer; any other song is guessed from its words (lib/program/odhad.ts).
-const { read, write } = subor<Record<string, Zaradenie & { kto: string; kedy: string }>>('zaradenie.json', {});
+const { look, read, write } = subor<Record<string, Zaradenie & { kto: string; kedy: string }>>('zaradenie.json', {});
 type Zaklad = Zaradenie & { potvrdene: boolean; dvojniky?: number[] };
 const ZAKLAD = zaklad as unknown as Record<string, Zaklad>;
 
@@ -70,7 +70,7 @@ export function piesne(viewer: Viewer, ids?: number[]): Piesen[] {
 		WHERE (public = 1 OR owner_id = ?) AND nsfw = 0 ${ids ? `AND id IN (${ids.map(Math.trunc).join(',')})` : ''} ORDER BY id`, viewer?.id ?? null);
 	const tags = new Map<number, string[]>();
 	for (const t of all<{ song_id: number; name: string }>('SELECT st.song_id, t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id' + (ids ? ` WHERE st.song_id IN (${ids.map(Math.trunc).join(',')})` : ''))) tags.set(t.song_id, [...(tags.get(t.song_id) ?? []), t.name]);
-	const bpm = tempos(), ulozene = read();
+	const bpm = tempos(), ulozene = look();
 	// the same song entered twice: the listed ones, and any two with one title and one first line
 	const rovnake = new Map<string, number[]>();
 	const kluc = (r: Riadok) => `${bez(r.title)}|${bez(zaciatok(r.lyrics))}`;
@@ -91,5 +91,5 @@ export function piesne(viewer: Viewer, ids?: number[]): Piesen[] {
 /** Where one song fits and who said so; null for a song that is not there, is private to someone else or 18+. */
 export function zaradeniePiesne(songId: number, viewer: Viewer) {
 	const [p] = piesne(viewer, [songId]);
-	return p ? { ...p, clovek: !!read()[songId] } : null;
+	return p ? { ...p, clovek: !!look()[songId] } : null;
 }

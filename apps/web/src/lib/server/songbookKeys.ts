@@ -3,10 +3,10 @@ import { subor } from './subor.ts';
 // The key each song is played in within a songbook: { "<songbook id>": { "<song id>": "G" } } in
 // data/songbook-keys.json next to the database. The sync rebuilds the database but never touches this file,
 // and the old site has no such thing.
-const { read, write } = subor<Record<string, Record<string, string>>>('songbook-keys.json', {});
+const { look, read, write } = subor<Record<string, Record<string, string>>>('songbook-keys.json', {});
 
 /** Song id → key for one songbook. */
-export const songbookKeys = (bookId: number): Record<string, string> => read()[bookId] ?? {};
+export const songbookKeys = (bookId: number): Record<string, string> => look()[bookId] ?? {};
 
 /** Saves the key a song is played in within a songbook; null takes it away. */
 export function saveSongbookKey(bookId: number, songId: number, key: string | null) {

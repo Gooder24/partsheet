@@ -14,9 +14,9 @@ export type BookSource = {
 	at: string;
 };
 
-const { read, write } = subor<Record<string, BookSource[]>>('song-sources.json', {});
+const { look, read, write } = subor<Record<string, BookSource[]>>('song-sources.json', {});
 
-export const sourcesOf = (songId: number): BookSource[] => read()[songId] ?? [];
+export const sourcesOf = (songId: number): BookSource[] => look()[songId] ?? [];
 
 /** Attaches or updates a book source version on a song (deduped by source name). */
 export function saveSource(songId: number, entry: Omit<BookSource, 'at'> & { at?: string }) {
