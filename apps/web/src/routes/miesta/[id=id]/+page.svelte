@@ -56,7 +56,7 @@
 						<form method="POST" action="?/pripravit" use:enhance><button class="btn">Pripraviť ovládač a adresy</button></form>
 					{/if}
 					<form method="POST" action="?/obrazovka" class="nove" use:enhance>
-						<label class="f"><span>Obrazovka, ktorá ukazuje kód</span><input name="kod" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value={form?.co === 'obrazovka' ? form.kod : ''} placeholder="napr. K7M2QP" /></label>
+						<label class="f"><span>Obrazovka, ktorá ukazuje kód</span><input name="kod" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" defaultValue={form?.co === 'obrazovka' ? form.kod : ''} placeholder="napr. K7M2QP" /></label>
 						<button class="btn">Dať sem</button>
 						{#if form?.co === 'obrazovka'}{#if form.error}<p class="err" role="alert">{form.error}</p>{:else}<p class="note" role="status">Obrazovka premieta na tomto mieste.</p>{/if}{/if}
 					</form>

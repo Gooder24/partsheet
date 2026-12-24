@@ -29,7 +29,7 @@
 				{:else}<p class="empty">Zatiaľ tu nie je žiadne spoločenstvo.</p>{/if}
 				{#if page.data.user}
 					<form method="POST" action="?/spolocenstvo" class="nove">
-						<label class="f"><span>Nové spoločenstvo</span><input name="meno" required maxlength="80" autocomplete="off" value={form?.co === 'spolocenstvo' ? form.meno : ''} placeholder="napríklad Zbor OATA" /></label>
+						<label class="f"><span>Nové spoločenstvo</span><input name="meno" required maxlength="80" autocomplete="off" defaultValue={form?.co === 'spolocenstvo' ? form.meno : ''} placeholder="napríklad Zbor OATA" /></label>
 						<button class="btn pri">Založiť spoločenstvo</button>
 						{#if form?.co === 'spolocenstvo'}<p class="err" role="alert">{form.error}</p>{/if}
 					</form>
@@ -46,7 +46,7 @@
 				{:else}<p class="empty">Zatiaľ tu nie je žiadne miesto.</p>{/if}
 				{#if page.data.user}
 					<form method="POST" action="?/miesto" class="nove">
-						<label class="f"><span>Nové miesto</span><input name="meno" required maxlength="80" autocomplete="off" value={form?.co === 'miesto' ? form.meno : ''} placeholder="napríklad Kostol sv. Barbory, Žilina" /></label>
+						<label class="f"><span>Nové miesto</span><input name="meno" required maxlength="80" autocomplete="off" defaultValue={form?.co === 'miesto' ? form.meno : ''} placeholder="napríklad Kostol sv. Barbory, Žilina" /></label>
 						<label class="f druh"><span>Čo to je</span><select name="druh">{#each Object.entries(DRUHY) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
 						<button class="btn pri">Založiť miesto</button>
 						{#if form?.co === 'miesto'}<p class="err" role="alert">{form.error}</p>{/if}

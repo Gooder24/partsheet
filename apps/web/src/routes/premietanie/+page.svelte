@@ -57,13 +57,13 @@
 		</ol>
 		<form method="POST" action="?/pridat{data.book ? `&spevnik=${data.book}` : ''}" class="pridat">
 			<label class="f kod"><span>Kód z obrazovky</span>
-				<input name="kod" value={form?.kod ?? ''} required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="napr. K7M2QP" />
+				<input name="kod" defaultValue={form?.kod ?? ''} required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="napr. K7M2QP" />
 			</label>
 			<label class="f"><span>Miesto</span>
 				<select name="miesto" bind:value={kam}><option value="">bez miesta</option>{#each data.miesta as m (m.id)}<option value={m.id}>{m.meno}</option>{/each}</select>
 			</label>
 			{#if !kam}<label class="f"><span>Meno plátna</span>
-				<input name="name" value={form?.name ?? ''} maxlength="60" placeholder="napr. Kostol, hlavné plátno" />
+				<input name="name" defaultValue={form?.name ?? ''} maxlength="60" placeholder="napr. Kostol, hlavné plátno" />
 			</label>{/if}
 			<button class="btn pri">Pridať plátno</button>
 			{#if form?.error}<p class="err" role="alert">{form.error}</p>{/if}
