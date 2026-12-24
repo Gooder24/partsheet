@@ -15,6 +15,8 @@ import json, os, re, shutil, sys, unicodedata
 
 import numpy as np
 
+import claude
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.environ.get('SPEVNIK_AUDIO_CACHE', os.path.join(HERE, 'cache'))
 BTC_DIR = os.environ.get('SPEVNIK_BTC_DIR', os.path.join(HERE, 'btc'))
@@ -154,16 +156,13 @@ def best_video(queries, target):
 
 def diacritic_queries(words):
     """Claude Haiku vráti 1-3 vyhľadávacie dopyty s doplnenou slovenskou/českou diakritikou."""
-    import subprocess
     system = ('Dostaneš interpreta a názov piesne bez diakritiky. Vráť 3 rôzne odhady s doplnenou slovenskou '
               'alebo českou diakritikou, najpravdepodobnejší prvý. Každý na samostatný riadok, bez úvodzoviek, '
               'bez vysvetlení. Príklad vstupu: kristina vlasy. Príklad výstupu:\nKristína Vlasy\nKristina Vlasy\n'
               'Kristína Vlásy')
     try:
-        r = subprocess.run(['claude', '-p', '--model', 'claude-haiku-5-5', '--tools', '', '--effort', 'low',
-                            '--no-session-persistence', '--system-prompt', system, words],
-                           capture_output=True, text=True, timeout=60)
-        lines = [l.strip().strip('"') for l in r.stdout.splitlines() if l.strip()]
+        text, _ = claude.ask('claude-haiku-5-5', system, words, effort='low', timeout=60)
+        lines = [l.strip().strip('"') for l in text.splitlines() if l.strip()]
         lines = [l for l in lines if len(l) <= len(words) + 20][:3]
         # meno kapely Haiku rád "poslovenčí" (Rods -> Rodš): skús aj s pôvodným prvým slovom
         first = words.split()[0]

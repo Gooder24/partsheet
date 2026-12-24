@@ -4,10 +4,8 @@
 // songbook „Omša na skúšku“ (9901: 990020, 990021) without a community.
 import path from 'node:path';
 import { chromium, type BrowserContextOptions, type Page } from 'playwright-core';
-import { ok, rovne } from './check.ts';
+import { base, ok, out, rovne } from './check.ts';
 
-const base = process.env.PS_BASE!;
-const out = process.env.PS_OUT!;
 const shot = (p: Page, name: string) => p.screenshot({ path: path.join(out, `spolocenstva-${name}.png`), animations: 'disabled' });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });

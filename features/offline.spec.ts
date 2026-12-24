@@ -2,9 +2,8 @@
 // Signed out, as the download is: what the phone keeps is the page everyone gets.
 import path from 'node:path';
 import { chromium, type Page } from 'playwright-core';
+import { base, out } from './check.ts';
 
-const base = process.env.PS_BASE!;
-const out = process.env.PS_OUT!;
 // editing, signing in, communities and places, Premietanie and Zoznam need the server (service-worker/index.ts)
 const NEEDS_SERVER = /\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|\?|$)/;
 const START = ['/chords', '/lyrics', '/notes', '/manager', '/nastavenia?od=chords'];

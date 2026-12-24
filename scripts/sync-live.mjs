@@ -219,4 +219,3 @@ for (const f of [out + '-wal', out + '-shm']) fs.rmSync(f, { force: true });
 fs.renameSync(tmp, out);
 fs.writeFileSync(statePath, JSON.stringify(state));
 console.log(`${CATEGORY}: ${songs.length} songs, ${live.length} public and ${extra.filter((s) => fromLive.has(s)).length} private from ${SITE}, ${extra.filter((s) => !fromLive.has(s)).length} from the dump or added, ${copies.length} copies left out -> ${out}`);
-if (process.env.DEBUG) console.log(copies.join('\n'));

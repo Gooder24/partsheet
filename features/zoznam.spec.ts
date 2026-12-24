@@ -1,10 +1,8 @@
 // features/zoznam.md in a browser. Run through features/run.ts, which seeds the catalogue and gives PS_BASE, PS_COOKIE and PS_OUT.
 import path from 'node:path';
 import { chromium, type Page } from 'playwright-core';
-import { ok } from './check.ts';
+import { base, ok, out } from './check.ts';
 
-const base = process.env.PS_BASE!;
-const out = process.env.PS_OUT!;
 const nazvy = (p: Page) => p.locator('.piesne .nazov').allTextContents();
 const sirka = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 

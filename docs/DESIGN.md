@@ -1,15 +1,11 @@
 # Partsheet: dizajnový kontrakt
 
-Smer Šanón vybral Karchi 31. 10. 2026. Jediný zdroj je `ds.mjs`: tokeny, písma, hlavička so záložkou módu,
-zoznamy, polia, tabuľky, stavy, slohy, mobilný rám a tlačová strana. `partsheet.mjs` (landing, Akordy,
-tlač) aj `obrazovky.mjs` (všetko ostatné z main) ho importujú. Keď chýba token alebo komponent, pridá sa
-sem a do `ds.mjs`, nie do jednej obrazovky. Kontrola: `node ~/.work/karchi-skills/avoid-ai-design/scripts/detect.mjs partsheet.html obrazovky.html`
-(31. 10.: 0 nálezov).
+Smer Šanón vybral Karchi 31. 10. 2026. Tokeny, písma a komponenty sú v `apps/web/src/lib/ds/`. Keď niektorý
+chýba, pridá sa sem a tam, nie do jednej obrazovky.
 
 ## Svet
 
 Šanón s plastovými rozraďovačmi na stole. Stôl je pozadie, list papiera je obsah a rozraďovač je mód.
-Celý jazyk na jednom obrázku: `out/obr-00-jazyk.png`.
 Záložka módu vyrastá z linky pod hlavičkou a je zároveň tlačidlo značky, teda jediný prepínač módov
 (Alt 1 až 4). Do Spevníkov, čiže do správy, sa ide len cez ňu.
 
@@ -35,7 +31,7 @@ Farba módu nikdy nie je farba textu ani farba dát. Stĺpce v Zázname sú siv�
 
 ### Farba prezývky
 
-Jediná farba, ktorú si volí človek, a to od levelu 20 (`NICK` v `ds.mjs`). Farbí jeho meno, číslo a pruh
+Jediná farba, ktorú si volí človek, a to od levelu 20. Farbí jeho meno, číslo a pruh
 levelu a jeho mriežku aktivity, nič iné. Pod levelom 20 je meno tónerové a výber sivý a zamknutý.
 
 | Meno | Hodnota | Kontrast na papieri a na stole |
@@ -53,7 +49,7 @@ Tehlovočervená v palete nie je, meno by vedľa `--chyba` vyzeralo ako chyba. N
 
 ### Farba tagu
 
-Tag má farbu svojej skupiny (`TAG_GROUPS`, `tag()` v `ds.mjs`), skupiny a ich farby nastavuje správca v Nastaveniach
+Tag má farbu svojej skupiny, skupiny a ich farby nastavuje správca v Nastaveniach
 › Stránka › Tagy (`obr-13-stranka`). Farby sú z palety prezývok bez tónera: text je farba skupiny, pozadie 12 % z nej,
 všetko AA. Tag bez skupiny je sivý. Návrh skupín z dumpu: Omša (Slivka), Nálada (Malina), Hra a spev (Tyrkys),
 Žáner (Med), Obdobie (Mach), Téma (Jazero); 108 tagov v skupinách, 86 zriedkavých bez skupiny. Farba je na skupine,
@@ -102,8 +98,8 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
   v `icons/` (`node tools/icons.mjs`), v appke cez `unplugin-icons` a `@iconify-json/iconoven`, takže do stránky ide
   len to, čo sa použije. Vlastné tvary sú len dva: stĺpiky obtiažnosti a záložka módu. Ikony sa nekreslia ručne
   (Karol 31. 10.: „tie ikony sú hrozné“). Vedľa textu sú sivé, farbu má záložka módu, obtiažnosť a logo YouTube.
-  Kde sa vyberá (editor, Môj part), je pri ikone vždy aj slovo (`instrChip`).
-- **Obtiažnosť:** tri stĺpiky vo farbe stupňa (`diffIcon`), so slovom `diffLabel`. V editore je výber z tých istých
+  Kde sa vyberá (editor, Môj part), je pri ikone vždy aj slovo.
+- **Obtiažnosť:** tri stĺpiky vo farbe stupňa so slovom. V editore je výber z tých istých
   troch značiek (`dseg`), nie rozbaľovací zoznam, aby úprava vyzerala ako pieseň.
 - **Riadok piesne** (knižnica, hľadanie, mobil): názov, potom `18+` a `na kontrolu`, vpravo oko so zobrazeniami. Pod ním
   interpret a kategória, vpravo ikony nástrojov, farebná obtiažnosť a zámok, ak pieseň vidí len skupina. Verejná
@@ -114,7 +110,7 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
 - **Editor piesne:** Názov, Interpret (s „bez interpreta“), Kategória, Obtiažnosť, Nástroje, Tagy, YouTube a tri
   prepínače vedľa seba: Verejná, Obsah 18+, Na kontrolu. Pôvodný interpret, Prekladateľ a Pôvod akordov Karol
   31. 10. zrušil, v Partsheete nie sú.
-- **Tlačidlo do iného módu** nesie záložku toho módu (`modeIcon`), napr. modrá pri Upraviť v Akordoch.
+- **Tlačidlo do iného módu** nesie záložku toho módu, napr. modrá pri Upraviť v Akordoch.
 - **Posun textu** (`autoscroll`) je v každom zobrazení piesne: Texty, Akordy, Noty aj mobil. Spustí ho medzerník,
   rýchlosť 1 až 5 menia šípky hore a dole.
 - **Ľudia:** fotka v krúžku, bez fotky prvé písmeno na `--linka`. Meno v jeho farbe, level je číslo v Sofii a pod ním
@@ -159,7 +155,7 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
 | nové | Ukážka dátovej chyby s nedeliteľnými medzerami | `obr-12-nbsp` |
 
 Dáta pochádzajú z dumpu živej DB z 23. 6. 2026 a z Karolových piesní. XP sú prepočítané pravidlami
-zo `sql/xp_events.sql` (pieseň 50, úprava 10, anketa 250).
+z `apps/web/src/lib/server/zoznam.ts` (pieseň 50, úprava 10, anketa 250).
 
 ## Čo návrhy odhalili v dátach (na migráciu v E0)
 

@@ -1,8 +1,8 @@
 // features/kniznica.md in a browser. Run through features/run.ts, which gives PS_BASE and PS_OUT.
 // Once with pages from the server and once from the songbook in the phone (the service worker).
 import { chromium, type Page } from 'playwright-core';
+import { base } from './check.ts';
 
-const base = process.env.PS_BASE!;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });
 const failures: string[] = [];
 const ok = (yes: boolean, what: string) => { if (!yes) failures.push(what); };
