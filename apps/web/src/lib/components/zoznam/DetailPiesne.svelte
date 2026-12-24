@@ -114,9 +114,9 @@
 				</form>
 				<form method="POST" action={kam('clen')} use:enhance={posli} class="rad">
 					<input type="hidden" name="key" value={r.key} />
-					<select name="clen" aria-label="Komu pieseň dať">
+					<select name="clen" aria-label="Komu pieseň dať" value={r.clen ?? ''}>
 						<option value="">Vyber člena</option>
-						{#each clenovia as c}<option value={c.username} selected={c.username === r.clen}>{c.meno}</option>{/each}
+						{#each clenovia as c}<option value={c.username}>{c.meno}</option>{/each}
 					</select>
 					<button class="btn sm" disabled={caka}>Priradiť</button>
 				</form>
@@ -138,7 +138,7 @@
 			<h3>Poznámka</h3>
 			<form method="POST" action={kam('poznamka')} use:enhance={posli} class="rad">
 				<input type="hidden" name="key" value={r.key} />
-				<input name="poznamka" maxlength="300" autocomplete="off" aria-label="Poznámka" defaultValue={r.poznamka ?? ''} />
+				<input name="poznamka" maxlength="300" autocomplete="off" aria-label="Poznámka" value={r.poznamka ?? ''} />
 				<button class="btn sm" disabled={caka}>Uložiť</button>
 			</form>
 			{@render zla('poznamka')}
