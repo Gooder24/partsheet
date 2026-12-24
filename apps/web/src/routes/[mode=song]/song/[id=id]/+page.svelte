@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import { isChordLine, transposeContent } from '@partsheet/engine';
@@ -18,6 +17,7 @@
 	import { offline } from '#lib/offline.svelte.ts';
 	import { neighbours, recalledList, rememberList, type SongList } from '#lib/songList.ts';
 	import { swipe, type SwipeTo } from '#lib/swipe.ts';
+	import { wide } from '#lib/wide.ts';
 	import { canKeepAwake, keepAwake } from '#lib/wakeLock.ts';
 	import Eye from '~icons/iconoven/eye';
 	import YouTube from '~icons/simple-icons/youtube';
@@ -38,8 +38,6 @@
 	// a list that came with the address (a songbook link) is there from the server's first paint
 	let list = $state<SongList | null>(untrack(() => data.list));
 	let fromList = $state<HTMLElement>();
-	// a narrow screen has no side list (lib/ds/app.css), so a phone does not build its hundreds of rows either
-	const wide = new MediaQuery('min-width: 901px', true);
 	// and wins over the one this tab kept
 	$effect(() => { if (data.list) { rememberList(data.list); list = data.list; } });
 	onMount(() => { list ??= recalledList(); });
@@ -263,7 +261,7 @@
 			{/if}
 		</article>
 	</main>
-	<aside class="about">
+	{#if wide.current}<aside class="about">
 		<h2>O piesni</h2>
 		<dl>
 			<div><dt>Interpret</dt><dd>{s.artist ?? 'bez interpreta'}</dd></div>
@@ -285,7 +283,7 @@
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
 		{#if s.youtube && data.editable}<a class="btn wide" href="/{params.mode}/song/{s.id}/kontrola">Kontrola s videom</a>{/if}
-	</aside>
+	</aside>{/if}
 </div>
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->

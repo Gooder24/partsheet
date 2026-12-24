@@ -9,6 +9,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { wide } from '#lib/wide.ts';
 	import { modeOf } from '#lib/modes.ts';
 	import { tempoById } from '#lib/notes/tempo.ts';
 	import type { Filter } from '#lib/server/songs.ts';
@@ -73,7 +74,7 @@
 
 <Header mode={params.mode} q={data.q} list />
 <div class="shell">
-	<aside class="lists">
+	{#if wide.current}<aside class="lists">
 		<h2>Knižnica</h2>
 		<p class="when">hľadá sa v názvoch, interpretoch aj v textoch, bez ohľadu na diakritiku</p>
 		<ul class="list flat cats">
@@ -127,7 +128,7 @@
 				</p>
 			</section>
 		{/each}
-	</aside>
+	</aside>{/if}
 	<main>
 		<h2>{data.q ? `Slovo „${data.q}“` : chosen.length ? 'Vybrané piesne' : 'Najčastejšie otvárané'}</h2>
 		<p class="when">{data.total} {n(data.total)}{data.q || chosen.length ? ', najčastejšie otvárané hore' : ' v knižnici'}</p>
