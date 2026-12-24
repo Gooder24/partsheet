@@ -5,6 +5,9 @@
 	import Tag from '#lib/components/Tag.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import { rememberList } from '#lib/songList.ts';
+	import { beginRows, leaveRows, moreRows, nextRows, rowsOnReturn } from '#lib/rows.ts';
+	import { onMount, tick, untrack } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { modeOf } from '#lib/modes.ts';
 	import { tempoById } from '#lib/notes/tempo.ts';
@@ -13,7 +16,30 @@
 
 	let { data, params }: PageProps = $props();
 	// a song opened from here walks this list with Predošlá, Ďalšia and swipe, and Späť comes back to it
-	$effect(() => rememberList({ q: data.q, search: data.search, songs: data.order }));
+	$effect(() => rememberList({ q: data.q, search: data.search, songs: data.songs.map(({ id, title, artist }) => ({ id, title, artist })) }));
+	// the first screen of songs comes from the server; the rest is added a few at a time while the page has nothing else to do,
+	// so a slow phone draws, scrolls and types at once
+	const at = () => `${params.mode}${data.search}`;
+	let of = untrack(at);
+	let shown = $state(untrack(() => beginRows(of)));
+	$effect.pre(() => {
+		if (at() !== of) [of, shown] = [at(), nextRows(at(), back)];
+	});
+	$effect(() => (shown < data.songs.length ? moreRows((n) => ((shown += n), tick())) : undefined));
+	// Späť comes back to the same place in the list: the rows down to it are there at once
+	let rows = $state<HTMLElement>();
+	const leave = () => leaveRows(of, rows);
+	let back = false;
+	beforeNavigate((to) => {
+		leave();
+		back = to.type === 'popstate';
+	});
+	onMount(() => {
+		const was = rowsOnReturn(of);
+		if (!was) return;
+		shown = Math.max(shown, was.rows);
+		tick().then(() => scrollTo(0, was.y));
+	});
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
 	// one value per filter; choosing the chosen one again takes it off
@@ -42,6 +68,7 @@
 	);
 </script>
 
+<svelte:window onpagehide={leave} />
 <svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Partsheet</title></svelte:head>
 
 <Header mode={params.mode} q={data.q} list />
@@ -108,8 +135,8 @@
 		{#if chosen.length}
 			<p class="chosen">{#each chosen as c}<a class="btn sm" href={link(c.key, c.value)} title="Zrušiť filter">{c.label} ×</a>{/each}</p>
 		{/if}
-		<ul class="hits" style="--c:var(--{modeOf(params.mode).color});--ct:var(--{modeOf(params.mode).text})">
-			{#each data.songs as song (song.id)}<SongRow {song} href="/{params.mode}/song/{song.id}" tagHref={tagOnly} />{/each}
+		<ul class="hits" bind:this={rows} style="--c:var(--{modeOf(params.mode).color});--ct:var(--{modeOf(params.mode).text})">
+			{#each data.songs.slice(0, shown) as song (song.id)}<SongRow {song} href="/{params.mode}/song/{song.id}" tagHref={tagOnly} />{/each}
 		</ul>
 	</main>
 </div>
