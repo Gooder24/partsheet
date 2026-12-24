@@ -13,7 +13,9 @@ import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/serv
 
 const root = path.join(import.meta.dirname, '..');
 const web = path.join(root, 'apps', 'web');
-if (!fs.existsSync(path.join(web, 'build', 'index.js'))) {
+// PS_BUILD and PS_SERVE: another build (a copy of apps/web/build) and the server file that serves it, so two builds run at once
+const build = process.env.PS_BUILD ?? 'build';
+if (!fs.existsSync(path.join(web, build, 'index.js'))) {
 	console.error('features: no build in apps/web/build, run `pnpm build` first');
 	process.exit(1);
 }
@@ -31,6 +33,8 @@ const db = path.join(dir, 'features.sqlite');
 const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'sample-db.mjs'), db], { stdio: 'inherit' });
 if (built.status !== 0) process.exit(1);
 const d = new DatabaseSync(db);
+// one transaction for the fixtures: row by row, every insert was its own commit (30 s on e540, 106 s in CI on asus)
+d.exec("BEGIN");
 d.exec("INSERT OR IGNORE INTO categories (id, name) VALUES (8, 'Duchovné'), (9, 'Ľudovky')");
 d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07'), ('druhy', 'Druhý človek', '', '2026-12-17')");
 // kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video)
@@ -147,6 +151,7 @@ if (specs.includes('offline.spec.ts')) {
 	], d.prepare('SELECT id, title, artist, youtube FROM songs').all() as Piesen[]);
 	z.close();
 }
+d.exec("COMMIT");
 d.close();
 // sessions for tester and for another person, signed with this database's secret as lib/server/auth.ts signs one
 const secret = crypto.randomBytes(32);
@@ -172,7 +177,7 @@ const audio = http.createServer((req, res) => {
 	});
 });
 const audioPort = await new Promise<number>((resolve) => audio.listen(0, '127.0.0.1', () => resolve((audio.address() as net.AddressInfo).port)));
-const server = spawn(process.execPath, ['serve.js'], {
+const server = spawn(process.execPath, [process.env.PS_SERVE ?? 'serve.js'], {
 	cwd: web,
 	// the real recordings service and the old site for passwords stay out of it
 	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9' },

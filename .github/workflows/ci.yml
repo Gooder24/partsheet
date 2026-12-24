@@ -41,7 +41,20 @@ jobs:
         run: pnpm smoke
       # features/: what Karchi does, in Chromium; GitHub's machines have none at /usr/bin/chromium. offline checks the
       # links of the build for partsheet.dvoriste.xyz; the specs that post a form need a build without ORIGIN, since
-      # the one for partsheet.dvoriste.xyz turns down every form posted from 127.0.0.1 (CSRF)
+      # the one for partsheet.dvoriste.xyz turns down every form posted from 127.0.0.1 (CSRF). The two builds are kept
+      # apart (build-origin, and build for the rest), so offline runs beside the rest; every spec has its own server,
+      # port and database.
       - name: Features in a browser
         if: runner.environment != 'github-hosted'
-        run: node features/run.ts offline && env -u ORIGIN pnpm build && node features/run.ts import kontrola mazanie premietanie program spolocenstva zoznam
+        run: |
+          set -o pipefail
+          cp -r apps/web/build apps/web/build-origin
+          sed 's#\./build/index\.js#./build-origin/index.js#' apps/web/serve.js > apps/web/serve-origin.js
+          (PS_BUILD=build-origin PS_SERVE=serve-origin.js node features/run.ts offline 2>&1 | sed 's/^/[offline] /') &
+          offline=$!
+          env -u ORIGIN pnpm build
+          rc=0
+          printf '%s\n' import kontrola mazanie premietanie program spolocenstva zoznam |
+            xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /"' _ {} || rc=1
+          wait "$offline" || rc=1
+          exit $rc
