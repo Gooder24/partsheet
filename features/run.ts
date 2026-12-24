@@ -13,9 +13,7 @@ import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/serv
 
 const root = path.join(import.meta.dirname, '..');
 const web = path.join(root, 'apps', 'web');
-// PS_BUILD and PS_SERVE: another build (a copy of apps/web/build) and the server file that serves it, so two builds run at once
-const build = process.env.PS_BUILD ?? 'build';
-if (!fs.existsSync(path.join(web, build, 'index.js'))) {
+if (!fs.existsSync(path.join(web, 'build', 'index.js'))) {
 	console.error('features: no build in apps/web/build, run `pnpm build` first');
 	process.exit(1);
 }
@@ -177,7 +175,7 @@ const audio = http.createServer((req, res) => {
 	});
 });
 const audioPort = await new Promise<number>((resolve) => audio.listen(0, '127.0.0.1', () => resolve((audio.address() as net.AddressInfo).port)));
-const server = spawn(process.execPath, [process.env.PS_SERVE ?? 'serve.js'], {
+const server = spawn(process.execPath, ['serve.js'], {
 	cwd: web,
 	// the real recordings service and the old site for passwords stay out of it
 	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9' },
