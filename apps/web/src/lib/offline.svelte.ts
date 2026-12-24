@@ -1,8 +1,13 @@
 // The phone's offline copy of the songbook, as the service worker reports it (src/service-worker).
 import { version } from '$app/env';
+import { invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
 
 export type OfflineStatus = { saved: number; total: number; running: boolean; failed: boolean };
 export const offline: OfflineStatus & { supported: boolean } = $state({ saved: 0, total: 0, running: false, failed: false, supported: false });
+
+// the pages the worker puts together from the songbook in the phone
+const MADE = ['/[mode=song]', '/[mode=song]/song/[id=id]', '/manager', '/manager/[id=id]'];
 
 /** Asks the service worker to bring the copy up to date and listens to its progress; the root layout calls it once. */
 export async function startOffline() {
@@ -10,15 +15,16 @@ export async function startOffline() {
 	offline.supported = true;
 	navigator.serviceWorker.addEventListener('message', (e) => {
 		if (e.data?.type === 'offline') Object.assign(offline, e.data.status);
+		// the page came from the phone and the server has something newer since (a song someone edited, a sign-out elsewhere)
+		if (e.data?.type === 'changed' && MADE.includes(page.route.id ?? '')) invalidateAll();
 	});
 	if (await replaceStaleWorker()) return;
 	// without this, Safari and Chrome may clear the copy when the phone runs low on space
 	navigator.storage?.persist?.().catch(() => {});
 	const reg = await navigator.serviceWorker.ready;
 	reg.active?.postMessage({ type: 'sync' });
-	// the first download takes minutes on a slow computer and the browser stops a worker busy for more than five; it
-	// also stops when the signal goes. An open app asks again every minute, the worker goes on where it stopped and
-	// otherwise checks for changed songs at most every half hour (RESYNC in the worker).
+	// a download stops when the signal goes or the browser stops the worker. An open app asks again every minute: the worker
+	// goes on where it stopped and otherwise checks for changed songs at most every half hour (RESYNC in the worker)
 	setInterval(() => reg.active?.postMessage({ type: 'sync' }), 60 * 1000);
 }
 

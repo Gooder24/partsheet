@@ -1,8 +1,7 @@
-import { transposeContent } from '@partsheet/engine';
 import { all, one } from './db.ts';
 import { decorateIds, type Viewer } from './songs.ts';
 import { songbookKeys } from './songbookKeys.ts';
-import { stepsTo } from '#lib/key.ts';
+import { sheetsOf } from '#lib/spevnik.ts';
 import { unique } from '#lib/songList.ts';
 
 export type Person = { username: string; name: string };
@@ -40,25 +39,13 @@ export function songbook(id: number, viewer: Viewer) {
 	return { id: b.id, name: b.name, description: b.description.trim(), modified: b.modified, ownerId: b.owner_id, owner: b.username ? firstName(b.owner) : null, chapters };
 }
 
-/** A songbook as it goes to paper: each song once, in the songbook's order, with its text and chords in the
- *  songbook's key. */
-// zero-width characters from the old site split words in printed PDFs ("neboj\u200d\u200dte")
-const visible = (t = '') => t.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
-
+/** A songbook as it goes to paper (lib/spevnik.ts, the phone makes the same without a signal). */
 export function songbookSheets(id: number, viewer: Viewer) {
 	const book = songbook(id, viewer);
 	if (!book) return null;
-	const order = unique(book.chapters.flatMap((c) => c.songs));
-	const text = new Map(all<{ id: number; content: string; lyrics: string; capo: number; capo_alt: number | null }>(
-		`SELECT id, content, lyrics, capo, capo_alt FROM songs WHERE id IN (${order.map(() => '?').join(',') || 'NULL'})`, ...order.map((s) => s.id)).map((r) => [r.id, r]));
-	return { id: book.id, name: book.name, description: book.description, private: order.some((s) => !s.public),
-		songs: order.map((s) => {
-			// the steps as the song page reads them, from the text as it is stored
-			const raw = text.get(s.id)?.content ?? '';
-			const steps = s.key ? stepsTo(raw, s.key) : null;
-			return { id: s.id, title: s.title, artist: s.artist, content: visible(steps ? transposeContent(raw, steps) : raw), lyrics: visible(text.get(s.id)?.lyrics),
-				capo: text.get(s.id)?.capo ?? 0, capoAlt: text.get(s.id)?.capo_alt ?? null };
-		}) };
+	const ids = unique(book.chapters.flatMap((c) => c.songs)).map((s) => s.id);
+	return sheetsOf(book, new Map(all<{ id: number; content: string; lyrics: string; capo: number; capoAlt: number | null }>(
+		`SELECT id, content, lyrics, capo, capo_alt AS capoAlt FROM songs WHERE id IN (${ids.join(',') || 'NULL'})`).map((r) => [r.id, r])));
 }
 
 const firstName = (name: string | null) => (name ?? '').trim().split(/\s+/)[0] || '';

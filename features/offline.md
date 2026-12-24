@@ -3,8 +3,7 @@
 Otvorí Partsheet so signálom (appka v telefóne alebo v počítači) a počká, kým sa spevník stiahne. Potom signál stratí.
 
 - Keď signál vypadne, prehliadač sťahovanie zastaví alebo sa appka zavrie počas sťahovania, sťahovanie samo pokračuje,
-  kde skončilo (v otvorenej appke do minúty, inak pri ďalšom otvorení): čo už appka má, nesťahuje znova (prvé stiahnutie
-  má pár tisíc stránok, na pomalšom počítači vyše desať minút).
+  kde skončilo (v otvorenej appke do minúty, inak pri ďalšom otvorení): piesne, ktoré už appka má, nesťahuje znova.
 
 - Každý odkaz, ktorý appka ukazuje, sa otvorí rovnako ako so signálom: piesne v Textoch, Akordoch aj Notách,
   záložky Texty, Akordy, Noty a Spevníky, filtre tagov, tempa a obtiažnosti, spevník a piesne v ňom („Späť do

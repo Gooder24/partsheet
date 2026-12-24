@@ -32,9 +32,7 @@ export type SongListItem = {
 };
 
 function groupBy<T extends { song_id: number }>(rows: T[]) {
-	const by = new Map<number, T[]>();
-	for (const r of rows) by.set(r.song_id, [...(by.get(r.song_id) ?? []), r]);
-	return by;
+	return Map.groupBy(rows, (r) => r.song_id);
 }
 
 function decorate(rows: Record<string, unknown>[], terms: string[]): SongListItem[] {
@@ -149,21 +147,30 @@ export function categories(viewer: Viewer) {
 		`SELECT c.name, count(s.id) AS n FROM categories c LEFT JOIN songs s ON s.category_id = c.id AND ${seenBy(viewer)} GROUP BY c.id HAVING n > 0 ORDER BY n DESC`);
 }
 
-export function song(id: number, viewer: Viewer) {
-	const r = one(`${LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner')}
-		LEFT JOIN users u ON u.id = s.owner_id WHERE s.id = ? AND ${seenBy(viewer)}`, id);
-	if (!r) return null;
-	const [item] = decorate([r], []);
-	return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
-		created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
-		capoAlt: (r.capo_alt as string | null) ?? null,
-		// the old songbooks list their songs as "chapter-id," in one text column; the id goes in as text, a number would join as "497.0"
-		// programmes of Masses are songbooks too, one a week: they would bury the real ones
-		songbooks: all<{ id: number; name: string }>(
-			"SELECT id, name FROM songbooks WHERE public = 1 AND ',' || songs || ',' LIKE '%-' || ? || ',%' ORDER BY name", String(id)).filter((b) => !programy().has(b.id)).map((b) => b.name) };
+const FULL = LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner');
+
+/** Whole songs as their page shows them: these ids, or without any every song this viewer sees, most opened first. */
+export function songs(viewer: Viewer, ids?: number[]) {
+	if (ids && !ids.length) return [];
+	const rows = all(`${FULL} LEFT JOIN users u ON u.id = s.owner_id WHERE ${seenBy(viewer)} ${ids ? `AND s.id IN (${ids.map(Math.trunc).join(',')})` : ''} ${ORDER}`);
+	// the old songbooks list their songs as "chapter-id," in one text column
+	// programmes of Masses are songbooks too, one a week: they would bury the real ones
+	const programmes = programy();
+	const books = new Map<number, string[]>();
+	for (const b of all<{ id: number; name: string; songs: string }>('SELECT id, name, songs FROM songbooks WHERE public = 1 ORDER BY name')) {
+		if (programmes.has(b.id)) continue;
+		for (const id of new Set([...b.songs.matchAll(/-(\d+)(?=,|$)/g)].map((m) => Number(m[1])))) books.set(id, [...(books.get(id) ?? []), b.name]);
+	}
+	return decorate(rows, []).map((item, i) => {
+		const r = rows[i];
+		return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
+			created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
+			capoAlt: (r.capo_alt as string | null) ?? null, songbooks: books.get(item.id) ?? [] };
+	});
 }
 
-/** Every song id with its last change, for the phone's offline copy. */
+export const song = (id: number, viewer: Viewer) => songs(viewer, [id])[0] ?? null;
+
 /** Whether someone sees a song others do not: then their library and search are not kept in the phone. */
 export function seesPrivate(viewer: Viewer) {
 	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE s.public = 0 AND ${seenBy(viewer)} LIMIT 1`);
@@ -174,19 +181,15 @@ export function anyPrivate(ids: number[]) {
 	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE public = 0 AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
 }
 
-export function offlineList(viewer: Viewer) {
-	return all<{ id: number; modified: string }>(`SELECT s.id, s.modified FROM songs s WHERE ${seenBy(viewer)} ORDER BY s.id`).map((r) => [r.id, r.modified] as const);
-}
-
 /** The library page for an address: songs found by q and narrowed by the filters, with what the side panel lists. */
 export function libraryPage(url: URL, viewer: Viewer) {
 	const q = url.searchParams.get('q')?.trim() ?? '';
 	const filter = filterOf(url.searchParams);
-	return { q, filter, search: url.search, ...library(viewer, q, filter), order: libraryOrder(viewer, q, filter), categories: categories(viewer), facets: facets(viewer) };
+	return { q, filter, search: url.search, ...library(viewer, q, filter), categories: categories(viewer), facets: facets(viewer) };
 }
 export type LibraryPage = ReturnType<typeof libraryPage>;
 
-/** Every song with its lyrics, most opened first, and the side panel: what the phone searches without a signal. */
+/** Every song with its lyrics, most opened first, and the side panel. */
 export function searchIndex(viewer: Viewer) {
 	const rows = all(`${LIST} WHERE ${seenBy(viewer)} ${ORDER}`);
 	const songs = decorate(rows, []).map((s, i) => ({ ...s, lyrics: String(rows[i].lyrics) }));

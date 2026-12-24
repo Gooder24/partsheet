@@ -17,42 +17,42 @@ try {
 	const phone = await ctx.newPage();
 	const errors: string[] = [];
 	phone.on('pageerror', (e) => errors.push(String(e)));
-	// the signal goes in the middle of the first download; once it is back the download goes on and fetches nothing
-	// it already has. What the worker downloads: its requests other than the code and pictures it keeps on install.
-	let pass = 20;
+	// the signal goes in the middle of the first download, after one part of the songs; once it is back the download goes
+	// on and fetches no song it already has
+	const asked = (url: URL) => url.searchParams.get('id')?.split(',') ?? [];
 	const first: string[] = [];
 	const again: string[] = [];
-	await ctx.route('**/*', (route) => {
-		const r = route.request();
-		const url = new URL(r.url());
-		if (!r.serviceWorker() || /^\/_app\/|\.(?!json$)\w+$/.test(url.pathname)) return route.continue();
-		if (pass === Infinity) again.push(url.pathname + url.search);
-		else if (pass-- > 0) first.push(url.pathname + url.search);
-		else return route.abort('internetdisconnected');
+	let signal: 'na začiatku' | 'preč' | 'späť' = 'na začiatku';
+	await ctx.route('**/spevnik.json*', (route) => {
+		const ids = asked(new URL(route.request().url()));
+		if (signal === 'späť') again.push(...ids);
+		else if (first.length) {
+			signal = 'preč';
+			return route.abort('internetdisconnected');
+		} else first.push(...ids);
 		return route.continue();
 	});
 	await phone.goto(`${base}/chords`);
 	const kept = () => phone.evaluate(async () => {
-		for (const k of await caches.keys()) if (k.startsWith('pages-')) return (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
-		return [];
+		for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
+		return false;
 	});
-	for (let i = 0; pass >= 0; i++) {
-		if (i > 3000) throw new Error('sťahovanie nedošlo ani do 20 stránok');
+	for (let i = 0; signal !== 'preč'; i++) {
+		if (i > 600) throw new Error('sťahovanie nedošlo k druhej časti piesní');
 		await phone.waitForTimeout(100);
 	}
-	// what was on its way when the signal went has settled
-	await phone.waitForTimeout(2000);
-	const before = new Set(await kept());
-	pass = Infinity;
-	// the songbook is in the phone once the worker kept the list it downloaded by; the open app goes on by itself
-	for (let i = 0; !(await kept()).includes('/offline.json'); i++) {
-		if (i > 900) throw new Error('spevník sa po výpadku nedostiahol do 15 minút');
+	await phone.waitForTimeout(1000);
+	if (await kept()) failures.push('spevník bez polovice piesní sa tvári ako celý');
+	signal = 'späť';
+	// the open app goes on by itself
+	for (let i = 0; !(await kept()); i++) {
+		if (i > 120) throw new Error('spevník sa po výpadku nedostiahol do 2 minút');
 		await phone.waitForTimeout(1000);
 	}
-	const twice = first.filter((k) => k !== '/offline.json' && before.has(k) && again.includes(k));
-	console.log(`offline: po výpadku stiahnuté ${first.length} + ${again.length}, znova ${twice.length}`);
+	const twice = first.filter((id) => again.includes(id));
+	console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
 	if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
-	await ctx.unroute('**/*');
+	await ctx.unroute('**/spevnik.json*');
 	// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
 	await phone.goto(`${base}/notes`);
 	await phone.locator('a.wordmark').click();

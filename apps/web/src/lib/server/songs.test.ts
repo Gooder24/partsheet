@@ -12,7 +12,7 @@ const { dir } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchov
 		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 'la', 10);
 	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics FROM songs;`);
 fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 1: { abc: 'X:1\nQ:1/4=144\nK:C\nC|', by: 'b', at: '', source: '' }, 3: { abc: 'X:1\nQ:60\nK:C\nC|', by: 'a', at: '', source: '' } }));
-const { library, libraryOrder, offlineList, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
+const { library, libraryOrder, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
 
 const anna = { id: 2, admin: false };
 const boris = { id: 3, admin: false };
@@ -24,7 +24,6 @@ describe('Viditeľnosť', () => {
 			expect(library(who, '').songs.map((s) => s.id)).toEqual(sees);
 			expect(libraryOrder(who).map((s) => s.id)).toEqual(sees);
 			expect(searchIndex(who).songs.map((s) => s.id)).toEqual(sees);
-			expect(offlineList(who).map(([id]) => id).sort()).toEqual([...sees].sort());
 			expect(!!song(3, who)).toBe(sees.includes(3 as never));
 		}
 		expect(library(boris, 'la').total).toBe(2);

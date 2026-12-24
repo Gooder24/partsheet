@@ -3,6 +3,8 @@
 	// it, as a printed part does. With onpick a click on a note gives its characters in the text, for the notes editor.
 	import { onMount } from 'svelte';
 	import type { Range } from './edit.ts';
+	// a file of its own with its name, so the service worker can leave it until a song has notes
+	import abcjsFile from 'abcjs/dist/abcjs-basic-min.js?url';
 
 	let { abc, label, onpick, selected = null }: { abc: string; label: string; onpick?: (r: Range) => void; selected?: Range | null } = $props();
 
@@ -10,7 +12,10 @@
 	let width = $state(0);
 	let abcjs = $state<typeof import('abcjs') | null>(null);
 	onMount(() => {
-		import('abcjs').then((m) => (abcjs = m.default ?? m));
+		const loaded = () => (globalThis as unknown as { ABCJS?: typeof import('abcjs') }).ABCJS ?? null;
+		if ((abcjs = loaded())) return;
+		const script = Object.assign(document.createElement('script'), { src: abcjsFile, onload: () => (abcjs = loaded()) });
+		document.head.append(script);
 	});
 
 	// the title is on the sheet already; a comment of the same length keeps clicked positions true to the text

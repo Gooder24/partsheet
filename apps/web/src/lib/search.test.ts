@@ -20,14 +20,14 @@ const find = (search: string) => searchOffline(index, new URL(`https://x/chords$
 
 describe('searchOffline', () => {
 	it('ignores case and diacritics and matches the start of words, most opened first', () => {
-		expect(find('?q=svaty').order.map((s) => s.id)).toEqual([7, 3]);
-		expect(find('?q=SVAT').order.map((s) => s.id)).toEqual([7, 3, 5]);
+		expect(find('?q=svaty').songs.map((s) => s.id)).toEqual([7, 3]);
+		expect(find('?q=SVAT').songs.map((s) => s.id)).toEqual([7, 3, 5]);
 		expect(find('?q=atý').total).toBe(0);
 	});
 
 	it('needs every word, from the title, artist or lyrics', () => {
-		expect(find('?q=duch+vietor').order.map((s) => s.id)).toEqual([3]);
-		expect(find('?q=lamaci').order.map((s) => s.id)).toEqual([3]);
+		expect(find('?q=duch+vietor').songs.map((s) => s.id)).toEqual([3]);
+		expect(find('?q=lamaci').songs.map((s) => s.id)).toEqual([3]);
 		expect(find('?q=duch+noc').total).toBe(0);
 	});
 
@@ -38,21 +38,21 @@ describe('searchOffline', () => {
 	});
 
 	it('narrows by tag, difficulty and instrument, alone and with words', () => {
-		expect(find('?tag=omša').order.map((s) => s.id)).toEqual([7]);
-		expect(find('?obtiaznost=easy&q=svat').order.map((s) => s.id)).toEqual([7]);
-		expect(find('?nastroj=guitar').order.map((s) => s.id)).toEqual([3]);
+		expect(find('?tag=omša').songs.map((s) => s.id)).toEqual([7]);
+		expect(find('?obtiaznost=easy&q=svat').songs.map((s) => s.id)).toEqual([7]);
+		expect(find('?nastroj=guitar').songs.map((s) => s.id)).toEqual([3]);
 		expect(find('').total).toBe(3);
 		expect(find('?q=noc&tag=omša').total).toBe(0);
 	});
 
 	it('narrows by the tempo band of the notes', () => {
-		expect(find('?tempo=pomale').order.map((s) => s.id)).toEqual([5]);
+		expect(find('?tempo=pomale').songs.map((s) => s.id)).toEqual([5]);
 		expect(find('?tempo=rychle').total).toBe(0);
 	});
 
 	it('narrows by category', () => {
-		expect(find('?kategoria=%C4%BDudovky').order.map((s) => s.id)).toEqual([5]);
-		expect(find('?kategoria=Duchovn%C3%A9').order.map((s) => s.id)).toEqual([7, 3]);
+		expect(find('?kategoria=%C4%BDudovky').songs.map((s) => s.id)).toEqual([5]);
+		expect(find('?kategoria=Duchovn%C3%A9').songs.map((s) => s.id)).toEqual([7, 3]);
 	});
 
 	it('keeps the query for Späť and the filter chips', () => {

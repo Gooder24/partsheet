@@ -25,9 +25,6 @@ export function saveZaradenie(user: User, songId: number, z: Zaradenie | null) {
 	write(all);
 }
 
-/** When someone last said where a song fits, for the phone's copy of its page. */
-export const zaradenieZmenene = () => new Map(Object.entries(read()).map(([id, z]) => [Number(id), z.kedy]));
-
 /** The form of "Hodí sa na" as a Zaradenie; the order of casti, chvaly and temy is the order they were picked in. */
 export function cleanZaradenie(form: FormData): Zaradenie {
 	const zoznam = <T extends object>(name: string, co: T, max: number) => [...new Set(String(form.get(name) ?? '').split(','))].filter((x) => jeKluc(co, x)).slice(0, max) as (keyof T & string)[];

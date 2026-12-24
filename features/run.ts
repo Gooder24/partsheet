@@ -121,6 +121,16 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		miesta: [], spevniky: { 9902: { spolocenstvo: 1, miesto: null } }
 	}));
 }
+// offline.spec.ts: enough songs that the phone downloads the songbook in more than one part
+if (specs.includes('offline.spec.ts')) {
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	const song = d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
+		VALUES (?, ?, 'Dlhý spevník', ?, 1, 0, '2026-12-24', '2026-12-24', ?, ?, 0)`);
+	for (let i = 1; i <= 150; i++) {
+		song.run(991000 + i, `Pieseň do počtu ${i}`, tester, `G\n1. Riadok do počtu ${i}`, `Riadok do počtu ${i}`);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(991000 + i, `Pieseň do počtu ${i}`, 'Dlhý spevník', `Riadok do počtu ${i}`);
+	}
+}
 // zoznam.spec.ts: the catalogue beside the songbook, with a finished song, one druhy may check (its video is set), a disputed
 // one, one in the plan and enough others for a second page
 {

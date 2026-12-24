@@ -1,5 +1,5 @@
-// Library search shared by the server and the phone. The server asks SQLite (songs_fts); without a signal the phone
-// runs searchOffline over its kept copy of the songbook, so both have to read the words and filters the same way.
+// Library search shared by the server and the phone. The server asks SQLite (songs_fts); a phone with the songbook
+// runs searchOffline over its copy of the songbook, so both have to read the words and filters the same way.
 import type { LibraryPage, SearchIndex, Segment } from './server/songs.ts';
 import { tempoBand } from './notes/tempo.ts';
 
@@ -48,7 +48,6 @@ export function searchOffline(index: SearchIndex, url: URL): LibraryPage {
 	return {
 		q, filter, search: url.search, total: found.length,
 		songs: found.map(({ lyrics, ...s }) => ({ ...s, line: terms.length ? matchedLine(lyrics, terms) : null })),
-		order: found.map(({ id, title, artist }) => ({ id, title, artist })),
 		categories: index.categories, facets: index.facets
 	};
 }

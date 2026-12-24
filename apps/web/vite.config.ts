@@ -15,7 +15,8 @@ export default defineConfig({
 			// BUILD_OUT=build-next builds a trial next to the running build/, which serve.js keeps serving
 			adapter: adapter({ out: process.env.BUILD_OUT ?? 'build' }),
 			// adapter-node 6 no longer reads ORIGIN at runtime; without it every request looks like https
-			paths: { origin: process.env.ORIGIN }
+			// relative: false, because the phone keeps one empty page and answers every address with it
+			paths: { origin: process.env.ORIGIN, relative: false }
 		}),
 		// one icon set (IconOven), only the icons a page imports end up in it
 		Icons({ compiler: 'svelte' })

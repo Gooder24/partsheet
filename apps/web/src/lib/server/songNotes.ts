@@ -12,9 +12,6 @@ const { look, read, write } = subor<Record<string, Notes>>('song-notes.json', {}
 
 export const notesOf = (songId: number): Notes | null => look()[songId] ?? null;
 
-/** When each song's notes last changed: the offline list counts it as a change of the song (its tempo is on its pages). */
-export const notesChanged = (): Map<number, string> => new Map(Object.entries(read()).map(([id, n]) => [Number(id), n.at]));
-
 /** Each song whose notes give a tempo, with its beats a minute: what the library's Tempo filter sorts by. */
 export const tempos = (): Map<number, number> =>
 	new Map(Object.entries(look()).flatMap(([id, n]) => { const t = tempoOf(n.abc); return t ? [[Number(id), t] as const] : []; }));
