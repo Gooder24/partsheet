@@ -68,7 +68,7 @@
 		{@render vyber('Téma', TEMY, temy, (k) => (temy = toggle(temy, k as Tema, 5)), 'Prvá zvolená je hlavná, najviac päť.')}
 		<div class="f"><span id="lz">Živosť</span>
 			<div class="seg" role="radiogroup" aria-labelledby="lz">
-				{#each ZIVOST as t, i}<label class:on={zivost === i + 1}><input type="radio" name="zivost" value={i + 1} checked={zivost === i + 1} onchange={() => (zivost = i + 1)} />{t}</label>{/each}
+				{#each ZIVOST as t, i}<label class:on={zivost === i + 1}><input type="radio" name="zivost" value={i + 1} bind:group={zivost} />{t}</label>{/each}
 			</div>
 		</div>
 		<label class="f uzke"><span>Poznámka</span><input name="poznamka" bind:value={poznamka} maxlength="200" autocomplete="off" placeholder="napr. len na svadbu" /></label>

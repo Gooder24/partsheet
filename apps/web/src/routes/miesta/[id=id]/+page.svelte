@@ -69,9 +69,9 @@
 			<details class="nastav" open={form?.co === 'upravit'}>
 				<summary>Nastavenie miesta</summary>
 				<form method="POST" action="?/upravit" class="polia" use:enhance={() => async ({ update }) => update({ reset: false })}>
-					<label class="f"><span>Meno</span><input name="meno" required maxlength="80" value={data.meno} autocomplete="off" /></label>
-					<label class="f"><span>Adresa</span><input name="adresa" maxlength="160" value={data.adresa} autocomplete="off" /></label>
-					<label class="f"><span>Čo to je</span><select name="druh" value={data.druh}>{#each Object.entries(DRUHY) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
+					<label class="f"><span>Meno</span><input name="meno" required maxlength="80" defaultValue={data.meno} autocomplete="off" /></label>
+					<label class="f"><span>Adresa</span><input name="adresa" maxlength="160" defaultValue={data.adresa} autocomplete="off" /></label>
+					<label class="f"><span>Čo to je</span><select name="druh">{#each Object.entries(DRUHY) as [k, v] (k)}<option value={k} selected={k === data.druh}>{v}</option>{/each}</select></label>
 					<button class="btn pri">Uložiť</button>
 					{#if form?.co === 'upravit' && form.error}<p class="err" role="alert">{form.error}</p>{/if}
 				</form>

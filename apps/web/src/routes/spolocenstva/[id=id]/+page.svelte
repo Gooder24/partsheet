@@ -67,8 +67,8 @@
 			<details class="nastav" open={form?.co === 'upravit'}>
 				<summary>Nastavenie spoločenstva</summary>
 				<form method="POST" action="?/upravit" class="polia" use:enhance={() => async ({ update }) => update({ reset: false })}>
-					<label class="f"><span>Meno</span><input name="meno" required maxlength="80" value={data.meno} autocomplete="off" /></label>
-					<label class="f"><span>Popis</span><input name="popis" maxlength="300" value={data.popis} autocomplete="off" /></label>
+					<label class="f"><span>Meno</span><input name="meno" required maxlength="80" defaultValue={data.meno} autocomplete="off" /></label>
+					<label class="f"><span>Popis</span><input name="popis" maxlength="300" defaultValue={data.popis} autocomplete="off" /></label>
 					<button class="btn pri">Uložiť</button>
 					{#if form?.co === 'upravit' && form.error}<p class="err" role="alert">{form.error}</p>{/if}
 				</form>

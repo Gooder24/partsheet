@@ -5,7 +5,7 @@
 
 	let { data, form }: PageProps = $props();
 	const q = $derived(data.book ? `?spevnik=${data.book}` : '');
-	let kam = $state<number | ''>('');
+	let kam = $state<number | ''>();
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 </script>
 
