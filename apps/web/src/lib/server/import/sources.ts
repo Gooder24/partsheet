@@ -15,12 +15,14 @@ export type Fetched = { ok: true; title: string; artist: string; content: string
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
 
 async function fetchPage(url: string, timeoutMs = 25_000) {
-	const res = await fetch(url, {
+	// tests only: PARTSHEET_SIET sends the same request to a stand-in server, ?url= holding the real address
+	const siet = process.env.PARTSHEET_SIET;
+	const res = await fetch(siet ? `${siet}/?url=${encodeURIComponent(url)}` : url, {
 		headers: { 'user-agent': UA, 'accept-language': 'sk,cs;q=0.9,en;q=0.8' },
 		redirect: 'follow',
 		signal: AbortSignal.timeout(timeoutMs)
 	});
-	return { status: res.status, url: res.url || url, body: await res.text() };
+	return { status: res.status, url: siet ? url : res.url || url, body: await res.text() };
 }
 
 const inner = (el: HTMLElement) => el.innerHTML;

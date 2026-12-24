@@ -1,0 +1,49 @@
+[package]
+name = "partsheet-server"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "partsheet-server"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+brotli = { version = "8", default-features = false, features = ["std"] }
+bytes = "1"
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.3"
+hmac = "0.12"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+icu_collator = "2"
+icu_locale_core = "2"
+regress = "0.10"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.10"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "signal", "macros", "fs", "io-util"] }
+unicode-normalization = "0.1"
+unicode-properties = "0.1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+url = "2"
+
+# while working: `cargo build`, quick to build and quick enough to compare answers with the node server
+[profile.dev]
+debug = false
+opt-level = 1
+incremental = false
+[profile.dev.package."*"]
+opt-level = 2
+
+# what would be deployed: `cargo build --release`
+[profile.release]
+debug = false
+strip = true
+lto = "fat"
+codegen-units = 1

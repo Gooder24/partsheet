@@ -175,7 +175,9 @@ const audio = http.createServer((req, res) => {
 	});
 });
 const audioPort = await new Promise<number>((resolve) => audio.listen(0, '127.0.0.1', () => resolve((audio.address() as net.AddressInfo).port)));
-const server = spawn(process.execPath, ['serve.js'], {
+// SERVER=rust runs the Rust server (PARTSHEET_RUST, or apps/server/target/release/partsheet-server) with the same environment
+const kind = process.env.SERVER ?? 'node';
+const server = spawn(kind === 'rust' ? (process.env.PARTSHEET_RUST ?? path.join(root, 'apps', 'server', 'target', 'release', 'partsheet-server')) : process.execPath, kind === 'rust' ? [] : ['serve.js'], {
 	cwd: web,
 	// the real recordings service and the old site for passwords stay out of it
 	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9' },
@@ -190,7 +192,7 @@ try {
 	}
 	for (const spec of specs) {
 		// not spawnSync: the stand-in service answers from this process
-		const status = await new Promise<number | null>((done) => spawn(process.execPath, [path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } }).on('close', done));
+		const status = await new Promise<number | null>((done) => spawn(process.execPath, [...(kind === 'rust' ? ['--import', path.join(import.meta.dirname, 'pockaj.ts')] : []), path.join(import.meta.dirname, spec)], { stdio: 'inherit', env: { ...process.env, PS_BASE: base, PS_COOKIE: session('tester'), PS_COOKIE_DRUHY: session('druhy'), PS_OUT: out } }).on('close', done));
 		console.log(`${status === 0 ? 'ok  ' : 'FAIL'} ${spec}`);
 		if (status !== 0) failed++;
 	}
