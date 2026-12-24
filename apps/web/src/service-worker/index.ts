@@ -53,6 +53,8 @@ const abs = (p: string) => '/' + p.replace(/^\//, '');
 // same letters, as wide and wrapped the same, without a signal; the others are fetched once a page uses them, then kept
 const isOtherFont = (path: string) => /\.(woff2?|ttf)$/.test(path) && !/-latin(-ext)?-\d+-normal\.[^./]+\.woff2$/.test(path);
 // what draws the notes is a third of all the code: it comes with the first song that has notes
+// the page of an error, which the app wants at every start though nothing names it
+const ERROR_PAGE = immutable.map((f) => f.path).find((p) => /\/nodes\/1\.[^/]+\.js$/.test(p));
 const isNotes = (path: string) => /\/abcjs[^/]*\.js$/.test(path);
 const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isOtherFont(p) && !isNotes(p)), ...assets.map((f) => f.path)].map(abs));
 
@@ -158,7 +160,16 @@ async function fromPhone(request: Request): Promise<Response | null> {
 	if (data) page.pathname = url.pathname.slice(0, -'/__data.json'.length) || '/';
 	const user = await signedIn(), made = pageOf(k.book, user, page);
 	if (!made) return null;
-	return data ? dataOf(url, user, made) : ((await (await caches.open(SHELL)).match(blankOf(page.pathname))) ?? null);
+	return data ? dataOf(url, user, made) : blankPage(page);
+}
+
+/** The blank page for an address, which names what the app is going to ask for, so it comes beside the code and not after it. */
+async function blankPage(url: URL) {
+	const kept = await (await caches.open(SHELL)).match(blankOf(url.pathname));
+	if (!kept) return null;
+	const wants = SONG.test(url.pathname) ? `${url.pathname}/__data.json${url.search ? `${url.search}&` : '?'}x-sveltekit-invalidated=11` : LIBRARY.test(url.pathname) ? `/library.json${url.search}` : '';
+	const early = (ERROR_PAGE ? `<link rel="modulepreload" href="${abs(ERROR_PAGE)}">` : '') + (wants ? `<link rel="preload" as="fetch" crossorigin="anonymous" href="${wants.replaceAll('&', '&amp;').replaceAll('"', '%22')}">` : '');
+	return new Response((await kept.text()).replace('</head>', () => `${early}</head>`), { headers: kept.headers });
 }
 
 const pathOf = (url: URL) => url.pathname.replace(/\/__data\.json$/, '') || '/';
