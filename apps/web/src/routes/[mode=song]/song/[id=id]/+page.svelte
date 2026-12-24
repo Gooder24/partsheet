@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import { isChordLine, transposeContent } from '@partsheet/engine';
@@ -37,6 +38,8 @@
 	// a list that came with the address (a songbook link) is there from the server's first paint
 	let list = $state<SongList | null>(untrack(() => data.list));
 	let fromList = $state<HTMLElement>();
+	// a narrow screen has no side list (lib/ds/app.css), so a phone does not build its hundreds of rows either
+	const wide = new MediaQuery('min-width: 901px', true);
 	// and wins over the one this tab kept
 	$effect(() => { if (data.list) { rememberList(data.list); list = data.list; } });
 	onMount(() => { list ??= recalledList(); });
@@ -92,7 +95,8 @@
 	const CHORD_PX = 17;
 	let boxWidth = $state(0);
 	let charWidth = $state(0);
-	onMount(() => {
+	$effect(() => {
+		if (!chords || charWidth) return;
 		// the width of one monospace character per px of font size, measured once the font has loaded
 		document.fonts.ready.then(() => {
 			const probe = Object.assign(document.createElement('pre'), { textContent: 'x'.repeat(40) });
@@ -148,7 +152,7 @@
 	<aside class="from">
 		{#if list?.back && inList}<a class="btn sm" href={list.back}>Späť do spevníka</a>
 		{:else}<a class="btn sm" href="/{params.mode}{around?.search ?? ''}">Späť do knižnice</a>{/if}
-		{#if list && (inList || !list.back)}
+		{#if wide.current && list && (inList || !list.back)}
 			<h2>{list.title ?? (list.q ? `Slovo „${list.q}“` : list.search ? 'Vybrané piesne' : 'Knižnica')}</h2>
 			<p class="when">{list.songs.length} {n(list.songs.length)}</p>
 			<ul class="list flat" bind:this={fromList}>
