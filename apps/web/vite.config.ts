@@ -3,6 +3,9 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import Icons from 'unplugin-icons/vite';
 import type { Plugin } from 'vite';
+import type { Adapter } from '@sveltejs/kit';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // The pages a phone opens without a signal. Their code is kept in the phone; the editors, Premietanie and the rest need the
 // server anyway, so their code comes when someone opens them (src/service-worker).
@@ -43,6 +46,26 @@ function withoutSignal(): Plugin {
 	};
 }
 
+/** adapter-node without what the server never opens: the maps of its own code, a second copy of the browser's files, and
+ *  the gzip copies (every browser that keeps the app takes brotli; the rest get the file as it is). */
+function smallAdapter(out: string): Adapter {
+	const node = adapter({ out });
+	return {
+		...node,
+		async adapt(builder) {
+			await node.adapt(builder);
+			for (const d of ['_app', '.vite']) fs.rmSync(path.join(out, 'server', d), { recursive: true, force: true });
+			for (const f of fs.readdirSync(out, { recursive: true, encoding: 'utf8' })) {
+				if (f.startsWith('server') ? f.endsWith('.js.map') : f.endsWith('.gz')) fs.rmSync(path.join(out, f));
+			}
+			// and the server's list of them: with it a browser that takes only gzip would ask for a file that is gone
+			const table = path.join(out, 'adapter-node.js'), text = fs.readFileSync(table, 'utf8'), small = text.replace(/,\\"gz\\":\d+/g, '');
+			if (small === text) throw new Error('adapter-node.js no longer names the gzip copies the way smallAdapter (vite.config.ts) takes them out');
+			fs.writeFileSync(table, small);
+		}
+	};
+}
+
 export default defineConfig({
 	// the tests cover plain modules: without SvelteKit each test file starts in a fraction of the time
 	plugins: process.env.VITEST ? [] : [
@@ -54,7 +77,7 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			// BUILD_OUT=build-next builds a trial next to the running build/, which serve.js keeps serving
-			adapter: adapter({ out: process.env.BUILD_OUT ?? 'build' }),
+			adapter: smallAdapter(process.env.BUILD_OUT ?? 'build'),
 			// adapter-node 6 no longer reads ORIGIN at runtime; without it every request looks like https
 			// relative: false, because the phone keeps one empty page and answers every address with it
 			paths: { origin: process.env.ORIGIN, relative: false },
@@ -72,6 +95,8 @@ export default defineConfig({
 		{ name: 'cesta', test: /\[mode=song\]\/(song\/\[id=id\]\/)?\+page\.svelte|components\/(SongRow|SongNav|NotesView|AutoScroll|Difficulty|Tag|Icon)|lib\/(rows|fit|swipe|wakeLock|songList|key|wide|listParts|notes\/(parts|tempo))\.|partsheet\/packages\/engine|~icons/, priority: 2 },
 		{ name: 'spolocne', minShareCount: 4, priority: 1 }
 	] } } } } } },
+	// the build runs with nothing installed beside it
+	ssr: { noExternal: ['@partsheet/engine'] },
 	server: { fs: { allow: ['../../packages'] } },
 	test: {
 		expect: { requireAssertions: true },
