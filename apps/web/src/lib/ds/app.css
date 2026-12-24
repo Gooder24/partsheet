@@ -89,8 +89,6 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .editor .tick{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:400;cursor:pointer}
 .editor .tick input{width:20px;height:20px;min-height:0;accent-color:var(--toner)}
 .ps .editor .f input:disabled{border-style:dashed;background:var(--papier);color:var(--sivy)}
-.editor .locked{height:48px;border:1.5px dashed var(--linka);border-radius:10px;background:var(--stol);display:flex;align-items:center;
-  justify-content:space-between;padding:0 12px;color:var(--sivy);font-size:16px}
 .editor .help{font-size:13.5px;color:var(--sivy);line-height:1.35}
 .editor .dseg{display:grid;grid-template-columns:repeat(3,1fr)}
 /* Viditeľnosť: one switch with three stops, the dark thumb under the chosen one */
