@@ -368,7 +368,7 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	await report();
 	for (let i = 0; i < todo.length; i += BATCH) {
 		const now = new Map(todo.slice(i, i + BATCH));
-		const res = await fetch(`${SONGS}?id=${[...now.keys()].join(',')}`, { credentials: 'omit', cache: 'no-store' });
+		const res = await fetch(`${SONGS}?slova=0&id=${[...now.keys()].join(',')}`, { credentials: 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${SONGS}`);
 		// the songs are of the versions asked for only while nobody saved anything; the next try starts from a new list
 		if (res.headers.get('x-spevnik') !== v) throw new Error('the songbook changed meanwhile');
@@ -382,6 +382,8 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	}
 	// in the server's order, the most opened first
 	const songs = versions.flatMap(([id]) => have.get(id)?.[1] ?? []);
+	// a song kept by an older build has its words twice
+	for (const s of songs) delete (s as { lyrics?: string }).lyrics;
 	await keep(WHOLE, { v, versions, songs, frame } satisfies Whole);
 	await cache.delete(PART);
 	kept = Promise.resolve({ v, versions: new Map(versions), book: songbookOf(songs, frame) });

@@ -1,6 +1,7 @@
 // Library search shared by the server and the phone. The server asks SQLite (songs_fts); a phone with the songbook
 // runs searchOffline over its copy of the songbook, so both have to read the words and filters the same way.
-import type { LibraryPage, SearchIndex, Segment } from './server/songs.ts';
+import { lyricsOf } from '@partsheet/engine';
+import type { LibraryPage, Segment, SongListItem } from './server/songs.ts';
 import { tempoBand } from './notes/tempo.ts';
 
 // search ignores case and diacritics, the same way FTS5's unicode61 tokenizer does
@@ -22,11 +23,11 @@ export const filterOf = (p: URLSearchParams): Filter => ({
 	category: p.get('kategoria') ?? '', tag: p.get('tag') ?? '', difficulty: p.get('obtiaznost') ?? '', instrument: p.get('nastroj') ?? '', tempo: p.get('tempo') ?? ''
 });
 
-type Indexed = SearchIndex['songs'][number];
-const wordsOf = new WeakMap<Indexed, string[]>();
-function words(s: Indexed) {
+export type Searched = SongListItem & { content: string };
+const wordsOf = new WeakMap<Searched, string[]>();
+function words(s: Searched) {
 	let w = wordsOf.get(s);
-	if (!w) wordsOf.set(s, (w = termsOf(`${s.title}\n${s.artist ?? ''}\n${s.lyrics}`)));
+	if (!w) wordsOf.set(s, (w = termsOf(`${s.title}\n${s.artist ?? ''}\n${lyricsOf(s.content)}`)));
 	return w;
 }
 
@@ -34,7 +35,7 @@ function words(s: Indexed) {
  * The library page worked out from the kept songbook, as the server would answer it: every word has to start a word
  * of the title, artist or lyrics (FTS5 "word"*), filters narrow, most opened first (the index comes in that order).
  */
-export function searchOffline(index: SearchIndex, url: URL): LibraryPage {
+export function searchOffline(index: { songs: Searched[] } & Pick<LibraryPage, 'categories' | 'facets'>, url: URL): LibraryPage {
 	const q = url.searchParams.get('q')?.trim() ?? '';
 	const filter = filterOf(url.searchParams);
 	const terms = termsOf(q);
@@ -47,7 +48,7 @@ export function searchOffline(index: SearchIndex, url: URL): LibraryPage {
 		&& (!filter.tempo || (!!s.tempo && tempoBand(s.tempo).id === filter.tempo)));
 	return {
 		q, filter, search: url.search, total: found.length,
-		songs: found.map(({ lyrics, ...s }) => ({ ...s, line: terms.length ? matchedLine(lyrics, terms) : null })),
+		songs: found.map(({ content, ...s }) => ({ ...s, line: terms.length ? matchedLine(lyricsOf(content), terms) : null })),
 		categories: index.categories, facets: index.facets
 	};
 }

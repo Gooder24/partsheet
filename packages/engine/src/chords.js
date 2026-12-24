@@ -123,7 +123,12 @@ export function isMarkLine(line) {
 
 const isChordPair = token => token.includes("-") && token.split("-").every(part => CHORD_TOKEN_REGEX.test(part));
 
+const isChordOrMark = token => CHORD_TOKEN_REGEX.test(token) || CHORD_MARKER_REGEX.test(token) || isChordPair(token);
+
 export function isChordLine(line) {
-    const tokens = String(line ?? "").split(/[\s,]+/).filter(Boolean);
-    return tokens.length > 0 && tokens.every(token => CHORD_TOKEN_REGEX.test(token) || CHORD_MARKER_REGEX.test(token) || isChordPair(token));
+    const text = String(line ?? "");
+    // most lines are words, and the first of them says so already
+    const first = /[^\s,]+/.exec(text);
+    if (!first || !isChordOrMark(first[0])) return false;
+    return text.split(/[\s,]+/).filter(Boolean).every(isChordOrMark);
 }

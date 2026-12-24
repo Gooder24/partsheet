@@ -20,7 +20,7 @@ import { kamSaHodi } from '#lib/program/typy.ts';
 import { FORMAT, type Frame, type Me, type State, type WholeSong } from '#lib/spevnik.ts';
 
 // What the phone downloads of the songbook (lib/spevnik.ts), only what everyone sees. Songs by their ids, or all.
-export function wholeSongs(ids?: number[]): WholeSong[] {
+export function wholeSongs(ids?: number[]): (WholeSong & { lyrics: string })[] {
 	const kam = new Map(piesne(null, ids).map((p) => [p.id, { na: kamSaHodi(p), potvrdene: p.potvrdene }]));
 	return songs(null, ids).map((s) => ({ ...s, sources: sourcesOf(s.id), hodiSa: kam.get(s.id) ?? null, notes: notesOf(s.id) }));
 }

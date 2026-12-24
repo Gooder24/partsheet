@@ -11,11 +11,11 @@ export function normalizeContent(content) {
 
 /** The words only: chord lines and {inline} chords removed, ® kept as the refrain mark. For search and Texty. */
 export function lyricsOf(content) {
-  return normalizeContent(content)
-    .split('\n')
-    .filter((line) => !isChordLine(line) || isMarkLine(line))
-    .map((line) => line.replace(/\{[^}]*\}/g, '').replace(/[ \t]+/g, ' ').trim())
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  const lines = [];
+  for (const line of normalizeContent(content).split('\n')) {
+    if (isChordLine(line) && !isMarkLine(line)) continue;
+    const words = line.includes('{') ? line.replace(/\{[^}]*\}/g, '') : line;
+    lines.push((/\t|  /.test(words) ? words.replace(/[ \t]+/g, ' ') : words).trim());
+  }
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }

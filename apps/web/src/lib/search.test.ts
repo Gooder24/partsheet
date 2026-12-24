@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { searchOffline } from './search.ts';
-import type { SearchIndex } from './server/songs.ts';
+import { searchOffline, type Searched } from './search.ts';
 
-const song = (id: number, title: string, lyrics: string, more: Partial<SearchIndex['songs'][number]> = {}) => ({
+const song = (id: number, title: string, content: string, more: Partial<Searched> = {}) => ({
 	id, title, artist: null, category: null, public: true, nsfw: false, needsReview: false, difficulty: null, views: 0,
-	tags: [], instruments: [], tempo: null, line: null, lyrics, ...more
+	tags: [], instruments: [], tempo: null, line: null, content, ...more
 });
 // most opened first, as the server sends it
-const index: SearchIndex = {
+const index = {
 	songs: [
 		song(7, 'Svätý', 'Svätý, svätý, svätý Pán\nNebo i zem sú plné tvojej slávy', { views: 90, category: 'Duchovné', tags: [{ name: 'omša', color: null }], difficulty: 'easy' }),
 		song(3, 'Vietor', 'Duch Svätý ako vietor\nveje kam chce', { views: 40, category: 'Duchovné', artist: 'Lámači', instruments: ['guitar'] }),
@@ -34,7 +33,7 @@ describe('searchOffline', () => {
 	it('shows the matched lyrics line', () => {
 		const [hit] = find('?q=veje').songs;
 		expect(hit.line?.filter((s) => s.hit).map((s) => s.t)).toEqual(['veje']);
-		expect(hit).not.toHaveProperty('lyrics');
+		expect(hit).not.toHaveProperty('content');
 	});
 
 	it('narrows by tag, difficulty and instrument, alone and with words', () => {
