@@ -2,10 +2,51 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import Icons from 'unplugin-icons/vite';
+import type { Plugin } from 'vite';
+
+// The pages a phone opens without a signal. Their code is kept in the phone; the editors, Premietanie and the rest need the
+// server anyway, so their code comes when someone opens them (src/service-worker).
+const WITHOUT_SIGNAL = /\/routes\/(\[mode=song\]\/(song\/\[id=id\]\/)?|manager\/(\[id=id\]\/(tlac\/)?)?|nastavenia\/|platno\/(\[kod\]\/(hudobnik\/)?)?|obal\/.*)?\+(page|layout|error)\.(svelte|ts)$/;
+
+/** Gives the service worker `virtual:bez-signalu`, the files those pages are made of: the client is built before it. */
+function withoutSignal(): Plugin {
+	const id = 'virtual:bez-signalu', files = new Set<string>();
+	return {
+		name: 'bez-signalu',
+		sharedDuringBuild: true,
+		resolveId: (x) => (x === id ? `\0${id}` : undefined),
+		load: (x) => (x === `\0${id}` ? `export default ${JSON.stringify([...files])}` : undefined),
+		// last: Vite takes away the script of a file that is only styles
+		generateBundle: { order: 'post', handler(_, bundle) {
+			if (this.environment.name !== 'client') return;
+			const add = (name: string) => {
+				const f = bundle[name];
+				if (!f || files.has(name)) return;
+				files.add(name);
+				if (f.type !== 'chunk') return;
+				f.viteMetadata?.importedCss.forEach(add);
+				f.imports.forEach(add);
+			};
+			// SvelteKit names a node after its number, the page is what it imports
+			const isNode = (f?: { facadeModuleId?: string | null }) => /\/nodes\/\d+\.js$/.test(f?.facadeModuleId ?? '');
+			for (const f of Object.values(bundle)) {
+				if (f.type !== 'chunk') continue;
+				if (isNode(f)) {
+					if (this.getModuleInfo(f.facadeModuleId!)?.importedIds.every((p) => !/\/routes\//.test(p) || WITHOUT_SIGNAL.test(p))) add(f.fileName);
+				} else if (f.isEntry) {
+					// the start of the app, and the part of it that it asks for by itself
+					add(f.fileName);
+					for (const d of f.dynamicImports) if (bundle[d]?.type === 'chunk' && !isNode(bundle[d])) add(d);
+				}
+			}
+		} }
+	};
+}
 
 export default defineConfig({
 	// the tests cover plain modules: without SvelteKit each test file starts in a fraction of the time
 	plugins: process.env.VITEST ? [] : [
+		withoutSignal(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

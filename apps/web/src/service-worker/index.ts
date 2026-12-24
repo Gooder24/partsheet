@@ -8,6 +8,7 @@
 import { self } from '$app/service-worker';
 import { immutable, assets } from '$app/manifest';
 import { version } from '$app/env';
+import withoutSignal from 'virtual:bez-signalu';
 import { stringify } from 'devalue';
 import { BOOK, FORMAT, LIBRARY, libraryOf, pageOf, PRINT, searchOf, SONG, songbookOf, type Frame, type Me, type Songbook, type State, type WholeSong } from '#lib/spevnik.ts';
 
@@ -48,14 +49,15 @@ let lastMode = '';
 
 // paths come relative to the base path; requests are matched by absolute pathname
 const abs = (p: string) => '/' + p.replace(/^\//, '');
-// fonts come in many alphabets; the Latin ones (Slovak, about 160 kB) are kept with the code, so a song is set in the
-// same letters, as wide and wrapped the same, without a signal; the others are fetched once a page uses them, then kept
-const isOtherFont = (path: string) => /\.(woff2?|ttf)$/.test(path) && !/-latin(-ext)?-\d+-normal\.[^./]+\.woff2$/.test(path);
+// The code of the pages that work without a signal is kept from the start (vite.config.ts says which), and the letters of the
+// songs (lib/ds/pisma), so a song is as wide and wrapped the same. The rest (the editors, the letters of other languages)
+// is fetched once a page uses it, then kept.
+const isLetters = (path: string) => /\/pismo-[^/]*\.woff2$/.test(path);
 // the page of an error, which the app wants at every start though nothing names it
 const ERROR_PAGE = immutable.map((f) => f.path).find((p) => /\/nodes\/1\.[^/]+\.js$/.test(p));
 // what draws the notes is a third of all the code: it comes with the first song that has notes
 const isNotes = (path: string) => /\/abcjs[^/]*\.js$/.test(path);
-const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isOtherFont(p) && !isNotes(p)), ...assets.map((f) => f.path)].map(abs));
+const precached = new Set([...withoutSignal, ...immutable.map((f) => f.path).filter(isLetters), ...assets.map((f) => f.path)].map(abs));
 
 /** Cache key of a page or its data: SvelteKit's own query parameters vary per navigation, the data does not. */
 function keyOf(input: string | URL) {

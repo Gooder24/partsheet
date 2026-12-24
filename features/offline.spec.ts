@@ -53,6 +53,17 @@ try {
 		console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
 		if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
 		await ctx.unroute('**/spevnik.json*');
+		// what the worker kept by itself is enough to start, without the browser's own cache: a phone clears that one, and a new
+		// build that came in the background was never in it
+		await (await ctx.newCDPSession(phone)).send('Network.clearBrowserCache');
+		await ctx.setOffline(true);
+		for (const at of START) {
+			const tab = await ctx.newPage();
+			await tab.goto(base + at);
+			await tab.locator('main').first().waitFor({ timeout: 10_000 }).catch(() => failures.push(`${at} sa bez signálu nespustí z toho, čo si appka uložila sama`));
+			await tab.close();
+		}
+		await ctx.setOffline(false);
 		// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
 		await phone.goto(`${base}/notes`);
 		await phone.locator('a.wordmark').click();
