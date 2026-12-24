@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	// /platno is the one address typed into the computer by the projector. It goes to the screen this browser already
 	// is, or asks for a new code and shows it.
 	import { onMount } from 'svelte';

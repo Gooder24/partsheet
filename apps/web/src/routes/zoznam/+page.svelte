@@ -1,5 +1,6 @@
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Header from '#lib/components/Header.svelte';

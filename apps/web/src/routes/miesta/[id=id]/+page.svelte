@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';

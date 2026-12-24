@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import { isChordLine } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import { tick } from 'svelte';

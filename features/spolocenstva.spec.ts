@@ -181,7 +181,11 @@ try {
 	// ---- a church without a signal: the tablet starts again, picks another songbook of the place and projects it ----
 	await tablet.context().setOffline(true);
 	await tablet.goto(`${base}/platno/${kod}?premietac=1`);
-	if (!(await menu.count())) await tablet.touchscreen.tap(600, 20);
+	// a tap before the app has started is lost, so again until the menu is there
+	for (let i = 0; i < 10 && !(await menu.count()); i++) {
+		await tablet.touchscreen.tap(600, 20);
+		await menu.waitFor({ timeout: 1500 }).catch(() => {});
+	}
 	await menu.getByText('Teraz je zariadenie bez spojenia').waitFor();
 	await menu.getByRole('button', { name: /Prenosný na skúšku/ }).tap();
 	await menu.getByRole('button', { name: /Idem do sveta/ }).waitFor();

@@ -64,10 +64,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .who .me{font-weight:700}
 .ps h1.page{font:800 46px/1 var(--display);letter-spacing:-.01em}
 .ps h1{word-spacing:.12em} /* Sofia's ľ ť ď carons otherwise touch the next word */
-.ps .intro{font-size:17px;line-height:1.5;color:var(--sivy);margin-top:10px;max-width:640px}
-.ps h3.sec{font:800 21px/1.1 var(--display);margin-bottom:12px;display:flex;align-items:baseline;gap:10px}
-.ps h3.sec small{font:400 14.5px/1 var(--text);color:var(--sivy)}
-
 /* one language for "where you are": on the desk the current row is a white sheet */
 .ps .list{list-style:none}
 .ps .list li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:0 6px;padding:8px 10px;border-radius:10px;min-height:46px;
@@ -79,7 +75,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .list .s{display:block;font-size:13.5px;color:var(--sivy)}
 .ps .list .c{font:700 16px/1 var(--display);color:var(--sivy);font-variant-numeric:tabular-nums}
 .ps .list.flat li{grid-template-columns:1fr auto;min-height:38px;padding:6px 10px}
-.ps .grp{margin-bottom:22px}
 
 /* controls */
 .ps .btn{height:42px;border-radius:10px;padding:0 15px;display:inline-flex;align-items:center;gap:9px;font-size:15.5px;border:1.5px solid var(--linka);background:var(--papier);
@@ -93,35 +88,14 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .btn.sm{height:34px;padding:0 11px;font-size:14.5px;border-radius:9px}
 .ps .lnk{font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1.5px}
 .ps .lnk:hover{text-decoration-thickness:2.5px}
-.ps .field{display:flex;align-items:center;gap:10px;height:42px;border:1.5px solid var(--linka);border-radius:10px;padding:0 6px 0 14px;font-size:15.5px;background:var(--papier);
-  transition:border-color var(--pohyb)}
-.ps .field:hover{border-color:var(--sivy)}
-.ps .field:focus-within{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12)}
-
-/* form fields: label above, input below */
-.ps .f{display:flex;flex-direction:column;gap:6px;min-width:0}
-.ps .f > label,.ps .f > .l{font-size:14px;font-weight:700}
-.ps .f .help{font-size:13.5px;color:var(--sivy);line-height:1.35}
 
 /* segmented choice: on paper the chosen one is toner, on the desk it is a white sheet */
 .ps .seg{display:inline-flex;border:1.5px solid var(--linka);border-radius:10px;padding:3px;gap:2px;background:var(--papier)}
 .ps .seg span{height:32px;padding:0 12px;border-radius:7px;display:flex;align-items:center;font-size:14.5px;white-space:nowrap;transition:background var(--pohyb)}
 .ps .seg span:hover{background:var(--stol)}
-.ps .dseg span{gap:6px}
-.ps .chk{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.35}
-.ps .chk small{display:block;color:var(--sivy);font-size:13.5px}
 
 /* state marker: only for real state (unchecked song, private songbook, locked version) */
 .ps .mk{display:inline-flex;align-items:center;height:24px;padding:0 8px;border:1.5px dashed var(--sivy);border-radius:7px;font-size:13px;font-weight:700;color:var(--sivy);white-space:nowrap}
-
-/* tables: rules, no zebra, numbers right */
-.ps .tbl{width:100%;border-collapse:collapse;font-size:15px}
-.ps .tbl th{text-align:left;font-size:13.5px;color:var(--sivy);font-weight:700;padding:0 12px 8px 0;border-bottom:1.5px solid var(--toner)}
-.ps .tbl td{padding:10px 12px 10px 0;border-bottom:1px solid var(--linka);vertical-align:baseline}
-.ps .tbl tr:hover td{background:rgba(255,255,255,.5)}
-.ps .tbl .r{text-align:right}
-.ps .tbl td.num{font-size:17px}
-.ps .tbl .s{color:var(--sivy);font-size:14px}
 
 .ps mark{background:color-mix(in srgb,var(--c,var(--akordy)) 45%,white);color:inherit;border-radius:3px;padding:0 2px}
 .ic{flex:none;display:inline-block;vertical-align:middle}
@@ -133,18 +107,3 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .d-easy{--dc:var(--lahka)} .ps .d-normal{--dc:var(--stredna)} .ps .d-hard{--dc:var(--tazka)}
 .ps .meta-i{display:inline-flex;align-items:center;gap:5px;color:var(--sivy);font:700 14.5px/1 var(--display);font-variant-numeric:tabular-nums}
 
-/* people */
-.ps .av{flex:none;display:inline-grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--linka);color:var(--toner);font-family:var(--display);font-weight:800;
-  box-shadow:0 0 0 1px rgba(21,24,28,.1)}
-.ps .nick{color:var(--nick,var(--toner));font-weight:700}
-.ps .prog{display:block;height:6px;border-radius:3px;background:var(--linka);overflow:hidden}
-.ps .prog i{display:block;height:100%;background:var(--nick,var(--toner));border-radius:3px}
-
-/* activity feed */
-.ps .feed2 section + section{margin-top:14px}
-.ps .feed2 h4{font:800 16px/1 var(--display);color:var(--sivy);margin:0 0 4px}
-.ps .feed2 ul{list-style:none}
-.ps .feed2 li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linka)}
-.ps .feed2 li p{font-size:15px;line-height:1.35;padding-top:4px}
-.ps .feed2 li p small{display:block;font-size:13.5px;color:var(--sivy);margin-top:1px}
-.ps .feed2 .tm{color:var(--sivy);font-size:15px;padding-top:5px}

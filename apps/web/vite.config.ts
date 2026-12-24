@@ -16,7 +16,9 @@ export default defineConfig({
 			adapter: adapter({ out: process.env.BUILD_OUT ?? 'build' }),
 			// adapter-node 6 no longer reads ORIGIN at runtime; without it every request looks like https
 			// relative: false, because the phone keeps one empty page and answers every address with it
-			paths: { origin: process.env.ORIGIN, relative: false }
+			paths: { origin: process.env.ORIGIN, relative: false },
+			// the styles come inside the page: on a weak signal a file of their own is another round trip before the first letter
+			inlineStyleThreshold: 100_000
 		}),
 		// one icon set (IconOven), only the icons a page imports end up in it
 		Icons({ compiler: 'svelte' })

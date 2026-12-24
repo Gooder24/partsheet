@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import ProgramEditor from '#lib/components/ProgramEditor.svelte';
 	import type { PageProps } from './$types';

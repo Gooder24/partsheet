@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import { untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';

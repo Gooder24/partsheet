@@ -1,5 +1,6 @@
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SongEditor from '#lib/components/SongEditor.svelte';
 	import type { PageProps } from './$types';

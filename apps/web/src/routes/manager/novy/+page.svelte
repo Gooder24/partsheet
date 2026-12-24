@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SongbookEditor, { NEW_SONGBOOK } from '#lib/components/SongbookEditor.svelte';
 	import type { PageProps } from './$types';

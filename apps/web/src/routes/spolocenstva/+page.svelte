@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
 	import { DRUHY, ludi, spevnikov } from '#lib/spolocenstva.ts';

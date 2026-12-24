@@ -1,0 +1,280 @@
+/* What the everyday pages (a library and a song, app.css) never show: the editors, Spevníky, Nastavenia, the print, communities.
+   Every other page brings it itself, so a phone opening a song does not wait for it. */
+.ps .intro{font-size:17px;line-height:1.5;color:var(--sivy);margin-top:10px;max-width:640px}
+.ps h3.sec{font:800 21px/1.1 var(--display);margin-bottom:12px;display:flex;align-items:baseline;gap:10px}
+.ps h3.sec small{font:400 14.5px/1 var(--text);color:var(--sivy)}
+.ps .grp{margin-bottom:22px}
+.ps .field{display:flex;align-items:center;gap:10px;height:42px;border:1.5px solid var(--linka);border-radius:10px;padding:0 6px 0 14px;font-size:15.5px;background:var(--papier);
+  transition:border-color var(--pohyb)}
+.ps .field:hover{border-color:var(--sivy)}
+.ps .field:focus-within{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12)}
+
+/* form fields: label above, input below */
+.ps .f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ps .f > label,.ps .f > .l{font-size:14px;font-weight:700}
+.ps .f .help{font-size:13.5px;color:var(--sivy);line-height:1.35}
+.ps .dseg span{gap:6px}
+.ps .chk{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.35}
+.ps .chk small{display:block;color:var(--sivy);font-size:13.5px}
+
+/* tables: rules, no zebra, numbers right */
+.ps .tbl{width:100%;border-collapse:collapse;font-size:15px}
+.ps .tbl th{text-align:left;font-size:13.5px;color:var(--sivy);font-weight:700;padding:0 12px 8px 0;border-bottom:1.5px solid var(--toner)}
+.ps .tbl td{padding:10px 12px 10px 0;border-bottom:1px solid var(--linka);vertical-align:baseline}
+.ps .tbl tr:hover td{background:rgba(255,255,255,.5)}
+.ps .tbl .r{text-align:right}
+.ps .tbl td.num{font-size:17px}
+.ps .tbl .s{color:var(--sivy);font-size:14px}
+
+/* people */
+.ps .av{flex:none;display:inline-grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--linka);color:var(--toner);font-family:var(--display);font-weight:800;
+  box-shadow:0 0 0 1px rgba(21,24,28,.1)}
+.ps .nick{color:var(--nick,var(--toner));font-weight:700}
+.ps .prog{display:block;height:6px;border-radius:3px;background:var(--linka);overflow:hidden}
+.ps .prog i{display:block;height:100%;background:var(--nick,var(--toner));border-radius:3px}
+
+/* activity feed */
+.ps .feed2 section + section{margin-top:14px}
+.ps .feed2 h4{font:800 16px/1 var(--display);color:var(--sivy);margin:0 0 4px}
+.ps .feed2 ul{list-style:none}
+.ps .feed2 li{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:start;padding:8px 0;border-bottom:1px solid var(--linka)}
+.ps .feed2 li p{font-size:15px;line-height:1.35;padding-top:4px}
+.ps .feed2 li p small{display:block;font-size:13.5px;color:var(--sivy);margin-top:1px}
+.ps .feed2 .tm{color:var(--sivy);font-size:15px;padding-top:5px}
+.note{font-size:13.5px;color:var(--sivy);line-height:1.4;margin:14px 10px 0}
+.empty{font-size:15px;color:var(--sivy);padding:10px 0;border-top:1px solid var(--linka)}
+
+/* Nastavenia: cards on the desk, chips switch the parts of a song card */
+.settings{max-width:760px;padding:30px 24px 80px}
+.settings > h2{font:800 25px/1.05 var(--display)}
+.settings > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 16px}
+.settings .card{background:var(--papier);border:1px solid var(--linka);border-radius:14px;padding:16px}
+.settings .card h3{font:800 22px/1 var(--display);margin-bottom:4px}
+.settings .card .sub{font-size:14.5px;color:var(--sivy);margin-bottom:12px}
+.settings .hits.preview{background:var(--stol);border-radius:12px;padding:10px;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.settings .card + .card{margin-top:14px}
+
+/* signing in and the song editor: labelled fields on paper, the sheet as it will look next to what you type */
+.ps .f{display:flex;flex-direction:column;gap:6px;font-size:14.5px;color:var(--sivy)}
+.ps .f > span{font-size:14px;font-weight:700;color:var(--toner)}
+.ps .f input,.ps .f textarea{font:400 16px/1.4 var(--text);color:var(--toner);background:var(--papier);border:1.5px solid var(--linka);
+  border-radius:10px;padding:11px 12px;min-height:48px;width:100%}
+.ps .f input:hover,.ps .f textarea:hover{border-color:var(--sivy)}
+.ps .f input:focus,.ps .f textarea:focus{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12);outline:none}
+.ps .f select{height:46px;width:100%;min-width:0;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 16px var(--text);padding:0 10px}
+.ps .f select:hover{border-color:var(--sivy)}
+.ps .f select:disabled{border-style:dashed;color:var(--sivy)}
+.login{display:flex;flex-direction:column;gap:14px;max-width:420px}
+.login .btn{align-self:flex-start}
+.settings > .inde{max-width:420px;margin:16px 0 0}
+.editor{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr) minmax(0,1fr);gap:16px 22px;align-items:start}
+.editor .fields{display:flex;flex-direction:column;gap:16px}
+.editor .f .row{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px}
+.editor .tick{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:400;cursor:pointer}
+.editor .tick input{width:20px;height:20px;min-height:0;accent-color:var(--toner)}
+.ps .editor .f input:disabled{border-style:dashed;background:var(--papier);color:var(--sivy)}
+.editor .help{font-size:13.5px;color:var(--sivy);line-height:1.35}
+.editor .dseg{display:grid;grid-template-columns:repeat(3,1fr)}
+/* Viditeľnosť: one switch with three stops, the dark thumb under the chosen one */
+.editor .vis{display:grid;grid-template-columns:repeat(3,1fr);position:relative}
+.editor .vis i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:7px;background:var(--toner);transform:translateX(calc(var(--at)*100%));transition:transform .15s}
+.editor .vis button{position:relative}
+.editor .vis button[aria-checked=true],.editor .vis button[aria-checked=true]:hover{color:var(--papier);font-weight:700;background:none}
+.editor .seg button{height:36px;border:0;background:none;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:6px;
+  font:400 14.5px var(--text);color:var(--toner);cursor:pointer;transition:background var(--pohyb)}
+.editor .seg button:hover{background:var(--stol)}
+.editor .dseg button[aria-checked=true]{background:color-mix(in srgb,var(--dc) 13%,white);box-shadow:inset 0 0 0 1.5px var(--dc);font-weight:700}
+.editor .chips{gap:6px}
+.editor .chip.instr{height:38px;padding:0 12px 0 10px;border-radius:10px;display:inline-flex;align-items:center;gap:7px;font:400 15px var(--text);color:var(--toner);cursor:pointer}
+.editor .chip.instr[aria-pressed=true]{color:var(--papier)}
+.editor .tagbox{min-height:48px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.editor .tagbox:focus-within{border-color:var(--toner)}
+.editor .tagbox .tg{height:28px;border:0;cursor:pointer;font-family:var(--text)}
+.ps .editor .tagbox input{border:0;min-height:30px;padding:0 4px;flex:1;min-width:110px;box-shadow:none}
+.editor .ticks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.editor .chk{cursor:pointer}
+.editor .chk input{width:22px;height:22px;min-height:0;margin:-1px 0 0;flex:none;accent-color:var(--toner)}
+.editor .capo{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:var(--sivy)}
+.editor .capo b{min-width:18px;text-align:center;color:var(--toner)}
+.editor .capo .btn{width:34px;justify-content:center;padding:0}
+@media (max-width:1240px){
+.editor{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.editor .fields{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+.ps .editor textarea{font:400 16px/1.5 var(--mono);white-space:pre;overflow-x:auto;resize:vertical;min-height:420px;tab-size:4}
+.editor .write .when{font-size:14px;color:var(--sivy);margin-top:8px}
+.editor .look pre{font:400 16px/1.5 var(--mono);white-space:pre;overflow-x:auto;background:var(--papier);border:1px solid var(--linka);
+  border-radius:10px;padding:12px;min-height:420px;margin-top:6px}
+.editor .look pre b{color:var(--akordy-tlac)}
+.editor .err,.editor .act{grid-column:1/-1}
+/* a field reached with Tab stops above the sticky save bar, not under it */
+.editor input,.editor textarea{scroll-margin-bottom:84px}
+.editor .act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;position:sticky;bottom:0;z-index:2;background:var(--stol);border-top:1px solid var(--linka);padding:10px 0}
+.editor .act .err{flex-basis:100%}
+.editor .act .del{margin-left:auto;color:var(--chyba)}
+/* the songbook editor: name, description and the song search on the left, its chapters and songs in order on the right */
+.book-editor{grid-template-columns:minmax(300px,420px) minmax(0,760px)}
+.book-editor .find > label:first-child,.book-editor .chapters > .f > span{font-size:14px;font-weight:700;color:var(--toner)}
+.book-editor .chapters > .f small{font-weight:400;color:var(--sivy);margin-left:6px}
+.book-editor .into{display:flex;align-items:center;gap:8px;font-size:14.5px}
+.book-editor .into select{height:40px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 15px var(--text);padding:0 8px;flex:1;min-width:0}
+.book-editor .found{list-style:none;display:flex;flex-direction:column;gap:4px;max-height:420px;overflow:auto}
+.book-editor .found li,.book-editor .rows li{display:flex;align-items:center;gap:6px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:6px 6px 6px 12px}
+.book-editor .found li > span,.book-editor .rows .t{flex:1;min-width:0;color:var(--toner);font-size:15px;line-height:1.3}
+.book-editor .found small{color:var(--sivy)}
+.book-editor .found em{font-style:normal;font-size:13px;color:var(--sivy);white-space:nowrap}
+.book-editor .chapters{display:flex;flex-direction:column;gap:14px}
+.book-editor .chapter{display:flex;flex-direction:column;gap:8px}
+.book-editor .ch-head{display:flex;gap:6px;align-items:center}
+.ps .book-editor .ch-head input{flex:1;min-width:0;font:700 17px/1.3 var(--display);color:var(--toner);background:var(--papier);border:1.5px solid var(--linka);border-radius:10px;padding:8px 12px;min-height:44px}
+.ps .book-editor .ch-head input:focus{border-color:var(--toner);outline:none}
+.book-editor .rows{list-style:none;counter-reset:row;display:flex;flex-direction:column;gap:4px}
+.book-editor .rows li{counter-increment:row}
+.book-editor .rows li::before{content:counter(row) ".";min-width:24px;color:var(--sivy);font-size:14px;font-variant-numeric:tabular-nums}
+.book-editor .rows .btn,.book-editor .ch-head .btn{flex:none}
+.book-editor .rows .btn:disabled,.book-editor .ch-head .btn:disabled{opacity:.35;cursor:default}
+/* the import: where from (tabs), the text or links, two ticks, then what the run did, song by song */
+.import form{display:flex;flex-direction:column;gap:14px;max-width:900px}
+.import .tabs{align-self:flex-start}
+.import .tabs button{height:34px;padding:0 16px;border:0;border-radius:7px;background:none;font:400 15px var(--text);color:var(--toner);cursor:pointer}
+.import .tabs button:hover{background:var(--stol)}
+.import .tabs button[aria-selected=true]{background:var(--toner);color:var(--papier);font-weight:700}
+.ps .import textarea{font:400 15px/1.5 var(--mono);white-space:pre;overflow-x:auto;resize:vertical}
+.import .help{font-size:14px;color:var(--sivy);line-height:1.4}
+.import .help code{font:400 13.5px var(--mono);color:var(--toner)}
+.import .sites{margin-top:24px;max-width:900px;display:flex;flex-direction:column;gap:8px}
+.import .sites h3{font:800 20px/1.1 var(--display);margin-top:6px}
+.import .sites ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}
+.import .sites li{display:flex;align-items:center;gap:12px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:10px 12px}
+.import .sites li img,.import .sites li svg{width:32px;height:32px;flex:none;border-radius:7px}
+.import .sites .yt{color:#FF0000}
+.import .sites li a{font-weight:700;font-size:15.5px;color:inherit}
+.import .sites li small{display:block;font-size:13.5px;color:var(--sivy);line-height:1.35}
+.import .ticks{display:flex;gap:24px;flex-wrap:wrap}
+.import .imp-meta{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:12px}
+@media (max-width:640px){
+.import .imp-meta{grid-template-columns:1fr}
+}
+.import .chk{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px}
+.import .chk small{display:block;font-size:13px;color:var(--sivy)}
+.import .chk input{width:20px;height:20px;accent-color:var(--toner)}
+.import .act{display:flex;gap:10px}
+.import .run{margin-top:24px;max-width:900px;display:flex;flex-direction:column;gap:8px}
+.import .run .now{font-size:15px;color:var(--sivy)}
+.import .run ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.import .run li{background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:8px 12px;font-size:15px}
+.import .run li.ok{border-color:var(--toner)}
+.import .run li.err{color:var(--chyba)}
+.import .run li.end{font-weight:700}
+.shell > main > .print{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+@media (max-width:1240px){
+.book-editor{grid-template-columns:minmax(0,1fr)}.book-editor .fields{display:flex}
+}
+
+/* songbooks table and feed on the overview */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;margin-top:22px}
+.books td{padding-top:9px;padding-bottom:9px;vertical-align:middle}
+.books .nm{max-width:258px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.books .nm span{color:var(--sivy);font-size:14px;margin-left:8px}
+.books .nm a{color:inherit;text-decoration:none}
+.books .nm a:hover b{text-decoration:underline}
+.books .v{width:34px;color:var(--sivy)}
+.books .owner{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.books .s{white-space:nowrap}
+.books td.num{font-size:16px;white-space:nowrap}
+.editor .src-ref{margin-top:14px;background:var(--papier);border:1.5px solid var(--linka);border-radius:10px;padding:10px 12px}
+.editor .src-ref summary{cursor:pointer;font-weight:700;font-size:15px;color:var(--toner)}
+.editor .src-ref .src-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 8px;font-size:14px;color:var(--sivy)}
+.editor .src-ref pre{font:400 14.5px/1.45 var(--mono);white-space:pre;overflow-x:auto;background:var(--stol);border-radius:8px;padding:10px;max-height:360px}
+.editor .src-ref pre b{color:var(--akordy-tlac)}
+@media (max-width: 900px){
+  .editor{grid-template-columns:minmax(0,1fr)}
+  .editor .fields{display:flex}
+  .editor .ticks{grid-template-columns:1fr}
+  .editor textarea,.editor .look pre{min-height:300px}
+  .editor .act kbd{display:none}
+  .cols{grid-template-columns:1fr}
+  .settings{padding:20px 14px 80px}
+}
+
+/* a songbook on paper (/manager/<id>/tlac): A4, black on white, a song never split between two pages if it fits on one */
+.printbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 24px}
+.printbar .seg a{height:32px;padding:0 12px;border-radius:7px;display:flex;align-items:center;font-size:14.5px;color:inherit;text-decoration:none}
+.printbar .seg a[aria-current]{background:var(--toner);color:var(--papier);font-weight:700}
+.printbar .pri{margin-left:auto}
+.ps main.paper{background:var(--papier);max-width:210mm;margin:0 auto 60px;padding:18mm 16mm;border:1px solid var(--linka);color:#000}
+.paper .cover{margin-bottom:10mm}
+.paper .cover h1{font:800 34pt/1 var(--display)}
+.paper .cover .sub{font-size:13pt;color:#444;margin:3mm 0 9mm}
+.paper .toc{font-size:12.5pt;line-height:1.7;padding-left:7mm}
+.paper .porad{border-collapse:collapse;font-size:12.5pt;line-height:1.3;width:100%}
+.paper .porad :is(th,td){text-align:left;vertical-align:baseline;padding:1.2mm 4mm 1.2mm 0;border-bottom:.3mm solid #ddd;font-weight:400}
+.paper .porad th{width:42mm;color:#555}
+.paper .porad .k{width:14mm;padding-right:0;text-align:right;font-weight:700}
+.paper small{font-size:.82em;color:#555;font-weight:400}
+.paper .psong.riadok{margin-bottom:5mm}
+.paper .psong .modl{margin-top:2mm}
+.paper .psong{break-inside:avoid;margin-bottom:7mm}
+/* a long song in two columns, as in the old songbook (lib/columns.ts); a chord sheet shrinks to its longest line
+   (--n characters of a 0.632 em mono), never past 10.5pt, so chords stay over their syllables */
+.paper .pcols.two{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm}
+.paper .col{container-type:inline-size;min-width:0}
+.paper .psong h2{font:800 15pt/1.1 var(--display)}
+.paper .psong h2 .no{color:#666}
+.paper .psong .by{font-size:10.5pt;color:#555;margin:1mm 0 3mm}
+.paper .psong p{font-size:11.5pt;line-height:calc(1.35 * var(--squeeze, 1))}
+.paper .psong p + p{margin-top:3.5mm}
+.paper pre{font:400 min(10.5pt,calc(100cqw / var(--n) / .64))/calc(1.42 * var(--squeeze, 1)) var(--mono);white-space:pre}
+.paper pre b{color:#1D4F95}
+@media (max-width: 900px){
+  .printbar{padding:12px 14px}
+  .printbar .pri{margin-left:0}
+  .ps main.paper{padding:10mm 7mm;border-left:0;border-right:0;overflow-x:auto}
+}
+/* on a narrow screen one column stays readable; the page measures and prints at 182 mm, so it gets two */
+.ps main.paper{container:paper / inline-size}
+@container paper (max-width: 150mm){.paper .pcols.two{display:block}}
+@media print{
+  .ps main.paper{max-width:none;margin:0;padding:0;border:0}
+}
+
+/* communities and places: two columns of paper rows, each a link, and small forms under them */
+.spol{max-width:1180px}
+.spol > h1.page{margin-top:14px}
+.shell > .spol > h1.page:first-child{margin-top:0}
+.spol > .when{font-size:15.5px;color:var(--sivy);margin:6px 0 0}
+.spol h3.sec{margin-top:30px}
+.spol .dva{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;align-items:start}
+.veci{list-style:none;display:flex;flex-direction:column;gap:8px}
+.veci li{display:flex;align-items:center;gap:12px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding-right:14px;transition:border-color var(--pohyb)}
+.veci li:hover{border-color:var(--sivy)}
+.veci li > a:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:12px 0 12px 16px}
+.veci b{font:800 20px/1.1 var(--display)}
+.veci a span{font-size:14.5px;color:var(--sivy)}
+.spol .nove{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:16px}
+.spol .nove .f{flex:1 1 220px}
+.spol .nove + form{margin-top:10px}
+.spol .nove .f.druh{flex:0 1 150px}
+.ps .spol .nove .btn,.ps .spol .polia .btn{height:46px}
+.spol .err{flex-basis:100%}
+.spol .add{margin-top:14px}
+.spol .note{margin-left:0}
+.spol .note.bez{margin-top:30px}
+.ludia{list-style:none}
+.ludia li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 0;border-bottom:1px solid var(--linka)}
+.ludia .kto{flex:1 1 150px;display:flex;flex-direction:column}
+.ludia .kto span{font-size:14px;color:var(--sivy)}
+.spol .stav-p{font-size:16px;line-height:1.45;margin-bottom:12px}
+.ps .btn.velke{height:54px;font-size:17px;padding:0 22px}
+.spol .print{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.adresy{margin:16px 0 0;font-size:14.5px;color:var(--sivy)}
+.adresy dd{margin:2px 0 10px;font:700 16px/1.35 var(--text);color:var(--toner);overflow-wrap:anywhere}
+.spol .nastav{margin-top:34px;border-top:1px solid var(--linka);padding-top:14px}
+.spol .nastav summary{font:800 21px/1.1 var(--display);cursor:pointer;padding:6px 0}
+.spol .polia{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px 16px;align-items:end;margin:12px 0 20px}
+.spol .polia .btn{justify-self:start}
+.spol .odist{margin-top:24px}
+@media (max-width:900px){
+  .spol .dva{grid-template-columns:minmax(0,1fr)}
+  .ps .spol .btn.sm{height:44px}
+}

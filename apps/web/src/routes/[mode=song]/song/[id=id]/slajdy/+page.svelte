@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	// The slides of one song, as text on the left and as the screens they make on the right, in the order they are
 	// sung. Ctrl+S or Ctrl+Enter saves.
 	import { enhance } from '$app/forms';

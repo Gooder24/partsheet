@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	// The controller of a plátno, made for a tablet held by whoever runs the words, also by a musician with a pedal:
 	// during a song there is one thing to press, Ďalej. Every press of it is a tile, in the order the song is sung,
 	// so a repeated refrain or bridge is there each time it comes and an interlude without words is a tile too.

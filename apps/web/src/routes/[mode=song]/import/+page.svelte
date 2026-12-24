@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import { untrack } from 'svelte';
 	import { CHECKED, type ImportSite, PASTE_ONLY, SITES } from '#lib/importSites.ts';
