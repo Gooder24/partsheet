@@ -35,7 +35,7 @@ let typed = 0;
 if (typeof document !== 'undefined') addEventListener('keydown', (e) => (typed = e.key !== 'Enter' && e.target instanceof HTMLInputElement ? performance.now() : 0), { capture: true, passive: true });
 
 /** Runs f once the browser is idle and nobody types; the returned function takes it back. */
-function later(f: () => void) {
+export function later(f: () => void) {
 	let undo = () => {};
 	const wait = (ms: number) => {
 		const id = setTimeout(go, ms);
