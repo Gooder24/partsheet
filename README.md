@@ -33,4 +33,4 @@ migration), `pnpm check`, then it builds the app on a database made from a small
 (`scripts/sample-db.mjs`, no real accounts) and `pnpm smoke` checks that every mode of the built server answers.
 
 Land a PR with `scripts/land.sh <number>`. It merges only when CI passed on the PR's current head and the head is
-up to date with `main`. GitHub cannot enforce that on a private repo without Pro, so do not use the merge button.
+up to date with `main`. Nothing on GitHub enforces that, so do not use the merge button.

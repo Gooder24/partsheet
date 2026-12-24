@@ -1,5 +1,5 @@
-# Every pull request and every push to main. Land PRs with scripts/land.sh: on a private repo without
-# GitHub Pro nothing stops a merge while this is red, so the script is what enforces it.
+# Every pull request and every push to main. Land PRs with scripts/land.sh: nothing on GitHub stops a merge while this is
+# red, so the script is what enforces it.
 # Jobs run on GitHub's machines, free for a public repository (Karchi, 2026-12-24): on Karchi's own ones they waited behind
 # the agents' work. Three parts side by side; `verify` is green only when all of them are, and scripts/land.sh asks for it.
 name: CI
@@ -40,12 +40,19 @@ jobs:
       - name: Smoke test of the built server
         run: pnpm smoke
 
-  # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz.
-  offline:
+  # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz. The specs that
+  # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). Those run two at a
+  # time, each with its own server, port and database; what fails beside another is run once more alone.
+  browser:
+    name: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: offline, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
+          - { part: features, build: pnpm build }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      ORIGIN: https://partsheet.dvoriste.xyz
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -59,31 +66,12 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           [ -x /usr/bin/chromium ] || sudo ln -s "$(command -v google-chrome)" /usr/bin/chromium
           /usr/bin/chromium --version
-      - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && pnpm build
+      - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && ${{ matrix.build }}
       - name: The songbook without a signal
+        if: matrix.part == 'offline'
         run: node features/run.ts offline
-
-  # The specs that post a form need a build without ORIGIN: the one for partsheet.dvoriste.xyz turns down every form posted
-  # from 127.0.0.1 (CSRF). Two at a time, each with its own server, port and database; what fails beside another is run
-  # once more alone.
-  features:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24 # what the demo runs on dell
-      - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile
-      # the specs drive /usr/bin/chromium; Ubuntu 24.04 keeps user namespaces, which its sandbox needs, from it unless told
-      - name: Chromium
-        run: |
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          [ -x /usr/bin/chromium ] || sudo ln -s "$(command -v google-chrome)" /usr/bin/chromium
-          /usr/bin/chromium --version
-      - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && pnpm build
       - name: Features in a browser
+        if: matrix.part == 'features'
         run: |
           export AGAIN=$(mktemp)
           printf '%s\n' import kniznica kontrola mazanie premietanie program spolocenstva zoznam |
@@ -91,7 +79,7 @@ jobs:
           if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
 
   verify:
-    needs: [tests, offline, features]
+    needs: [tests, browser]
     runs-on: ubuntu-24.04
     steps:
-      - run: echo "tests, offline and features passed"
+      - run: echo "tests and browser parts passed"

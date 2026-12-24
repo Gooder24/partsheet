@@ -1,7 +1,7 @@
 #!/bin/sh
 # scripts/land.sh <pr>: merges a pull request only when CI passed on its current head and that head already
-# contains the base branch, so what lands on main is exactly what CI tested. GitHub would enforce this itself
-# only with Pro (the repo is private), so land every PR through this script, never with the merge button.
+# contains the base branch, so what lands on main is exactly what CI tested. Nothing on GitHub enforces this here,
+# so land every PR through this script, never with the merge button.
 set -eu
 pr=${1:?usage: scripts/land.sh <pr number>}
 cd "$(dirname "$0")/.."
@@ -16,7 +16,12 @@ behind=$(gh api "repos/$repo/compare/$base...$head" -q .behind_by)
 
 echo "Waiting for CI on $head"
 gh pr checks "$pr" -R "$repo" --watch --fail-fast --interval 15 || { echo "CI did not pass on PR #$pr, not landing"; exit 1; }
-verify=$(gh api "repos/$repo/commits/$head/check-runs" -q '[.check_runs[] | select(.name == "verify")][0].conclusion')
+# GitHub adds `verify` only when the parts before it are done, so the watch can end a moment before it is there.
+for _ in $(seq 24); do
+	verify=$(gh api "repos/$repo/commits/$head/check-runs" -q '[.check_runs[] | select(.name == "verify")][0].conclusion')
+	[ -z "$verify" ] || break
+	sleep 5
+done
 [ "$verify" = success ] || { echo "the CI job 'verify' has not passed on $head (got: ${verify:-no run}), not landing"; exit 1; }
 
 # --match-head-commit: if anyone pushed while we waited, GitHub refuses instead of merging untested code
