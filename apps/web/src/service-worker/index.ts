@@ -75,6 +75,8 @@ self.addEventListener('install', (event) => {
 		const shell = await caches.open(SHELL);
 		// the blank page signed out: who is signed in comes with the data
 		await shell.addAll([...precached, new Request(BLANK, { credentials: 'omit', cache: 'no-store' })]);
+		// a phone that has notes shows them offline with this build too, from its first moment
+		await addNotes((await readKept<Whole>(WHOLE))?.songs);
 		await movePlatna();
 		await self.skipWaiting();
 	})());
@@ -351,11 +353,14 @@ async function download() {
 	else status.saved = status.total = before?.versions.size ?? 0;
 	// a page made from what the phone had before shows the new state
 	if (before && (other || state.songs)) await tell({ type: 'changed' });
-	// a new build starts without it, whether the songbook changed or not
-	if ((await songbook())?.book.songs.some((s) => s.notes)) {
-		const shell = await caches.open(SHELL);
-		for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.add(abs(f.path));
-	}
+	await addNotes((await songbook())?.book.songs);
+}
+
+/** What draws the notes, once the phone has a song with them. */
+async function addNotes(songs?: WholeSong[]) {
+	if (!songs?.some((s) => s.notes)) return;
+	const shell = await caches.open(SHELL);
+	for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.add(abs(f.path));
 }
 
 async function take(v: string, versions: [number, string][], frame: Frame, before: Kept | null) {
