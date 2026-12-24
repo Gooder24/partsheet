@@ -6,11 +6,11 @@ import { skusobnaDb } from './skusobna.ts';
 // a database with the real schema: one public song, one on review, one private song of user 2
 const { dir } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
-	INSERT INTO songs (id, title, category_id, owner_id, public, needs_review, created, modified, content, lyrics, views) VALUES
-		(1, 'Verejná', 1, 3, 1, 0, '2026-11-01', '2026-11-01', 'la', 'la', 30),
-		(2, 'Na kontrolu', 1, 3, 1, 1, '2026-11-01', '2026-11-01', 'la', 'la', 20),
-		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 'la', 10);
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics FROM songs;`);
+	INSERT INTO songs (id, title, category_id, owner_id, public, needs_review, created, modified, content, views) VALUES
+		(1, 'Verejná', 1, 3, 1, 0, '2026-11-01', '2026-11-01', 'la', 30),
+		(2, 'Na kontrolu', 1, 3, 1, 1, '2026-11-01', '2026-11-01', 'la', 20),
+		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 10);
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, content FROM songs;`);
 fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 1: { abc: 'X:1\nQ:1/4=144\nK:C\nC|', by: 'b', at: '', source: '' }, 3: { abc: 'X:1\nQ:60\nK:C\nC|', by: 'a', at: '', source: '' } }));
 const { library, libraryOrder, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
 
@@ -27,6 +27,8 @@ describe('Viditeľnosť', () => {
 			expect(!!song(3, who)).toBe(sees.includes(3 as never));
 		}
 		expect(library(boris, 'la').total).toBe(2);
+		// a letter that the index takes for the end of a word is no error
+		expect(library(boris, 'la\u19b0la').total).toBe(2);
 		// their lists are then not kept in the phone (hooks.server.ts)
 		expect([null, boris, anna, admin].map(seesPrivate)).toEqual([false, false, true, true]);
 	});

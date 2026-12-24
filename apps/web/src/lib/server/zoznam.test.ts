@@ -30,7 +30,7 @@ const K = (n: number) => (n === 7 ? `yt:${V(7)}` : `sp:${S(n)}:${n}`);
 const piesne = () => pdb.prepare('SELECT id, title, artist, youtube FROM songs').all() as { id: number; title: string; artist: string | null; youtube: string | null }[];
 const napln = (p = katalog()) => naplnKatalog(zdb, p, piesne());
 const piesen = (id: number, title: string, o: { public?: number; review?: number; owner?: number; youtube?: string | null } = {}) =>
-	pdb.prepare("INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, youtube, created, modified, content, lyrics) VALUES (?, ?, 'Zbor', 1, ?, ?, ?, ?, '', '', 'la', 'la')")
+	pdb.prepare("INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, youtube, created, modified, content) VALUES (?, ?, 'Zbor', 1, ?, ?, ?, ?, '', '', 'la')")
 		.run(id, title, o.owner ?? 2, o.public ?? 1, o.review ?? 0, o.youtube ?? null)
 	&& pdb.prepare("INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, 'Zbor', 'la')").run(id, title);
 const nova = (title: string, o = {}) => ({ title, artist: 'Zbor', content: 'la la', needsReview: true, public: true, difficulty: null, instruments: [], tags: [], youtube: null, nsfw: false, capo: 0, ...o });

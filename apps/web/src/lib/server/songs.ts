@@ -1,3 +1,4 @@
+import { lyricsOf } from '@partsheet/engine';
 import { all, one } from './db.ts';
 import type { ListedSong } from '#lib/songList.ts';
 import { termsOf, matchedLine, filterOf, NO_FILTER, type Filter } from '#lib/search.ts';
@@ -54,12 +55,14 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 		tags: (tags.get(Number(r.id)) ?? []).map(({ name, color }) => ({ name, color })),
 		instruments: (instr.get(Number(r.id)) ?? []).map((i) => i.name),
 		tempo: bpm.get(Number(r.id)) ?? null,
-		line: terms.length ? matchedLine(String(r.lyrics), terms) : null
+		line: terms.length ? matchedLine(lyricsOf(String(r.content)), terms) : null
 	}));
 }
 
-const LIST = `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.difficulty, s.views, s.lyrics
+// the text of a song only where its words are needed: the list without a search shows none
+const listOf = (more = '') => `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.difficulty, s.views${more}
 	FROM songs s LEFT JOIN categories c ON c.id = s.category_id`;
+const LIST = listOf(), TEXTS = listOf(', s.content');
 
 // id breaks ties so the list, Predošlá and Ďalšia always agree on the order
 const ORDER = 'ORDER BY s.views DESC, s.id';
@@ -99,7 +102,7 @@ export const libraryOrder = (viewer: Viewer) => all<ListedSong>(`SELECT s.id, s.
 /** The library: with a query it searches titles, artists and lyrics, most opened first; filters narrow it. */
 export function library(viewer: Viewer, q: string, f = NO_FILTER) {
 	const n = narrowed(q, f, viewer);
-	const rows = all(`${LIST} ${n.sql}`, ...n.params);
+	const rows = all(`${n.terms.length ? TEXTS : LIST} ${n.sql}`, ...n.params);
 	return { total: rows.length, songs: decorate(rows, n.terms) };
 }
 
@@ -140,7 +143,7 @@ export function categories(viewer: Viewer) {
 		`SELECT c.name, count(s.id) AS n FROM categories c LEFT JOIN songs s ON s.category_id = c.id AND ${seenBy(viewer)} GROUP BY c.id HAVING n > 0 ORDER BY n DESC`);
 }
 
-const FULL = LIST.replace('s.lyrics', 's.lyrics, s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner');
+const FULL = listOf(', s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner');
 
 /** Whole songs as their page shows them: these ids, or without any every song this viewer sees, most opened first. */
 export function songs(viewer: Viewer, ids?: number[]) {
@@ -156,7 +159,7 @@ export function songs(viewer: Viewer, ids?: number[]) {
 	}
 	return decorate(rows, []).map((item, i) => {
 		const r = rows[i];
-		return { ...item, content: String(r.content), lyrics: String(r.lyrics), capo: Number(r.capo), youtube: r.youtube as string | null,
+		return { ...item, content: String(r.content), lyrics: lyricsOf(String(r.content)), capo: Number(r.capo), youtube: r.youtube as string | null,
 			created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
 			capoAlt: (r.capo_alt as string | null) ?? null, songbooks: books.get(item.id) ?? [] };
 	});
@@ -184,8 +187,8 @@ export type LibraryPage = ReturnType<typeof libraryPage>;
 
 /** Every song with its lyrics, most opened first, and the side panel. */
 export function searchIndex(viewer: Viewer) {
-	const rows = all(`${LIST} WHERE ${seenBy(viewer)} ${ORDER}`);
-	const songs = decorate(rows, []).map((s, i) => ({ ...s, lyrics: String(rows[i].lyrics) }));
+	const rows = all(`${TEXTS} WHERE ${seenBy(viewer)} ${ORDER}`);
+	const songs = decorate(rows, []).map((s, i) => ({ ...s, lyrics: lyricsOf(String(rows[i].content)) }));
 	return { songs, categories: categories(viewer), facets: facets(viewer) };
 }
 export type SearchIndex = ReturnType<typeof searchIndex>;

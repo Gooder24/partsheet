@@ -44,8 +44,8 @@ export function songbookSheets(id: number, viewer: Viewer) {
 	const book = songbook(id, viewer);
 	if (!book) return null;
 	const ids = unique(book.chapters.flatMap((c) => c.songs)).map((s) => s.id);
-	return sheetsOf(book, new Map(all<{ id: number; content: string; lyrics: string; capo: number; capoAlt: number | null }>(
-		`SELECT id, content, lyrics, capo, capo_alt AS capoAlt FROM songs WHERE id IN (${ids.join(',') || 'NULL'})`).map((r) => [r.id, r])));
+	return sheetsOf(book, new Map(all<{ id: number; content: string; capo: number; capoAlt: number | null }>(
+		`SELECT id, content, capo, capo_alt AS capoAlt FROM songs WHERE id IN (${ids.join(',') || 'NULL'})`).map((r) => [r.id, r])));
 }
 
 const firstName = (name: string | null) => (name ?? '').trim().split(/\s+/)[0] || '';

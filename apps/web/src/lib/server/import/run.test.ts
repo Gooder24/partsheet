@@ -11,9 +11,9 @@ const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, '
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO tag_groups (id, slug, name, color, position) VALUES (1, 'nalada', 'Nálada', '#000', 1);
 	INSERT INTO tags (id, name, group_id) VALUES (1, 'radostná', 1), (2, 'pokojná', 1);
-	INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics, views) VALUES
-		(1, 'Ty si môj Pán', 'Godzone', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'G\nla', 'la', 0),
-		(2, 'Bez akordov', 'Kapucíni', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'Prvý riadok\nDruhý riadok', 'Prvý riadok Druhý riadok', 0);
+	INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, views) VALUES
+		(1, 'Ty si môj Pán', 'Godzone', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'G\nla', 0),
+		(2, 'Bez akordov', 'Kapucíni', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'Prvý riadok\nDruhý riadok', 0);
 	INSERT INTO song_tags (song_id, tag_id) VALUES (2, 2);`);
 const { runImport } = await import('./run.ts');
 
@@ -117,10 +117,9 @@ describe('a text import', () => {
 	});
 	it('keeps an existing song as primary and attaches a book source when the same song comes from another artist', async () => {
 		const d = new DatabaseSync(file);
-		d.exec(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics, views) VALUES
+		d.exec(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, views) VALUES
 			(50, 'Verný Boh', 'Heartbeat', 1, 2, 1, 0, '2026-11-01', '2026-11-01',
-			 'G        D\nTy si verný Boh aj keď sa zdá že spíš\nEm       C\nTvoja láska nikdy nekončí môj Kráľ',
-			 'Ty si verný Boh aj keď sa zdá že spíš\nTvoja láska nikdy nekončí môj Kráľ', 50);`);
+			 'G        D\nTy si verný Boh aj keď sa zdá že spíš\nEm       C\nTvoja láska nikdy nekončí môj Kráľ', 50);`);
 		d.close();
 		const text = '# Verný Boh\nInterpret: Jana Zubajová\nZdroj: Godzone spevník (Chvály), s. 65\nCapo 2\n\nA        E\nTy si verný Boh aj keď sa zdá že spíš\nF#m      D\nTvoja láska nikdy nekončí môj Kráľ';
 		const events = await run(anna, { mode: 'text', text }, quiet);
@@ -135,11 +134,8 @@ describe('a text import', () => {
 
 	it('matches an existing song even when stored lyrics contain zero-width joiners', async () => {
 		const d = new DatabaseSync(file);
-		d.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content, lyrics)
-			VALUES (637, 'Ješua', 'John Wilds', 1, 2, 1, 0, '2026-01-01', '2026-01-01', ?, ?)`).run(
-			'Am          F\nMôj milo\u200dvaný najkrajší z tisícov\nC          G\nJešua a a a a',
-			'Môj milo\u200dvaný najkrajší z tisícov\nJešua a a a a'
-		);
+		d.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, created, modified, content)
+			VALUES (637, 'Ješua', 'John Wilds', 1, 2, 1, 0, '2026-01-01', '2026-01-01', ?)`).run('Am          F\nMôj milo\u200dvaný najkrajší z tisícov\nC          G\nJešua a a a a');
 		d.close();
 		const evs = await run(anna, {
 			mode: 'text',

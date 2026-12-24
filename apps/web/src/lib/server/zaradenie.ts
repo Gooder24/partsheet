@@ -1,4 +1,4 @@
-import { detectUseInternationalNotation } from '@partsheet/engine';
+import { detectUseInternationalNotation, lyricsOf } from '@partsheet/engine';
 import { all } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
@@ -7,7 +7,7 @@ import { tempos } from './songNotes.ts';
 import { keyOf } from '#lib/key.ts';
 import { bez } from '#lib/program/den.ts';
 import { maAleluja, odhad, zhodaSMisalom } from '#lib/program/odhad.ts';
-import { CASTI, jeKluc, OBDOBIA, ORD, ROLY, TEMY, type Piesen, type Zaradenie } from '#lib/program/typy.ts';
+import { CASTI, jeKluc, OBDOBIA, ORD, ROLY, TEMY, type Ord, type Piesen, type Zaradenie } from '#lib/program/typy.ts';
 import zaklad from './zaradenie.json' with { type: 'json' };
 
 // Where each song fits ("Hodí sa na" on its page). What a person saved is in data/zaradenie.json next to the database,
@@ -46,15 +46,16 @@ export function slovenskaTonina(content: string): string | null {
 // the first line long enough to say something, without the stanza's number and repeat signs
 const zaciatok = (lyrics: string) => lyrics.split('\n').map((l) => l.replace(/^\s*(®|R|\d+)\s*[.:)]\s*/, '').replace(/\/?:|:\/?/g, '').trim()).find((l) => l.length > 12)?.slice(0, 64) ?? '';
 
-type Riadok = { id: number; title: string; artist: string | null; content: string; lyrics: string; modified: string; needs_review: number; public: number; nsfw: number; owner_id: number | null };
+type Riadok = { id: number; title: string; artist: string | null; content: string; modified: string; needs_review: number; public: number; nsfw: number; owner_id: number | null };
 // what is read from the words (key, missal, guess) is kept until the song changes; the process holds a few hundred songs
-type Vypocet = Pick<Piesen, 'key' | 'zaciatok' | 'aleluja'> & { odtlacok: string; odhad: Zaradenie };
+type Vypocet = Pick<Piesen, 'key' | 'zaciatok' | 'aleluja'> & { odtlacok: string; content: string; odhad: Zaradenie; zhoda: Partial<Record<Ord, number>> };
 const vypocty = new Map<number, Vypocet>();
 
 function vypocet(r: Riadok, tags: string[], tempo: number | null): Vypocet {
-	const odtlacok = `${r.modified}|${r.title}|${r.content.length}|${tags.join(',')}|${tempo}`, mam = vypocty.get(r.id);
-	if (mam?.odtlacok === odtlacok) return mam;
-	const x = { odtlacok, key: slovenskaTonina(r.content), zaciatok: zaciatok(r.lyrics), aleluja: maAleluja(`${r.title} ${r.lyrics}`), odhad: odhad({ ...r, tags, tempo }) };
+	const odtlacok = `${r.modified}|${r.title}|${tags.join(',')}|${tempo}`, mam = vypocty.get(r.id);
+	if (mam?.odtlacok === odtlacok && mam.content === r.content) return mam;
+	const lyrics = lyricsOf(r.content);
+	const x: Vypocet = { odtlacok, content: r.content, key: slovenskaTonina(r.content), zaciatok: zaciatok(lyrics), aleluja: maAleluja(`${r.title} ${lyrics}`), odhad: odhad({ ...r, lyrics, tags, tempo }), zhoda: {} };
 	vypocty.set(r.id, x);
 	return x;
 }
@@ -63,23 +64,23 @@ function vypocet(r: Riadok, tags: string[], tempo: number | null): Vypocet {
  *  such. `ids` narrows it. */
 export function piesne(viewer: Viewer, ids?: number[]): Piesen[] {
 	if (ids && !ids.length) return [];
-	const rows = all<Riadok>(`SELECT id, title, artist, content, lyrics, modified, needs_review, public, nsfw, owner_id FROM songs
+	const rows = all<Riadok>(`SELECT id, title, artist, content, modified, needs_review, public, nsfw, owner_id FROM songs
 		WHERE (public = 1 OR owner_id = ?) AND nsfw = 0 ${ids ? `AND id IN (${ids.map(Math.trunc).join(',')})` : ''} ORDER BY id`, viewer?.id ?? null);
 	const tags = new Map<number, string[]>();
 	for (const t of all<{ song_id: number; name: string }>('SELECT st.song_id, t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id' + (ids ? ` WHERE st.song_id IN (${ids.map(Math.trunc).join(',')})` : ''))) tags.set(t.song_id, [...(tags.get(t.song_id) ?? []), t.name]);
 	const bpm = tempos(), ulozene = look();
 	// the same song entered twice: the listed ones, and any two with one title and one first line
 	const rovnake = new Map<string, number[]>();
-	const kluc = (r: Riadok) => `${bez(r.title)}|${bez(zaciatok(r.lyrics))}`;
-	for (const r of rows) rovnake.set(kluc(r), [...(rovnake.get(kluc(r)) ?? []), r.id]);
-	return rows.map((r) => {
-		const v = vypocet(r, tags.get(r.id) ?? [], bpm.get(r.id) ?? null), z = ZAKLAD[r.id], clovek = ulozene[r.id];
+	const vs = rows.map((r) => vypocet(r, tags.get(r.id) ?? [], bpm.get(r.id) ?? null)), kluce = rows.map((r, i) => `${bez(r.title)}|${bez(vs[i].zaciatok)}`);
+	rows.forEach((r, i) => rovnake.set(kluce[i], [...(rovnake.get(kluce[i]) ?? []), r.id]));
+	return rows.map((r, i) => {
+		const v = vs[i], z = ZAKLAD[r.id], clovek = ulozene[r.id];
 		const { ord, casti, obdobia, temy, chvaly, zivost, omsa, adoracia, liturgicka, poznamka }: Zaradenie = clovek ?? z ?? v.odhad;
-		const zhoda = zhodaSMisalom(ord, r.lyrics);
+		const zhoda = ord ? (v.zhoda[ord] ??= zhodaSMisalom(ord, lyricsOf(r.content))) : undefined;
 		return {
 			id: r.id, title: r.title.trim(), artist: (r.artist ?? '').trim(), key: v.key, ord, casti, obdobia, temy, chvaly, zivost, omsa, adoracia, liturgicka, poznamka,
 			potvrdene: !!clovek || !!z?.potvrdene, naKontrolu: !!r.needs_review, zaciatok: v.zaciatok, aleluja: v.aleluja,
-			...(zhoda === undefined ? {} : { zhoda }), dvojniky: [...new Set([...(z?.dvojniky ?? []), ...(rovnake.get(kluc(r)) ?? [])])].filter((x) => x !== r.id),
+			...(zhoda === undefined ? {} : { zhoda }), dvojniky: [...new Set([...(z?.dvojniky ?? []), ...(rovnake.get(kluce[i]) ?? [])])].filter((x) => x !== r.id),
 			...(r.public ? {} : { sukromna: true as const }), ...(viewer && (viewer.admin || viewer.id === r.owner_id) ? { moja: true as const } : {})
 		};
 	});

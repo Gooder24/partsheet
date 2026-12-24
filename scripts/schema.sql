@@ -1,4 +1,4 @@
--- Partsheet database. One file, FTS5 for search in titles and lyrics.
+-- Partsheet database. One file, FTS5 for search in titles and lyrics. Whoever changes songs changes songs_fts with it.
 CREATE TABLE users (
   id INTEGER PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
@@ -43,12 +43,12 @@ CREATE TABLE songs (
   views INTEGER NOT NULL DEFAULT 0,
   created TEXT NOT NULL,
   modified TEXT NOT NULL,
-  content TEXT NOT NULL,                         -- source of truth: chords over lyrics
-  lyrics TEXT NOT NULL                           -- derived on save: words only, for Texty and search
+  content TEXT NOT NULL                          -- chords over lyrics; the words alone are lyricsOf(content), worked out when read
 );
 CREATE TABLE song_tags (song_id INTEGER NOT NULL REFERENCES songs(id), tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY (song_id, tag_id));
 CREATE TABLE song_instruments (song_id INTEGER NOT NULL REFERENCES songs(id), instrument_id INTEGER NOT NULL REFERENCES instruments(id), PRIMARY KEY (song_id, instrument_id));
-CREATE VIRTUAL TABLE songs_fts USING fts5(title, artist, lyrics, content='songs', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
+-- only which song has which word: search asks nothing else, and the words themselves are in songs
+CREATE VIRTUAL TABLE songs_fts USING fts5(title, artist, lyrics, content='', contentless_delete=1, detail=none, tokenize='unicode61 remove_diacritics 2');
 
 CREATE TABLE songbooks (
   id INTEGER PRIMARY KEY,

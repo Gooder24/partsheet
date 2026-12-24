@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { skusobnaDb } from './skusobna.ts';
 
 const song = (id: number, title: string, owner: number, youtube: string | null, pub = 0) =>
-	`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-	 VALUES (${id}, '${title}', 'Miro Jaroš', 1, ${owner}, ${pub}, 1, ${youtube ? `'${youtube}'` : 'NULL'}, '', '', 'la', 'la', 0);`;
+	`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, youtube, created, modified, content, views)
+	 VALUES (${id}, '${title}', 'Miro Jaroš', 1, ${owner}, ${pub}, 1, ${youtube ? `'${youtube}'` : 'NULL'}, '', '', 'la', 0);`;
 skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'karel', 'Karel', '', ''), (3, 'anna', 'Anna', '', '');
 	INSERT INTO tags (id, name) VALUES (1, 'overiť s nahrávkou'), (2, 'detská');

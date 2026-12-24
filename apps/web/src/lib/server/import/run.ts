@@ -72,14 +72,14 @@ function existing(title: string, artist: string, content: string): { id: number;
 	const ak = titleKey(artist);
 	const lyr = lyricsOf(content);
 	const auth = authorOf(content);
-	const rows = all<{ id: number; title: string; artist: string | null; lyrics: string; content: string; public: number; views: number }>(
-		'SELECT id, title, artist, lyrics, content, public, views FROM songs ORDER BY public DESC, views DESC, id');
+	const rows = all<{ id: number; title: string; artist: string | null; content: string; public: number; views: number }>(
+		'SELECT id, title, artist, content, public, views FROM songs ORDER BY public DESC, views DESC, id');
 	let best: { id: number; title: string; score: number } | undefined;
 	for (const s of rows) {
 		const sAuth = authorOf(s.content);
 		if (auth && sAuth && auth !== sAuth) continue;
 		const sameTitle = tk !== '' && titleKey(s.title) === tk;
-		const st = bigramStats(lyr, s.lyrics);
+		const st = bigramStats(lyr, lyricsOf(s.content));
 		let match = false;
 		if (sameTitle) {
 			const stubSameArtist = (st.waLen < 4 || st.wbLen < 4) && titleKey(s.artist ?? '') === ak;

@@ -9,17 +9,17 @@ const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, '
 	INSERT INTO users (id, username, name, password_hash, created, is_admin) VALUES (1, 'sef', 'Šéf', '', '', 1), (2, 'anna', 'Anna Malá', '', '', 0), (3, 'boris', 'Boris', '', '', 0);
 	INSERT INTO tags (id, name) VALUES (1, 'omša');
 	INSERT INTO instruments (id, name) VALUES (1, 'Guitar');
-	INSERT INTO songs (id, title, artist, category_id, owner_id, public, difficulty, created, modified, content, lyrics, views) VALUES
-		(1, 'Prvá', 'Zbor', 1, 3, 1, 'easy', '2026-11-01', '2026-11-01', 'G   C\nSláva Bohu', 'Sláva Bohu', 30),
-		(2, 'Druhá', NULL, 1, 2, 1, NULL, '2026-11-02', '2026-11-02', 'D   A\nPríď k nám', 'Príď k nám', 20),
-		(3, 'Súkromná', NULL, 1, 2, 0, NULL, '2026-11-03', '2026-11-03', 'Em\nTajná', 'Tajná', 10),
-		(12, 'Tretia', NULL, 1, 3, 1, NULL, '2026-11-04', '2026-11-04', 'C\nTretia', 'Tretia', 5);
+	INSERT INTO songs (id, title, artist, category_id, owner_id, public, difficulty, created, modified, content, views) VALUES
+		(1, 'Prvá', 'Zbor', 1, 3, 1, 'easy', '2026-11-01', '2026-11-01', 'G   C\nSláva Bohu', 30),
+		(2, 'Druhá', NULL, 1, 2, 1, NULL, '2026-11-02', '2026-11-02', 'D   A\nPríď k nám', 20),
+		(3, 'Súkromná', NULL, 1, 2, 0, NULL, '2026-11-03', '2026-11-03', 'Em\nTajná', 10),
+		(12, 'Tretia', NULL, 1, 3, 1, NULL, '2026-11-04', '2026-11-04', 'C\nTretia', 5);
 	INSERT INTO song_tags VALUES (1, 1);
 	INSERT INTO song_instruments VALUES (1, 1);
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count) VALUES
 		(5, 'Tábor', ' v lete ', 2, 1, '2026-11-01', '2026-11-05', '1-Ráno,2-Večer', '1-2,1-1,2-12,2-2,', 4),
 		(6, 'Omša', '', 3, 1, '2026-12-01', '2026-12-01', '1-Vstup', '1-1,', 1);
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics FROM songs;`);
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, content FROM songs;`);
 const json = (name: string, data: unknown) => fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(data));
 json('song-notes', { 2: { abc: 'X:1\nQ:1/4=144\nK:D\nD|', by: 'b', at: '2026-11-01', source: 'z ucha' } });
 json('songbook-keys', { 5: { 1: 'A' } });
@@ -44,7 +44,7 @@ const anna = { id: 2, username: 'anna', name: 'Anna Malá', admin: false };
 /** The songbook as it comes to the phone: through JSON. */
 const phone = () => {
 	const s = state(null, null);
-	const { frame, songs } = JSON.parse(JSON.stringify({ frame: s.frame, songs: wholeSongs(s.songs!.map(([id]) => id)) }));
+	const { frame, songs } = JSON.parse(JSON.stringify({ frame: s.frame, songs: wholeSongs(s.songs!.map(([id]) => id)).map(({ lyrics, ...s }) => s) }));
 	return songbookOf(songs, frame);
 };
 const server = async (load: (e: never) => unknown, address: string, user: typeof boris | null) => {

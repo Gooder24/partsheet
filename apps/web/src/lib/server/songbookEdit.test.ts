@@ -6,8 +6,8 @@ import { skusobnaDb } from './skusobna.ts';
 
 // the real schema with three songs and one songbook from the old site (id 5, Anna's)
 const { dir, file } = skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
-	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
-		(10, 'Prvá', 2, 1, 0, '', '', 'la', 'la'), (11, 'Druhá', 2, 1, 0, '', '', 'la', 'la'), (12, 'Tretia', 3, 1, 0, '', '', 'la', 'la');
+	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content) VALUES
+		(10, 'Prvá', 2, 1, 0, '', '', 'la'), (11, 'Druhá', 2, 1, 0, '', '', 'la'), (12, 'Tretia', 3, 1, 0, '', '', 'la');
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno,2-Večer', '1-10,2-11,');`);
 const { cleanSongbook, decode, encode, removeSongbook, saveSongbook, songbookForEdit } = await import('./songbookEdit.ts');

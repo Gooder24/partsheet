@@ -6,7 +6,8 @@ import { tempoBand } from './notes/tempo.ts';
 
 // search ignores case and diacritics, the same way FTS5's unicode61 tokenizer does
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-export const termsOf = (q: string) => fold(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// (these vowels and tones of New Tai Lue and Vedic are letters only in newer Unicode; the tokenizer still ends a word at them)
+export const termsOf = (q: string) => fold(q).split(/[^\p{L}\p{N}]+|[\u19b0-\u19c0\u19c8\u19c9\u1cf2\u1cf3]+/u).filter(Boolean);
 
 /** The first lyrics line that holds every term, split into plain and matched words. */
 export function matchedLine(lyrics: string, terms: string[]): Segment[] | null {

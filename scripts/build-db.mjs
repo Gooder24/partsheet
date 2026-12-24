@@ -11,7 +11,8 @@ export function buildDatabase(T, out) {
 
   const rows = (t) => T.get(t) ?? [];
   const db = new DatabaseSync(out);
-  db.exec('PRAGMA foreign_keys = ON;');
+  // most rows are short: small pages leave less of the file empty
+  db.exec('PRAGMA page_size = 512; PRAGMA foreign_keys = ON;');
   db.exec(fs.readFileSync(path.join(import.meta.dirname, 'schema.sql'), 'utf8'));
 
   const fixes = { nbsp: 0, quotes: 0, noArtist: 0, mergedTags: 0, droppedLog: 0, droppedTokens: rows('login_tokens').length };
@@ -70,15 +71,16 @@ export function buildDatabase(T, out) {
   for (const s of rows('songs')) {
     const content = normalizeContent(s.content);
     if (content !== String(s.content ?? '').replace(/\r\n?/g, '\n')) fixes.nbsp++;
-    const artist = stray(clean(s.artist)) || null;
+    const title = stray(clean(s.title)), artist = stray(clean(s.artist)) || null;
     if (!artist) fixes.noArtist++;
     const tagNames = String(s.tags ?? '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
     insert('songs', {
-      id: s.id, title: stray(clean(s.title)), artist, category_id: s.category, capo: s.capo ?? 0, capo_alt: s.capo_alt,
+      id: s.id, title, artist, category_id: s.category, capo: s.capo ?? 0, capo_alt: s.capo_alt,
       owner_id: userId.get(s.owner) ?? null, public: flag(s.is_public), nsfw: flag(s.is_nsfw), needs_review: flag(s.is_fixed) ? 0 : 1,
       difficulty: tagNames.find((t) => DIFF.has(t)) ?? null, youtube: s.youtube_link || null, views: s.views ?? 0,
-      created: String(s.create_date), modified: String(s.modified_date ?? s.create_date), content, lyrics: lyricsOf(content),
+      created: String(s.create_date), modified: String(s.modified_date ?? s.create_date), content,
     });
+    insert('songs_fts', { rowid: s.id, title, artist, lyrics: lyricsOf(content) });
     for (const t of new Set(tagNames.filter((t) => !DIFF.has(t)).map(tagFor))) insert('song_tags', { song_id: s.id, tag_id: t });
     for (const name of new Set(String(s.instruments ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))) {
       if (instrId.has(name)) insert('song_instruments', { song_id: s.id, instrument_id: instrId.get(name) });
@@ -110,9 +112,10 @@ export function buildDatabase(T, out) {
     for (const x of r) st.run(...cols.map((c) => x[c]));
   }
 
-  db.exec("INSERT INTO songs_fts(songs_fts) VALUES ('rebuild')");
+  db.exec("INSERT INTO songs_fts(songs_fts) VALUES ('optimize')");
   db.exec('COMMIT');
   db.exec('PRAGMA optimize');
+  db.exec('VACUUM');
 
   const count = (t) => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n;
   console.log(`${out}`);

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { skusobnaDb } from './skusobna.ts';
 
 skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', ''), (4, 'cyril', 'Cyril', '', '');
-	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
-		(10, 'Prvá', 2, 1, 0, '', '', 'G   C' || char(10) || '1. Slová prvej', ''), (11, 'Druhá', 2, 1, 0, '', '', '1. Slová druhej', ''), (12, 'Tretia', 2, 1, 0, '', '', '1. Slová tretej', '');
+	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content) VALUES
+		(10, 'Prvá', 2, 1, 0, '', '', 'G   C' || char(10) || '1. Slová prvej'), (11, 'Druhá', 2, 1, 0, '', '', '1. Slová druhej'), (12, 'Tretia', 2, 1, 0, '', '', '1. Slová tretej');
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs) VALUES
 		(5, 'Omša', '', 2, 1, '2026-06-01', '2026-06-01', '1-Omša', '1-12,1-10,'), (6, 'Všetky', '', 2, 1, '2026-06-02', '2026-06-02', '', '1-10,1-11,1-12,'), (7, 'Cudzí', '', 3, 1, '2026-06-02', '2026-06-02', '', '1-11,');`);
 const s = await import('./spolocenstva.ts');

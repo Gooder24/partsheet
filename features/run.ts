@@ -40,22 +40,22 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
 	const tag = Number(d.prepare("INSERT INTO tags (name) VALUES ('overiť s nahrávkou')").run().lastInsertRowid);
 	for (const [id, title, video] of [[990001, 'Bude to dobré', 'jqXM6yYy2T0'], [990002, 'Tráva', 'aaaaaaaaaaa']] as const) {
-		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-			VALUES (?, ?, 'Miro Jaroš', ?, 0, 1, ?, '2026-12-14', '2026-12-14', ?, ?, 0)`)
-			.run(id, title, tester, `https://www.youtube.com/watch?v=${video}`, `1. Prvý riadok piesne ${title}`, `Prvý riadok piesne ${title}`);
+		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, views)
+			VALUES (?, ?, 'Miro Jaroš', ?, 0, 1, ?, '2026-12-14', '2026-12-14', ?, 0)`)
+			.run(id, title, tester, `https://www.youtube.com/watch?v=${video}`, `1. Prvý riadok piesne ${title}`);
 		d.prepare('INSERT INTO song_tags (song_id, tag_id) VALUES (?, ?)').run(id, tag);
-		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `Prvý riadok piesne ${title}`);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `1. Prvý riadok piesne ${title}`);
 	}
 }
 // mazanie.spec.ts: tester's song made in Partsheet, to be deleted
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
-	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
-		VALUES (990010, 'Na vymazanie', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Riadok na vymazanie', 'Riadok na vymazanie', 0)`).run(tester);
-	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990010, 'Na vymazanie', 'Tester', 'Riadok na vymazanie');
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
+		VALUES (990010, 'Na vymazanie', 'Tester', ?, 1, 0, '2026-12-14', '2026-12-14', '1. Riadok na vymazanie', 0)`).run(tester);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990010, 'Na vymazanie', 'Tester', '1. Riadok na vymazanie');
 	// and one of tester's songs from spevnik.mustangy.sk, which Partsheet does not delete; carries a non-YouTube link as real songs do
-	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, 'http://www.mladeznickyspevnik.sk/song/show?songId=78', '2026-12-14', '2026-12-14', '1. Starý riadok', 'Starý riadok', 0)`).run(tester);
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, views)
+		VALUES (89999, 'Zo starého spevníka', 'Tester', ?, 1, 0, 'http://www.mladeznickyspevnik.sk/song/show?songId=78', '2026-12-14', '2026-12-14', '1. Starý riadok', 0)`).run(tester);
 }
 // premietanie.spec.ts: a songbook with a song that has a repeated refrain, an interlude and a bridge
 {
@@ -63,8 +63,8 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	const first = ['Intro: C G Am F', '', '1. C          G', 'Prvá sloha ide takto', 'Am         F', 'a má aj druhý riadok', '', '®: C       G', 'Toto je refrén piesne',
 		'Am      F', 'spievame ho všetci', '', '2. Druhá sloha ide inak', 'aj ona má druhý riadok', '®:', '', 'Medzihra: C G', '', 'B: Toto je bridge', 'len raz za pieseň', '®:'].join('\n');
 	for (const [id, title, content] of [[990020, 'Premietaná', first], [990021, 'Záverečná', '1. Posledná pieseň omše\nmá jednu slohu']] as const) {
-		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
-			VALUES (?, ?, 'Tester', ?, 1, 0, '2026-12-15', '2026-12-15', ?, ?, 0)`).run(id, title, tester, content, content);
+		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
+			VALUES (?, ?, 'Tester', ?, 1, 0, '2026-12-15', '2026-12-15', ?, 0)`).run(id, title, tester, content);
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Tester', content);
 	}
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
@@ -98,9 +98,9 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		[990119, 'Matka naša, oroduj', 'G', 'Matka naša, oroduj za nás', { temy: ['maria'], chvaly: ['maria'], zivost: 2 }]
 	];
 	for (const [id, title, chord, words] of l) {
-		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
-			VALUES (?, ?, 'Zbor na skúšku', ?, 1, 0, '2026-12-16', '2026-12-16', ?, ?, 0)`).run(id, title, tester, `${chord}\n1. ${words}`, words);
-		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Zbor na skúšku', words);
+		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
+			VALUES (?, ?, 'Zbor na skúšku', ?, 1, 0, '2026-12-16', '2026-12-16', ?, 0)`).run(id, title, tester, `${chord}\n1. ${words}`);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Zbor na skúšku', `1. ${words}`);
 	}
 	fs.writeFileSync(path.join(dir, 'zaradenie.json'), JSON.stringify(Object.fromEntries(l.map(([id, , , , z]) => [id, kam(z)]))));
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
@@ -126,20 +126,20 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 // offline.spec.ts: enough songs that the phone downloads the songbook in more than one part; kniznica.spec.ts: a library longer than its first rows
 if (specs.includes('offline.spec.ts') || specs.includes('kniznica.spec.ts')) {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
-	const song = d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
-		VALUES (?, ?, 'Dlhý spevník', ?, 1, 0, '2026-12-24', '2026-12-24', ?, ?, 0)`);
+	const song = d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
+		VALUES (?, ?, 'Dlhý spevník', ?, 1, 0, '2026-12-24', '2026-12-24', ?, 0)`);
 	for (let i = 1; i <= 150; i++) {
-		song.run(991000 + i, `Pieseň do počtu ${i}`, tester, `G\n1. Riadok do počtu ${i}`, `Riadok do počtu ${i}`);
-		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(991000 + i, `Pieseň do počtu ${i}`, 'Dlhý spevník', `Riadok do počtu ${i}`);
+		song.run(991000 + i, `Pieseň do počtu ${i}`, tester, `G\n1. Riadok do počtu ${i}`);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(991000 + i, `Pieseň do počtu ${i}`, 'Dlhý spevník', `1. Riadok do počtu ${i}`);
 	}
 }
 // zoznam.spec.ts: the catalogue beside the songbook, with a finished song, one druhy may check (its video is set), a disputed
 // one, one in the plan and enough others for a second page
 {
 	const druhy = (d.prepare("SELECT id FROM users WHERE username = 'druhy'").get() as { id: number }).id;
-	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, lyrics, views)
-		VALUES (990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', ?, 1, 1, 'https://www.youtube.com/watch?v=zoznam00002', '2026-12-22', '2026-12-22', '1. Čaká na kontrolu', 'Čaká na kontrolu', 0)`).run(druhy);
-	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', 'Čaká na kontrolu');
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, views)
+		VALUES (990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', ?, 1, 1, 'https://www.youtube.com/watch?v=zoznam00002', '2026-12-22', '2026-12-22', '1. Čaká na kontrolu', 0)`).run(druhy);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990030, 'Čaká na kontrolu', 'Zbor zo zoznamu', '1. Čaká na kontrolu');
 	const riadok = (n: number, title: string, o: object = {}) => ({ key: `sp:zoznam${n}:${n}`, pozicia: n, title, artist: 'Zbor zo zoznamu', spotifyId: `zoznam${n}`, inSpotify: true, ...o });
 	const z = otvorZoznam(path.join(dir, 'zoznam.sqlite'));
 	naplnKatalog(z, [

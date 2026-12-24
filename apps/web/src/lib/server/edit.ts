@@ -84,7 +84,6 @@ const { read: readOverlay, write: writeOverlay } = subor<Entry[]>('local-songs.j
 /** Saves a song; without an id it is a new one. Returns its id. */
 export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	const at = now();
-	const lyrics = lyricsOf(edit.content);
 	const entries = readOverlay();
 	const nova = !id;
 	let overena = false;
@@ -95,29 +94,29 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			return (db.prepare('SELECT id FROM categories WHERE lower(name) = lower(?)').get(name.trim()) as { id: number } | undefined)?.id ?? null;
 		};
 		if (id) {
-			const old = db.prepare('SELECT title, artist, lyrics, category_id, needs_review FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string; category_id: number | null; needs_review: number } | undefined;
+			const old = db.prepare('SELECT category_id, needs_review FROM songs WHERE id = ?').get(id) as { category_id: number | null; needs_review: number } | undefined;
 			if (!old) throw new Error(`no song ${id}`);
 			// a private song saved in the editor is not „na kontrolu“ either, but nobody has checked it
 			overena = !!old.needs_review && !edit.needsReview && edit.public;
 			categoryId = edit.category !== undefined ? (resolveCategory(edit.category) ?? old.category_id) : old.category_id;
-			db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
-			db.prepare(`UPDATE songs SET title = ?, artist = ?, category_id = ?, content = ?, lyrics = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
+			db.prepare('DELETE FROM songs_fts WHERE rowid = ?').run(id);
+			db.prepare(`UPDATE songs SET title = ?, artist = ?, category_id = ?, content = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
 				capo = ?, modified = ? WHERE id = ?`)
-				.run(edit.title, edit.artist, categoryId, edit.content, lyrics, edit.needsReview ? 1 : 0, edit.public ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
+				.run(edit.title, edit.artist, categoryId, edit.content, edit.needsReview ? 1 : 0, edit.public ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
 			id = Math.max(FIRST_NEW, taken + 1);
 			categoryId = resolveCategory(edit.category) ?? resolveCategory(process.env.SPEVNIK_CATEGORY ?? 'Duchovné');
 			db.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, difficulty, youtube, nsfw, capo,
-				created, modified, content, lyrics) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+				created, modified, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 				.run(id, edit.title, edit.artist, categoryId, user.id, edit.public ? 1 : 0, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0,
-					edit.capo, at, at, edit.content, lyrics);
+					edit.capo, at, at, edit.content);
 		}
 		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
 		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
 		for (const t of edit.tags) db.prepare('INSERT INTO song_tags (song_id, tag_id) SELECT ?, id FROM tags WHERE name = ?').run(id, t);
 		for (const i of edit.instruments) db.prepare('INSERT INTO song_instruments (song_id, instrument_id) SELECT ?, id FROM instruments WHERE name = ?').run(id, i);
-		db.prepare('INSERT INTO songs_fts(rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, edit.title, edit.artist, lyrics);
+		db.prepare('INSERT INTO songs_fts(rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, edit.title, edit.artist, lyricsOf(edit.content));
 
 		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
 		if (!entries.includes(entry)) {
@@ -169,8 +168,7 @@ export function deleteSong(user: User, id: number) {
 	if (!ownSong(id)) throw new Error(`song ${id} is from spevnik.mustangy.sk`);
 	const entries = readOverlay();
 	inTransaction((db) => {
-		const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
-		if (old) db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
+		db.prepare('DELETE FROM songs_fts WHERE rowid = ?').run(id);
 		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
 		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
 		db.prepare('DELETE FROM songs WHERE id = ?').run(id);

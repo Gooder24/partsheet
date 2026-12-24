@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { skusobnaDb } from './skusobna.ts';
+import { dbRows, skusobnaDb } from './skusobna.ts';
 
 // the programmes below are around this day
 vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T12:00:00Z') });
 
 // the real schema with a few songs: 10 in C, 900011 made in Partsheet, without chords, 12 private to Boris, 13 waiting for a check
-skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna Malá', '', ''), (3, 'boris', 'Boris', '', '');
-	INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
-		(10, 'Príď, Pane', 'Zbor', 2, 1, 0, '', '', 'C          G' || char(10) || 'Príď, Pane Ježišu', 'Príď, Pane Ježišu'), (900011, 'Ďakujeme ti', NULL, 2, 1, 0, '', '', 'Ďakujeme ti, Pane', 'Ďakujeme ti, Pane'),
-		(12, 'Tajná', NULL, 3, 0, 0, '', '', 'G' || char(10) || 'Tajná pieseň', 'Tajná pieseň'), (13, 'Nová', NULL, 2, 1, 1, '', '', 'D' || char(10) || 'Nová pieseň', 'Nová pieseň');
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), lyrics FROM songs;
+const { file } = skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna Malá', '', ''), (3, 'boris', 'Boris', '', '');
+	INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content) VALUES
+		(10, 'Príď, Pane', 'Zbor', 2, 1, 0, '', '', 'C          G' || char(10) || 'Príď, Pane Ježišu'), (900011, 'Ďakujeme ti', NULL, 2, 1, 0, '', '', 'Ďakujeme ti, Pane'),
+		(12, 'Tajná', NULL, 3, 0, 0, '', '', 'G' || char(10) || 'Tajná pieseň'), (13, 'Nová', NULL, 2, 1, 1, '', '', 'D' || char(10) || 'Nová pieseň');
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), content FROM songs;
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno', '1-10,');`);
 const { cleanProgram, podlaDna, prePripravu, program, ulozProgram, zoznamProgramov } = await import('./program.ts');
@@ -119,6 +119,11 @@ describe('where a song fits', () => {
 		expect(zaradeniePiesne(10, null)).toMatchObject({ ord: null, casti: ['zaver', 'vstup'], obdobia: ['advent'], zivost: 3, omsa: true, adoracia: false, poznamka: 'len v decembri', potvrdene: true, clovek: true });
 		saveZaradenie(anna, 10, null);
 		expect(zaradeniePiesne(10, null)).toMatchObject({ potvrdene: false, clovek: false });
+	});
+	it('follows a text saved again in the same second at the same length', () => {
+		expect(zaradeniePiesne(13, null)?.key).toBe('D');
+		dbRows(file, "UPDATE songs SET content = 'E' || substr(content, 2) WHERE id = 13");
+		expect(zaradeniePiesne(13, null)?.key).toBe('E');
 	});
 	it('is not told of a private song to others', () => {
 		expect(zaradeniePiesne(12, anna)).toBeNull();
