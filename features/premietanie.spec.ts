@@ -5,12 +5,10 @@
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium, type Page, type Route } from 'playwright-core';
+import { ok } from './check.ts';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
-const ok = (cond: unknown, what: string) => {
-	if (!cond) throw new Error(what);
-};
 // a picture shows where a change of colour ends, not the middle of it
 const shot = (p: Page, name: string) => p.screenshot({ path: path.join(out, `premietanie-${name}.png`), animations: 'disabled' });
 

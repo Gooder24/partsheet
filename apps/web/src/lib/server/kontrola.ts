@@ -17,11 +17,6 @@ export const waiting = (s: { tags: { name: string }[]; public: boolean; needsRev
 /** The edit that marks a song checked: no tag, no longer „na kontrolu“. */
 export const checked = (edit: SongEdit): SongEdit => ({ ...edit, needsReview: false, tags: edit.tags.filter((t) => t !== TAG) });
 
-/** The video's id from a watch, short or embed link, or null. */
-export function videoId(url: string | null): string | null {
-	return url?.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{11})/)?.[1] ?? null;
-}
-
 /** Ids of the songs waiting for a check by this user, in title order. */
 export function queue(user: User): number[] {
 	return all<{ id: number; title: string }>(

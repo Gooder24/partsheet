@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { skusobnaDb } from './skusobna.ts';
+import { dbRows, skusobnaDb } from './skusobna.ts';
 
 // the real schema with a song from the old site (10) and one made in Partsheet (900005), both Anna's
 const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
@@ -15,14 +14,7 @@ const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, '
 fs.writeFileSync(path.join(dir, 'local-songs.json'), JSON.stringify([{ id: 900005, owner: 'anna', title: 'Búvaj', content: 'búvaj' }]));
 const { cleanEdit, deleteSong, ownSong, saveSong } = await import('./edit.ts');
 const local = () => JSON.parse(fs.readFileSync(path.join(dir, 'local-songs.json'), 'utf8'));
-const count = (sql: string) => {
-	const d = new DatabaseSync(file);
-	try {
-		return (d.prepare(sql).get() as { n: number }).n;
-	} finally {
-		d.close();
-	}
-};
+const count = (sql: string) => dbRows(file, sql)[0]!.n;
 
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };
 

@@ -5,7 +5,8 @@ import { songbook } from '#lib/server/manager.ts';
 import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
 import { canEdit } from '#lib/server/auth.ts';
 import { ownerOf } from '#lib/server/edit.ts';
-import { videoId, waiting } from '#lib/server/kontrola.ts';
+import { waiting } from '#lib/server/kontrola.ts';
+import { ytId } from '#lib/zoznam.ts';
 import { keyOf, normalSteps } from '#lib/key.ts';
 import { myInstruments, notesOf } from '#lib/server/songNotes.ts';
 import { sourcesOf } from '#lib/server/songSources.ts';
@@ -20,7 +21,7 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	const editable = canEdit(locals.user, ownerOf(s.id));
 	// whoever checks a song against its recording gets the check right away; ?text shows the song's page itself
-	if (editable && waiting(s) && videoId(s.youtube) && !url.searchParams.has('text')) redirect(303, `/${params.mode}/song/${s.id}/kontrola`);
+	if (editable && waiting(s) && ytId(s.youtube) && !url.searchParams.has('text')) redirect(303, `/${params.mode}/song/${s.id}/kontrola`);
 	// a private song is not kept in the phone (service-worker/index.ts), so it does not outlast a sign-out there
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	// ?spevnik=<id>: opened from a songbook, so it walks the songbook, even when tapped before that page had its script

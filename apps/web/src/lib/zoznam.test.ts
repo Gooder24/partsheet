@@ -3,7 +3,7 @@ import { akcia, klucInterpretov, klucNazvu, levelZ, spotifyId, xpLevelu, ytId } 
 
 describe('links', () => {
 	it('reads the video from any link to it', () => {
-		for (const l of ['https://www.youtube.com/watch?v=jqXM6yYy2T0', 'https://youtu.be/jqXM6yYy2T0?si=x', 'music.youtube.com/watch?list=a&v=jqXM6yYy2T0', 'https://www.youtube.com/shorts/jqXM6yYy2T0']) expect(ytId(l)).toBe('jqXM6yYy2T0');
+		for (const l of ['https://www.youtube.com/watch?v=jqXM6yYy2T0', 'https://youtu.be/jqXM6yYy2T0?si=x', 'music.youtube.com/watch?list=a&v=jqXM6yYy2T0', 'https://www.youtube.com/shorts/jqXM6yYy2T0', 'https://www.youtube-nocookie.com/embed/jqXM6yYy2T0']) expect(ytId(l)).toBe('jqXM6yYy2T0');
 		for (const l of ['https://evil.sk/watch?v=jqXM6yYy2T0', 'https://www.youtube.com/watch?v=short', 'javascript:alert(1)', '', null]) expect(ytId(l)).toBeNull();
 	});
 	it('reads the track from a Spotify link', () => {

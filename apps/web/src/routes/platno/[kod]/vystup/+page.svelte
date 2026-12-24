@@ -6,7 +6,7 @@
 	// default is the lower third), ?pozadie=cierna or zelena paints the background.
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { connect } from '#lib/premietanie.svelte.ts';
+	import { connect, sirkaTextu } from '#lib/premietanie.svelte.ts';
 	import { stepAt, wordSize } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
 
@@ -25,12 +25,7 @@
 	const size = $derived(wordSize(song, widthOf, w, h, ako, stav?.look.pismo));
 
 	onMount(() => {
-		document.fonts.load('700 100px "Atkinson Hyperlegible Next"').finally(() => {
-			const ctx = document.createElement('canvas').getContext('2d');
-			if (!ctx) return;
-			ctx.font = '700 100px "Atkinson Hyperlegible Next", sans-serif';
-			widthOf = (text) => ctx.measureText(text).width / 100;
-		});
+		sirkaTextu((f) => (widthOf = f));
 		// a code nobody knows stays an empty picture: a production must never show a pairing screen
 		if (!data.known) return;
 		live.open();

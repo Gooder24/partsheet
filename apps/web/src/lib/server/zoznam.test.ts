@@ -1,27 +1,22 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 import { naplnKatalog, otvorZoznam, type Polozka } from './zoznamDb.ts';
 
-// in memory where there is one: hundreds of small saves, each waiting for a busy disk, would take a minute
-const dir = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'partsheet-zoznam-'));
-const file = path.join(dir, 'test.sqlite');
 const V = (n: number) => `video${String(n).padStart(6, '0')}`;
 const yt = (n: number) => `https://www.youtube.com/watch?v=${V(n)}`;
 const S = (n: number) => `spotify${String(n).padStart(15, '0')}`;
 
-const pdb = new DatabaseSync(file);
-pdb.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-pdb.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
+const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	INSERT INTO users (id, username, name, password_hash, created, is_admin) VALUES (1, 'sef', 'Šéf', '', '', 1), (2, 'anna', 'Anna', '', '', 0), (3, 'boris', 'Boris', '', '', 0);
 	INSERT INTO user_xp (user_id, special) VALUES (2, 90);`);
-process.env.PARTSHEET_DB = file;
+const pdb = new DatabaseSync(file);
 const z = await import('./zoznam.ts');
 const { saveSong, setChecked, deleteSong } = await import('./edit.ts');
 const zdb = otvorZoznam(path.join(dir, 'zoznam.sqlite'));
-afterAll(() => { zdb.close(); pdb.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => { zdb.close(); pdb.close(); });
 
 const sef = { id: 1, username: 'sef', name: 'Šéf', admin: true };
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };

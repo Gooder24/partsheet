@@ -12,7 +12,7 @@
 	import { page } from '$app/state';
 	import PlatnoMenu from '#lib/components/PlatnoMenu.svelte';
 	import { keepAwake } from '#lib/wakeLock.ts';
-	import { budemPremietat, chcem, chcemOd, connect, premietam, toto } from '#lib/premietanie.svelte.ts';
+	import { budemPremietat, chcem, chcemOd, connect, premietam, sirkaTextu, toto } from '#lib/premietanie.svelte.ts';
 	import { isLayout, stepAt, upcoming, wordSize, type Layout } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
 
@@ -152,12 +152,7 @@
 		if (isLayout(asked)) setLayout(asked);
 		else if (isLayout(kept)) layout = kept;
 		try { localStorage.setItem('partsheet.platno', data.kod); } catch { /* this once */ }
-		document.fonts.load('700 100px "Atkinson Hyperlegible Next"').finally(() => {
-			const ctx = document.createElement('canvas').getContext('2d');
-			if (!ctx) return;
-			ctx.font = '700 100px "Atkinson Hyperlegible Next", sans-serif';
-			widthOf = (text) => ctx.measureText(text).width / 100;
-		});
+		sirkaTextu((f) => (widthOf = f));
 		ja = toto().id;
 		const chce = page.url.searchParams.has('premietac');
 		premietac = chce || premietam(data.kod);

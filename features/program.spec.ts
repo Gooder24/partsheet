@@ -3,13 +3,10 @@
 // their names, so the check holds in any week of the year.
 import path from 'node:path';
 import { chromium, type Dialog, type Page } from 'playwright-core';
+import { ok, rovne } from './check.ts';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
-const ok = (cond: unknown, what: string) => {
-	if (!cond) throw new Error(what);
-};
-const rovne = (a: unknown, b: unknown, what: string) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}:\n  je   ${JSON.stringify(a)}\n  malo ${JSON.stringify(b)}`);
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });
 try {

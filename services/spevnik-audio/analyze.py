@@ -119,6 +119,17 @@ def search_chordify_video(slug):
     # dlhé slugy (hostia, "live acoustic album") YouTube nenájde celé, skúšame aj kratšie
     queries = list(dict.fromkeys([words, ' '.join(t[:6]), ' '.join(t[:4]), ' '.join(t[:2]),
                                   ' '.join(t[1:] + t[:1])]))
+    best, best_score = best_video(queries, target)
+    if best_score < 0.8:
+        # YouTube bez diakritiky často nenájde nič ("rods zalm 128" vs "Rods Žalm 128")
+        best, best_score = max((best, best_score), best_video(diacritic_queries(words), target), key=lambda b: b[1])
+    if best is None or best_score < 0.6:
+        raise ValueError(f'YouTube video pre Chordify "{slug}" sa nenašlo.')
+    return best
+
+
+def best_video(queries, target):
+    """(id, zhoda 0 až 1) videa, ktorého kanál a názov sú najbližšie k target."""
     best, best_score = None, 0.0
     tt = set(target.split())
     for q in queries:
@@ -131,30 +142,14 @@ def search_chordify_video(slug):
             for cand in (f'{ch} {title}', f'{title} {ch}'):
                 f = fold(cand)
                 if f == target:
-                    return e['id']
+                    return e['id'], 1.0
                 ct = set(f.split())
                 score = len(tt & ct) / max(len(tt | ct), 1)
                 if score > best_score:
                     best, best_score = e['id'], score
         if best_score >= 0.8:
             break
-    if best_score < 0.8:
-        # YouTube bez diakritiky často nenájde nič ("rods zalm 128" vs "Rods Žalm 128")
-        for q in diacritic_queries(words):
-            with _yt({'extract_flat': True}) as y:
-                res = y.extract_info('ytsearch10:' + q, download=False)
-            for e in res.get('entries') or []:
-                title, ch = e.get('title') or '', e.get('channel') or e.get('uploader') or ''
-                for cand in (f'{ch} {title}', f'{title} {ch}'):
-                    ct = set(fold(cand).split())
-                    score = len(tt & ct) / max(len(tt | ct), 1)
-                    if score > best_score:
-                        best, best_score = e['id'], score
-            if best_score >= 0.8:
-                break
-    if best is None or best_score < 0.6:
-        raise ValueError(f'YouTube video pre Chordify "{slug}" sa nenašlo.')
-    return best
+    return best, best_score
 
 
 def diacritic_queries(words):

@@ -16,3 +16,13 @@ export function skusobnaDb(sql = '') {
 	afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 	return { dir, file };
 }
+
+/** What a query finds in a file of the database, opened only for it. */
+export function dbRows(file: string, sql: string, ...a: (string | number)[]) {
+	const db = new DatabaseSync(file);
+	try {
+		return db.prepare(sql).all(...a);
+	} finally {
+		db.close();
+	}
+}

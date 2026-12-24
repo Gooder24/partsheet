@@ -82,17 +82,31 @@ export function cleanEdit(form: FormData): SongEdit | string {
 
 const { read: readOverlay, write: writeOverlay } = subor<Entry[]>('local-songs.json', []);
 
+/** Runs `run` on the database in one transaction, taken back when it throws. */
+function inTransaction<T>(run: (db: DatabaseSync) => T): T {
+	const db = new DatabaseSync(dbFile);
+	try {
+		db.exec('BEGIN IMMEDIATE');
+		const result = run(db);
+		db.exec('COMMIT');
+		return result;
+	} catch (e) {
+		if (db.isTransaction) db.exec('ROLLBACK');
+		throw e;
+	} finally {
+		db.close();
+	}
+}
+
 /** Saves a song; without an id it is a new one. Returns its id. */
 export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	const at = now();
 	const lyrics = lyricsOf(edit.content);
 	const entries = readOverlay();
-	const db = new DatabaseSync(dbFile);
 	const nova = !id;
 	let overena = false;
 	let categoryId: number | null = null;
-	try {
-		db.exec('BEGIN IMMEDIATE');
+	const saved = inTransaction((db) => {
 		const resolveCategory = (name: string | null | undefined) => {
 			if (!name) return null;
 			return (db.prepare('SELECT id FROM categories WHERE lower(name) = lower(?)').get(name.trim()) as { id: number } | undefined)?.id ?? null;
@@ -133,28 +147,21 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			...(categoryId !== null ? { category: categoryId } : {}),
 			source: `upravené v Partsheete: ${user.username}, ${at}` });
 		writeOverlay(entries);
-		db.exec('COMMIT');
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
-	songChanged(id);
-	piesenUlozena(user, id, { nova, overena });
-	return id;
+		return id;
+	});
+	songChanged(saved);
+	piesenUlozena(user, saved, { nova, overena });
+	return saved;
 }
 
 /** Marks a song checked with its recording, or back „na kontrolu“, without the editor (/zoznam): its words stay as they are. */
 export function setChecked(user: User, id: number, checked: boolean) {
 	const at = now();
 	const entries = readOverlay();
-	const db = new DatabaseSync(dbFile);
-	try {
-		db.exec('BEGIN IMMEDIATE');
+	const changed = inTransaction((db) => {
 		const old = db.prepare('SELECT needs_review FROM songs WHERE id = ?').get(id) as { needs_review: number } | undefined;
 		if (!old) throw new Error(`no song ${id}`);
-		if (!old.needs_review === checked) { db.exec('ROLLBACK'); return; }
+		if (!old.needs_review === checked) return false;
 		db.prepare('UPDATE songs SET needs_review = ?, modified = ? WHERE id = ?').run(checked ? 0 : 1, at, id);
 		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
 		if (!entries.includes(entry)) entries.push(entry);
@@ -163,13 +170,9 @@ export function setChecked(user: User, id: number, checked: boolean) {
 		}
 		Object.assign(entry, { fixed: checked, modified_date: at, source: `upravené v Partsheete: ${user.username}, ${at}` });
 		writeOverlay(entries);
-		db.exec('COMMIT');
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
+		return true;
+	});
+	if (!changed) return;
 	songChanged(id);
 	piesenUlozena(user, id, { overena: checked });
 }
@@ -182,9 +185,7 @@ export const ownSong = (id: number) => id >= FIRST_NEW;
 export function deleteSong(user: User, id: number) {
 	if (!ownSong(id)) throw new Error(`song ${id} is from spevnik.mustangy.sk`);
 	const entries = readOverlay();
-	const db = new DatabaseSync(dbFile);
-	try {
-		db.exec('BEGIN IMMEDIATE');
+	inTransaction((db) => {
 		const old = db.prepare('SELECT title, artist, lyrics FROM songs WHERE id = ?').get(id) as { title: string; artist: string | null; lyrics: string } | undefined;
 		if (old) db.prepare("INSERT INTO songs_fts(songs_fts, rowid, title, artist, lyrics) VALUES('delete', ?, ?, ?, ?)").run(id, old.title, old.artist, old.lyrics);
 		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
@@ -195,13 +196,7 @@ export function deleteSong(user: User, id: number) {
 		if (at >= 0) entries[at] = gone;
 		else entries.push(gone);
 		writeOverlay(entries);
-		db.exec('COMMIT');
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
+	});
 	songChanged(id);
 }
 

@@ -17,7 +17,7 @@ skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	${song(15, 'Dobrá novina', 2, 'https://youtu.be/eeeeeeeeeee', 1)}
 	${song(16, 'Ej, slama', 2, null, 1)}
 	INSERT INTO song_tags (song_id, tag_id) VALUES (10, 1), (11, 1), (12, 1), (13, 1), (14, 2);`);
-const { queue, nextAfter, videoId, waiting, checked } = await import('./kontrola.ts');
+const { queue, nextAfter, waiting, checked } = await import('./kontrola.ts');
 
 const karel = { id: 2, username: 'karel', name: 'Karel', admin: false };
 const admin = { id: 9, username: 'admin', name: 'Admin', admin: true };
@@ -38,12 +38,5 @@ describe('the check queue', () => {
 		expect(nextAfter(karel, 10)).toBe(11);
 		expect(nextAfter(karel, 14)).toBe(11);
 		expect(nextAfter({ ...karel, id: 3 }, 13)).toBeNull();
-	});
-	it('reads the video id from each kind of link', () => {
-		expect(videoId('https://www.youtube.com/watch?v=jqXM6yYy2T0&t=3')).toBe('jqXM6yYy2T0');
-		expect(videoId('https://youtu.be/jqXM6yYy2T0')).toBe('jqXM6yYy2T0');
-		expect(videoId('https://www.youtube-nocookie.com/embed/jqXM6yYy2T0')).toBe('jqXM6yYy2T0');
-		expect(videoId('https://www.deezer.com/track/1')).toBeNull();
-		expect(videoId(null)).toBeNull();
 	});
 });

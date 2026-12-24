@@ -1,8 +1,7 @@
 // Photos of a songbook end to end: what the reader answers becomes drafts with chords over the words.
 import http from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { skusobnaDb } from '../skusobna.ts';
+import { dbRows, skusobnaDb } from '../skusobna.ts';
 
 const { file } = skusobnaDb("INSERT INTO categories (id, name) VALUES (1, 'Duchovné'); INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', '')");
 
@@ -37,14 +36,7 @@ const run = async (files: File[], artist = '') => {
 	for await (const e of runImport(anna, { mode: 'photo', files, artist }, { private: false, youtube: false })) if (e.status !== 'progress') out.push(e);
 	return out;
 };
-const songs = () => {
-	const d = new DatabaseSync(file);
-	try {
-		return d.prepare('SELECT title, artist, capo, needs_review, content FROM songs ORDER BY id').all();
-	} finally {
-		d.close();
-	}
-};
+const songs = () => dbRows(file, 'SELECT title, artist, capo, needs_review, content FROM songs ORDER BY id');
 
 it('saves the songs of photos, one that goes on to the next photo as one', async () => {
 	const events = await run(photos('left', 'right'), 'Zbor na skúšku');

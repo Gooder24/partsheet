@@ -12,6 +12,16 @@ const STILL_ON = 3 * 60 * 60 * 1000;
 // everything the place's plátno can show, in a cache the worker's updates leave alone (service-worker/index.ts)
 export const PLATNA = 'platna';
 
+/** Gives `set` the width of a text in the plátno's font, in ems, once that font is loaded. */
+export function sirkaTextu(set: (width: (text: string) => number) => void) {
+	document.fonts.load('700 100px "Atkinson Hyperlegible Next"').finally(() => {
+		const ctx = document.createElement('canvas').getContext('2d');
+		if (!ctx) return;
+		ctx.font = '700 100px "Atkinson Hyperlegible Next", sans-serif';
+		set((text) => ctx.measureText(text).width / 100);
+	});
+}
+
 // ---- which device this is ----
 
 const ZARIADENIE = 'partsheet.zariadenie', PREMIETAC = 'partsheet.premietac', PREVZIAT = 'partsheet.prevziat';

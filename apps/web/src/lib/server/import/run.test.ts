@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { skusobnaDb } from '../skusobna.ts';
+import { dbRows, skusobnaDb } from '../skusobna.ts';
 
 const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné'), (9, 'Ľudovky');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
@@ -20,14 +20,7 @@ const { runImport } = await import('./run.ts');
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };
 const boris = { id: 3, username: 'boris', name: 'Boris', admin: false };
 const quiet = { private: false, youtube: false };
-const query = (sql: string, ...a: (string | number)[]) => {
-	const d = new DatabaseSync(file);
-	try {
-		return d.prepare(sql).all(...a);
-	} finally {
-		d.close();
-	}
-};
+const query = (sql: string, ...a: (string | number)[]) => dbRows(file, sql, ...a);
 const notes = () => {
 	const f = path.join(dir, 'song-notes.json');
 	return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
@@ -37,14 +30,7 @@ const run = async (...a: Parameters<typeof runImport>) => {
 	for await (const e of runImport(...a)) out.push(e);
 	return out;
 };
-const rows = () => {
-	const d = new DatabaseSync(file);
-	try {
-		return d.prepare('SELECT id, title, artist, owner_id, public, needs_review, capo, content FROM songs WHERE id > 900000 ORDER BY id').all();
-	} finally {
-		d.close();
-	}
-};
+const rows = () => query('SELECT id, title, artist, owner_id, public, needs_review, capo, content FROM songs WHERE id > 900000 ORDER BY id');
 
 describe('a text import', () => {
 	it('saves each song of a paste as a draft, skips one the songbook has', async () => {

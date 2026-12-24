@@ -2,12 +2,10 @@
 // with a non-YouTube reference link (http://www.mladeznickyspevnik.sk/song/show?songId=78).
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { ok } from './check.ts';
 
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
-const ok = (cond: unknown, what: string) => {
-	if (!cond) throw new Error(what);
-};
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium' });
 try {

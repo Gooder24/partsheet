@@ -31,20 +31,16 @@ export type SongListItem = {
 	line: Segment[] | null;
 };
 
-function groupBy<T extends { song_id: number }>(rows: T[]) {
-	return Map.groupBy(rows, (r) => r.song_id);
-}
-
 function decorate(rows: Record<string, unknown>[], terms: string[]): SongListItem[] {
 	if (!rows.length) return [];
 	const ids = rows.map((r) => Number(r.id));
 	const marks = ids.map(() => '?').join(',');
-	const tags = groupBy(all<{ song_id: number; name: string; color: string | null }>(
+	const tags = Map.groupBy(all<{ song_id: number; name: string; color: string | null }>(
 		`SELECT st.song_id, t.name, g.color FROM song_tags st JOIN tags t ON t.id = st.tag_id LEFT JOIN tag_groups g ON g.id = t.group_id
-		 WHERE st.song_id IN (${marks}) ORDER BY g.position IS NULL, g.position, t.name`, ...ids));
+		 WHERE st.song_id IN (${marks}) ORDER BY g.position IS NULL, g.position, t.name`, ...ids), (r) => r.song_id);
 	const bpm = tempos();
-	const instr = groupBy(all<{ song_id: number; name: string }>(
-		`SELECT si.song_id, i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id IN (${marks}) ORDER BY i.id`, ...ids));
+	const instr = Map.groupBy(all<{ song_id: number; name: string }>(
+		`SELECT si.song_id, i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id IN (${marks}) ORDER BY i.id`, ...ids), (r) => r.song_id);
 	return rows.map((r) => ({
 		id: Number(r.id),
 		title: String(r.title),
