@@ -31,34 +31,39 @@ try {
 		} else first.push(...ids);
 		return route.continue();
 	});
-	await phone.goto(`${base}/chords`);
-	const kept = () => phone.evaluate(async () => {
-		for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
-		return false;
-	});
-	for (let i = 0; signal !== 'preč'; i++) {
-		if (i > 600) throw new Error('sťahovanie nedošlo k druhej časti piesní');
-		await phone.waitForTimeout(100);
-	}
-	await phone.waitForTimeout(1000);
-	if (await kept()) failures.push('spevník bez polovice piesní sa tvári ako celý');
-	signal = 'späť';
-	// the open app goes on by itself
-	for (let i = 0; !(await kept()); i++) {
-		if (i > 120) throw new Error('spevník sa po výpadku nedostiahol do 2 minút');
+	const phoneDownloads = async () => {
+		await phone.goto(`${base}/chords`);
+		const kept = () => phone.evaluate(async () => {
+			for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
+			return false;
+		});
+		for (let i = 0; signal !== 'preč'; i++) {
+			if (i > 600) throw new Error('sťahovanie nedošlo k druhej časti piesní');
+			await phone.waitForTimeout(100);
+		}
 		await phone.waitForTimeout(1000);
-	}
-	const twice = first.filter((id) => again.includes(id));
-	console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
-	if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
-	await ctx.unroute('**/spevnik.json*');
-	// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
-	await phone.goto(`${base}/notes`);
-	await phone.locator('a.wordmark').click();
-	await phone.waitForURL(`${base}/notes`);
-	await ctx.setOffline(true);
+		if (await kept()) failures.push('spevník bez polovice piesní sa tvári ako celý');
+		signal = 'späť';
+		// the open app goes on by itself
+		for (let i = 0; !(await kept()); i++) {
+			if (i > 120) throw new Error('spevník sa po výpadku nedostiahol do 2 minút');
+			await phone.waitForTimeout(1000);
+		}
+		const twice = first.filter((id) => again.includes(id));
+		console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
+		if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
+		await ctx.unroute('**/spevnik.json*');
+		// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
+		await phone.goto(`${base}/notes`);
+		await phone.locator('a.wordmark').click();
+		await phone.waitForURL(`${base}/notes`);
+		await ctx.setOffline(true);
+	};
 
 	// another browser with a signal shows the links and what they open
+	// The phone's download, with its minute until the open app tries again, goes on beside it: the two share nothing but the server.
+	const downloaded = phoneDownloads();
+	downloaded.catch(() => {}); // reported where it is awaited
 	const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
 
 	// every link the app shows, from every page it leads to; two of each kind (two songs, two tags, not all of them)
@@ -120,6 +125,7 @@ try {
 		return got;
 	};
 	const online = await walk(p);
+	await downloaded;
 	const offline = await walk(phone);
 	for (const [what, want] of online) {
 		const got = offline.get(what)!;

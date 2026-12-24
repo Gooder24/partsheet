@@ -1,7 +1,7 @@
 # Every pull request and every push to main. Land PRs with scripts/land.sh: on a private repo without
 # GitHub Pro nothing stops a merge while this is red, so the script is what enforces it.
-# Jobs run on the least loaded of Karchi's e540, dell and asus (github/dvor-ci in Karchi-skills.md), not on GitHub's paid minutes;
-# only a pull request from a fork goes to GitHub's machines.
+# Jobs run on GitHub's machines, free for a public repository (Karchi, 2026-12-24): on Karchi's own ones they waited behind
+# the agents' work. Three parts side by side; `verify` is green only when all of them are, and scripts/land.sh asks for it.
 name: CI
 on:
   pull_request:
@@ -12,18 +12,18 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  # the sample database (no real accounts) for the build and the smoke test
+  PARTSHEET_DB: ${{ github.workspace }}/ci.sqlite
 jobs:
-  verify:
-    runs-on: ${{ github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'dvor' }}
+  tests:
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      # the sample database (no real accounts) for the build and the smoke test
-      PARTSHEET_DB: ${{ github.workspace }}/ci.sqlite
       # the demo's public origin, as on dell
       ORIGIN: https://partsheet.dvoriste.xyz
     steps:
       - uses: actions/checkout@v4
-      # node first: the machines have none for the runner's user, and pnpm's installer runs on node
       - uses: actions/setup-node@v4
         with:
           node-version: 24 # what the demo runs on dell
@@ -39,15 +39,59 @@ jobs:
         run: pnpm build
       - name: Smoke test of the built server
         run: pnpm smoke
-      # features/: what Karchi does, in Chromium; GitHub's machines have none at /usr/bin/chromium. offline checks the
-      # links of the build for partsheet.dvoriste.xyz; the specs that post a form need a build without ORIGIN, since
-      # the one for partsheet.dvoriste.xyz turns down every form posted from 127.0.0.1 (CSRF). So offline runs first,
-      # alone: when it ran beside the others (run 51576115540 on e540) the songbook was caught half drawn. Then the rest,
-      # two at a time, each spec with its own server, port and database.
-      - name: Features in a browser
-        if: runner.environment != 'github-hosted'
+
+  # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz.
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ORIGIN: https://partsheet.dvoriste.xyz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # what the demo runs on dell
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      # the specs drive /usr/bin/chromium; Ubuntu 24.04 keeps user namespaces, which its sandbox needs, from it unless told
+      - name: Chromium
         run: |
-          node features/run.ts offline
-          env -u ORIGIN pnpm build
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [ -x /usr/bin/chromium ] || sudo ln -s "$(command -v google-chrome)" /usr/bin/chromium
+          /usr/bin/chromium --version
+      - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && pnpm build
+      - name: The songbook without a signal
+        run: node features/run.ts offline
+
+  # The specs that post a form need a build without ORIGIN: the one for partsheet.dvoriste.xyz turns down every form posted
+  # from 127.0.0.1 (CSRF). Two at a time, each with its own server, port and database; what fails beside another is run
+  # once more alone.
+  features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # what the demo runs on dell
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      # the specs drive /usr/bin/chromium; Ubuntu 24.04 keeps user namespaces, which its sandbox needs, from it unless told
+      - name: Chromium
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          [ -x /usr/bin/chromium ] || sudo ln -s "$(command -v google-chrome)" /usr/bin/chromium
+          /usr/bin/chromium --version
+      - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && pnpm build
+      - name: Features in a browser
+        run: |
+          export AGAIN=$(mktemp)
           printf '%s\n' import kniznica kontrola mazanie premietanie program spolocenstva zoznam |
-            xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /"' _ {}
+            xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}
+          if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
+
+  verify:
+    needs: [tests, offline, features]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "tests, offline and features passed"
