@@ -64,7 +64,8 @@ try {
 	// The phone's download, with its minute until the open app tries again, goes on beside it: the two share nothing but the server.
 	const downloaded = phoneDownloads();
 	downloaded.catch(() => {}); // reported where it is awaited
-	const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+	// Without the service worker: what the server draws is compared, not the phone's own drawing with itself.
+	const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })).newPage();
 
 	// every link the app shows, from every page it leads to; two of each kind (two songs, two tags, not all of them)
 	// href: where it leads (relative ones like the print's ?mod=… resolved), attr: as the page writes it, to tap it

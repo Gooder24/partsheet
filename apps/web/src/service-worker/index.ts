@@ -305,9 +305,9 @@ self.addEventListener('fetch', (event) => {
 	// place's songbooks itself); a background picture is kept, a video comes in ranges, which the browser keeps by itself
 	if (/^\/platno\/[^/]+\/pozadie\/.*\.(jpe?g|png|webp|avif)$/.test(url.pathname)) return event.respondWith(background(request));
 	if (/^\/platno\/[^/]+\/(stav|(program|zasoba|akordy)\.json|manifest\.webmanifest|pozadie\/.*)$/.test(url.pathname)) return;
-	// signing in and editing (a song, its notes, its check with the video, a programme) need the server; a kept copy would
+	// signing in and editing (a song, its import, its notes, its check with the video, a programme) need the server; a kept copy would
 	// show an old form. Communities and places are only for whoever is signed in now; Zoznam changes under many hands
-	if (/\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)
+	if (/\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)
 		|| /^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|$)/.test(url.pathname)) {
 		if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => offlinePage(request)));
 		return;
