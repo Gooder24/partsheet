@@ -16,7 +16,7 @@ export type Miesto = { id: number; meno: string; druh: Druh; adresa: string; pla
 type Zaradeny = { spolocenstvo: number; miesto: number | null };
 type Subor = { spolocenstva: Spolocenstvo[]; miesta: Miesto[]; spevniky: Record<string, Zaradeny> };
 
-const { read, write } = subor<Subor>('spolocenstva.json', { spolocenstva: [], miesta: [], spevniky: {} });
+const { look, read, write } = subor<Subor>('spolocenstva.json', { spolocenstva: [], miesta: [], spevniky: {} });
 /** One change of the file: what `fn` did to it is written unless it throws or returns a sentence saying why not. */
 function zmen<T>(fn: (s: Subor) => T): T {
 	const s = read();
@@ -44,7 +44,7 @@ export function upraviMiesto(m: Miesto, user: User | null): boolean {
 export function upraviSpevnik(user: User | null, ownerId: number | null, spevnik: number): boolean {
 	if (canEdit(user, ownerId)) return true;
 	if (!user) return false;
-	const s = read(), z = s.spevniky[spevnik];
+	const s = look(), z = s.spevniky[spevnik]; // asked for every songbook in a row when the phone opens the app
 	return !!z && s.spolocenstva.some((x) => x.id === z.spolocenstvo && jeClen(x, user));
 }
 /** Taking a songbook off is for its owner, the admins and whoever runs its community. */
