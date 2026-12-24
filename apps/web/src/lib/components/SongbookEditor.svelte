@@ -33,9 +33,10 @@
 	let form: HTMLFormElement;
 
 	type Found = { id: number; title: string; artist: string | null; hay: string; words: string[]; lyrics: string };
-	let index = $state<Found[] | null>(null);
+	// raw: a search reads every song at every key, and nothing changes one
+	let index = $state.raw<Found[] | null>(null);
 	let indexFailed = $state(false);
-	const titles = $state<Known>({ ...untrack(() => known) });
+	let titles = $state.raw<Known>(untrack(() => known));
 	onMount(async () => {
 		try {
 			const res = await fetch('/search.json');
@@ -45,7 +46,7 @@
 				const hay = fold(`${s.title} ${s.artist ?? ''}`);
 				return { id: s.id, title: s.title, artist: s.artist, hay, words: termsOf(hay), lyrics: fold(s.lyrics) };
 			});
-			for (const s of data.songs) titles[s.id] ??= { title: s.title, artist: s.artist };
+			titles = { ...Object.fromEntries(data.songs.map(({ id, title, artist }) => [id, { title, artist }])), ...known };
 		} catch {
 			indexFailed = true;
 		}

@@ -120,27 +120,46 @@ export function dalsia(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: 
 }
 
 export interface Najdena { k: Kandidat; preco: string; zle: boolean }
+// the texts a search reads, without diacritics: the same at every key
+const bezZnakov = new Map<string, string>();
+const hladane = (s: string) => {
+	let h = bezZnakov.get(s);
+	if (h === undefined) bezZnakov.set(s, (h = bez(s)));
+	return h;
+};
+const podlaMena = new Intl.Collator('sk');
+/** Makes ready what a search reads, so the first key waits for nothing. */
+export function pripravHladanie({ piesne, jks }: Kniha) {
+	for (const p of piesne) for (const t of [p.title, p.artist, p.zaciatok]) hladane(t);
+	for (const j of jks) hladane(j.t);
+}
 /** Songs and hymns for what someone typed in the picker: a title, an artist, the first line or a hymn's number; with
- *  nothing typed the best ones for the place. `miesto` is null when a song is being added. */
-export function najdiPiesen(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string | null, text: string, kolko = 8): Najdena[] {
-	const navrhnute = miesto ? moznosti(kniha, z, l, miesto) : [], q = bez(text), m = miesta(z).find((x) => x.miesto === miesto);
+ *  nothing typed the best ones for the place (`navrhnute`). `miesto` is null when a song is being added. */
+export function najdiPiesen(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string | null, text: string, navrhnute = miesto ? moznosti(kniha, z, l, miesto) : [], kolko = 8): Najdena[] {
+	const q = bez(text), m = miesta(z).find((x) => x.miesto === miesto);
 	if (!q) return navrhnute.slice(0, kolko).map((k) => ({ k, preco: k.preco.join(' · '), zle: false }));
 	const podla = new Map(navrhnute.map((k) => [k.id, k])), vPrograme = l.filter((x) => x.miesto !== miesto).flatMap((x) => x.id ?? []);
-	const cislo = /^(jks )?(\d{1,3})$/.exec(q)?.[2], out: (Najdena & { b: number })[] = [];
+	const cislo = /^(jks )?(\d{1,3})$/.exec(q)?.[2];
 	const uz = (p: Piesen) => vPrograme.some((id) => id === p.id || p.dvojniky.includes(id));
+	// how well the text fits comes first (4 a hymn's number to 1 somewhere in it), what the place says second: a worse fit
+	// is weighed only when the better ones do not fill the picker
+	const sedi: (() => Najdena & { nie: boolean })[][] = [[], [], [], []];
 	for (const p of kniha.piesne) {
-		const t = bez(p.title), kde = cislo ? -1 : t.startsWith(q) ? 3 : t.includes(q) ? 2 : bez(p.artist).includes(q) || bez(p.zaciatok).includes(q) ? 1 : -1;
-		if (kde < 0) continue;
-		const n = podla.get(p.id), k = n ?? zPiesne(p), w = n ? { zle: '', inde: '' } : pozor(kniha, k, m, z), nie = uz(p) ? 'už je v programe' : w.zle || w.inde;
-		out.push({ k, preco: nie || k.preco.join(' · ') || p.zaciatok, zle: !!w.zle || uz(p), b: kde * 10 + (nie ? 0 : 5) });
+		if (cislo) break;
+		const t = hladane(p.title), kde = t.startsWith(q) ? 3 : t.includes(q) ? 2 : hladane(p.artist).includes(q) || hladane(p.zaciatok).includes(q) ? 1 : 0;
+		if (kde) sedi[4 - kde].push(() => {
+			const n = podla.get(p.id), k = n ?? zPiesne(p), w = n ? { zle: '', inde: '' } : pozor(kniha, k, m, z);
+			const nie = uz(p) ? 'už je v programe' : w.zle || w.inde;
+			return { k, preco: nie || k.preco.join(' · ') || p.zaciatok, zle: !!w.zle || uz(p), nie: !!nie };
+		});
 	}
-	for (const j of kniha.jks) {
-		const kde = cislo ? (j.n === Number(cislo) ? 4 : -1) : bez(j.t).includes(q) ? 1 : -1;
-		if (kde < 0) continue;
+	for (const j of kniha.jks) if (cislo ? j.n === Number(cislo) : hladane(j.t).includes(q)) sedi[cislo ? 0 : 3].push(() => {
 		const n = podla.get(-j.n), nie = vPrograme.includes(-j.n) ? 'už je v programe' : n || !miesto ? '' : 'v JKS je v inom oddiele';
-		out.push({ k: n ?? zJks(j), preco: nie || (n?.preco.join(' · ') ?? ''), zle: nie === 'už je v programe', b: kde * 10 + (nie ? 0 : 5) });
-	}
-	return out.sort((a, b) => b.b - a.b || a.k.t.localeCompare(b.k.t, 'sk')).slice(0, kolko);
+		return { k: n ?? zJks(j), preco: nie || (n?.preco.join(' · ') ?? ''), zle: nie === 'už je v programe', nie: !!nie };
+	});
+	const out: (Najdena & { nie: boolean })[] = [];
+	for (const l of sedi) if (out.length < kolko) out.push(...l.map((f) => f()).sort((a, b) => Number(a.nie) - Number(b.nie) || podlaMena.compare(a.k.t, b.k.t)));
+	return out.slice(0, kolko).map(({ k, preco, zle }) => ({ k, preco, zle }));
 }
 
 /** The choices that make a saved programme again: every song it has stays, and what it lacks was left out. */
