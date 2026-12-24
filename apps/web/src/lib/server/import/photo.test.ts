@@ -1,18 +1,10 @@
 // Photos of a songbook end to end: what the reader answers becomes drafts with chords over the words.
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { skusobnaDb } from '../skusobna.ts';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-photo-'));
-const file = path.join(dir, 'test.sqlite');
-const db = new DatabaseSync(file);
-db.exec(fs.readFileSync(new URL('../../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec("INSERT INTO categories (id, name) VALUES (1, 'Duchovné'); INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', '')");
-db.close();
-process.env.PARTSHEET_DB = file;
+const { file } = skusobnaDb("INSERT INTO categories (id, name) VALUES (1, 'Duchovné'); INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', '')");
 
 // stands in for spevnik-audio: the photo's bytes say what it answers
 const ANSWERS: Record<string, [number, object]> = {
@@ -36,7 +28,6 @@ beforeAll(async () => {
 });
 afterAll(() => {
 	server.close();
-	fs.rmSync(dir, { recursive: true, force: true });
 });
 const { runImport } = await import('./run.ts');
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };

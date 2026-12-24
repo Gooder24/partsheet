@@ -1,33 +1,23 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
 // the programmes below are around this day
 vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-17T12:00:00Z') });
 
 // the real schema with a few songs: 10 in C, 900011 made in Partsheet, without chords, 12 private to Boris, 13 waiting for a check
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-program-'));
-const file = path.join(dir, 'test.sqlite');
-const db = new DatabaseSync(file);
-db.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna Malá', '', ''), (3, 'boris', 'Boris', '', '');
+skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna Malá', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
 		(10, 'Príď, Pane', 'Zbor', 2, 1, 0, '', '', 'C          G' || char(10) || 'Príď, Pane Ježišu', 'Príď, Pane Ježišu'), (900011, 'Ďakujeme ti', NULL, 2, 1, 0, '', '', 'Ďakujeme ti, Pane', 'Ďakujeme ti, Pane'),
 		(12, 'Tajná', NULL, 3, 0, 0, '', '', 'G' || char(10) || 'Tajná pieseň', 'Tajná pieseň'), (13, 'Nová', NULL, 2, 1, 1, '', '', 'D' || char(10) || 'Nová pieseň', 'Nová pieseň');
 	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), lyrics FROM songs;
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno', '1-10,');`);
-db.close();
-process.env.PARTSHEET_DB = file;
 const { cleanProgram, odstranProgram, podlaDna, prePripravu, program, ulozProgram, zoznamProgramov } = await import('./program.ts');
 const { songbook } = await import('./manager.ts');
 const { song } = await import('./songs.ts');
 const { apply, claim, newScreen, programOf, songbooksToLoad } = await import('./premietanie.ts');
 const { cleanZaradenie, saveZaradenie, zaradeniePiesne } = await import('./zaradenie.ts');
 const { deleteSong } = await import('./edit.ts');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const anna = { id: 2, username: 'anna', name: 'Anna Malá', admin: false }, boris = { id: 3, username: 'boris', name: 'Boris', admin: false };
 const zapis = (x: unknown) => { const f = new FormData(); f.set('program', JSON.stringify(x)); return f; };

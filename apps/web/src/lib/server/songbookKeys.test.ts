@@ -1,16 +1,12 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
 // the keys live next to the database the app opens
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-keys-'));
-new DatabaseSync(path.join(dir, 'test.sqlite')).close();
-process.env.PARTSHEET_DB = path.join(dir, 'test.sqlite');
+const { dir } = skusobnaDb();
 const { saveSongbookKey, songbookKeys } = await import('./songbookKeys.ts');
 const file = path.join(dir, 'songbook-keys.json');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe('songbook keys', () => {
 	it('has none before anything is saved', () => {

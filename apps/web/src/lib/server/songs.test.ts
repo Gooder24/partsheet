@@ -1,25 +1,18 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
 // a database with the real schema: one public song, one on review, one private song of user 2
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-songs-'));
-const db = new DatabaseSync(path.join(dir, 'test.sqlite'));
-db.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
+const { dir } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO songs (id, title, category_id, owner_id, public, needs_review, created, modified, content, lyrics, views) VALUES
 		(1, 'Verejná', 1, 3, 1, 0, '2026-11-01', '2026-11-01', 'la', 'la', 30),
 		(2, 'Na kontrolu', 1, 3, 1, 1, '2026-11-01', '2026-11-01', 'la', 'la', 20),
 		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 'la', 10);
 	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics FROM songs;`);
-db.close();
-process.env.PARTSHEET_DB = path.join(dir, 'test.sqlite');
 fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 1: { abc: 'X:1\nQ:1/4=144\nK:C\nC|', by: 'b', at: '', source: '' }, 3: { abc: 'X:1\nQ:60\nK:C\nC|', by: 'a', at: '', source: '' } }));
 const { library, libraryOrder, offlineList, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const anna = { id: 2, admin: false };
 const boris = { id: 3, admin: false };

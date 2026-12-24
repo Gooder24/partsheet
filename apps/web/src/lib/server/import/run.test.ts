@@ -2,16 +2,12 @@
 // a song already in the songbook is not saved twice but gets chords it lacks, tags and notes come along only when
 // the songbook knows the tag and the bars fit, a broken input says why.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from '../skusobna.ts';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-import-'));
-const file = path.join(dir, 'test.sqlite');
-const db = new DatabaseSync(file);
-db.exec(fs.readFileSync(new URL('../../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné'), (9, 'Ľudovky');
+const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné'), (9, 'Ľudovky');
 	INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO tag_groups (id, slug, name, color, position) VALUES (1, 'nalada', 'Nálada', '#000', 1);
 	INSERT INTO tags (id, name, group_id) VALUES (1, 'radostná', 1), (2, 'pokojná', 1);
@@ -19,10 +15,7 @@ db.exec(`INSERT INTO categories (id, name) VALUES (1, 'Duchovné'), (9, 'Ľudovk
 		(1, 'Ty si môj Pán', 'Godzone', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'G\nla', 'la', 0),
 		(2, 'Bez akordov', 'Kapucíni', 1, 2, 1, 0, '2026-11-01', '2026-11-01', 'Prvý riadok\nDruhý riadok', 'Prvý riadok Druhý riadok', 0);
 	INSERT INTO song_tags (song_id, tag_id) VALUES (2, 2);`);
-db.close();
-process.env.PARTSHEET_DB = file;
 const { runImport } = await import('./run.ts');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };
 const boris = { id: 3, username: 'boris', name: 'Boris', admin: false };

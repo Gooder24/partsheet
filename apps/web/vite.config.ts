@@ -4,7 +4,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import Icons from 'unplugin-icons/vite';
 
 export default defineConfig({
-	plugins: [
+	// the tests cover plain modules: without SvelteKit each test file starts in a fraction of the time
+	plugins: process.env.VITEST ? [] : [
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

@@ -1,25 +1,15 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-spol-'));
-const file = path.join(dir, 'test.sqlite');
-const db = new DatabaseSync(file);
-db.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', ''), (4, 'cyril', 'Cyril', '', '');
+skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', ''), (4, 'cyril', 'Cyril', '', '');
 	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
 		(10, 'Prvá', 2, 1, 0, '', '', 'G   C' || char(10) || '1. Slová prvej', ''), (11, 'Druhá', 2, 1, 0, '', '', '1. Slová druhej', ''), (12, 'Tretia', 2, 1, 0, '', '', '1. Slová tretej', '');
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs) VALUES
 		(5, 'Omša', '', 2, 1, '2026-06-01', '2026-06-01', '1-Omša', '1-12,1-10,'), (6, 'Všetky', '', 2, 1, '2026-06-02', '2026-06-02', '', '1-10,1-11,1-12,'), (7, 'Cudzí', '', 3, 1, '2026-06-02', '2026-06-02', '', '1-11,');`);
-db.close();
-process.env.PARTSHEET_DB = file;
 const s = await import('./spolocenstva.ts');
 const p = await import('./premietanie.ts');
 const { saveSongbook } = await import('./songbookEdit.ts');
 const { saveSongbookKey } = await import('./songbookKeys.ts');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 const user = (id: number, username: string) => ({ id, username, name: username, admin: false });
 const anna = user(2, 'anna'), boris = user(3, 'boris'), cyril = user(4, 'cyril');
 const kam = (k: unknown) => { const f = new FormData(); f.set('kam', JSON.stringify(k)); return f; };

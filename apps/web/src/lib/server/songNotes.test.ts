@@ -1,18 +1,12 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
 // the notes live next to the database the app opens
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-notes-'));
-const db = new DatabaseSync(path.join(dir, 'test.sqlite'));
-db.exec("CREATE TABLE user_settings (user_id INTEGER PRIMARY KEY, instruments TEXT NOT NULL DEFAULT ''); INSERT INTO user_settings VALUES (10, 'Guitar,Violin')");
-db.close();
-process.env.PARTSHEET_DB = path.join(dir, 'test.sqlite');
+const { dir } = skusobnaDb("INSERT INTO users (id, username, name, password_hash, created) VALUES (10, 'x', 'X', '', ''); INSERT INTO user_settings (user_id, instruments) VALUES (10, 'Guitar,Violin')");
 const { cleanAbc, myInstruments, notesOf, saveNotes } = await import('./songNotes.ts');
 const file = path.join(dir, 'song-notes.json');
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const tune = 'X:1\nT:Ladce misie\nM:4/4\nL:1/8\nK:Dm\n"Dm"D2 F2 A4 |]';
 

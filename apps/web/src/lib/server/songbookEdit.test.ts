@@ -1,25 +1,18 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { skusobnaDb } from './skusobna.ts';
 
 // the real schema with three songs and one songbook from the old site (id 5, Anna's)
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'partsheet-books-'));
-const file = path.join(dir, 'test.sqlite');
-const db = new DatabaseSync(file);
-db.exec(fs.readFileSync(new URL('../../../../../scripts/schema.sql', import.meta.url), 'utf8'));
-db.exec(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
+const { dir, file } = skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', '');
 	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content, lyrics) VALUES
 		(10, 'Prvá', 2, 1, 0, '', '', 'la', 'la'), (11, 'Druhá', 2, 1, 0, '', '', 'la', 'la'), (12, 'Tretia', 3, 1, 0, '', '', 'la', 'la');
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno,2-Večer', '1-10,2-11,');`);
-db.close();
-process.env.PARTSHEET_DB = file;
 const { cleanSongbook, decode, encode, removeSongbook, saveSongbook, songbookForEdit } = await import('./songbookEdit.ts');
 const { songbook, songbooks } = await import('./manager.ts');
 const local = () => JSON.parse(fs.readFileSync(path.join(dir, 'local-songbooks.json'), 'utf8'));
-afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const boris = { id: 3, username: 'boris', name: 'Boris', admin: false };
 const form = (fields: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(fields)) f.set(k, v); return f; };
