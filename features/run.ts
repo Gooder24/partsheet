@@ -123,8 +123,8 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		miesta: [], spevniky: { 9902: { spolocenstvo: 1, miesto: null } }
 	}));
 }
-// offline.spec.ts: enough songs that the phone downloads the songbook in more than one part
-if (specs.includes('offline.spec.ts')) {
+// offline.spec.ts: enough songs that the phone downloads the songbook in more than one part; kniznica.spec.ts: a library longer than its first rows
+if (specs.includes('offline.spec.ts') || specs.includes('kniznica.spec.ts')) {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
 	const song = d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, lyrics, views)
 		VALUES (?, ?, 'Dlhý spevník', ?, 1, 0, '2026-12-24', '2026-12-24', ?, ?, 0)`);

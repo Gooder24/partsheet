@@ -2,9 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dbFile } from './db.ts';
 
-// what is read on almost every page and changes a few times a week: kept until the file on the disk is another one
-const kept = new Map<string, { stamp: string; data: unknown }>();
-
 /** What tells one state of a file from another; '' when it is not there. */
 export function stampOf(file: string): string {
 	const s = fs.statSync(file, { throwIfNoEntry: false });
@@ -16,16 +13,16 @@ export function stampOf(file: string): string {
 export function subor<T>(name: string, prazdny: T) {
 	const file = path.join(path.dirname(dbFile), name);
 	const read = (): T => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : structuredClone(prazdny));
+	// what is read on almost every page and changes a few times a week: kept until the file on the disk is another one
+	let kept: { stamp: string; data: T } | undefined;
 	return {
 		/** a copy of its own, to change and write */
 		read,
 		/** for reading only: everyone gets the same one, not read again until the file changes */
 		look(): T {
-			const stamp = stampOf(file), k = kept.get(file);
-			if (k?.stamp === stamp) return k.data as T;
-			const data = read();
-			kept.set(file, { stamp, data });
-			return data;
+			const stamp = stampOf(file);
+			if (kept?.stamp !== stamp) kept = { stamp, data: read() };
+			return kept.data;
 		},
 		write(data: T) {
 			const tmp = `${file}.${process.pid}.tmp`;

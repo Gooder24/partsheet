@@ -11,7 +11,7 @@ export function buildDatabase(T, out) {
 
   const rows = (t) => T.get(t) ?? [];
   const db = new DatabaseSync(out);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA foreign_keys = ON;');
   db.exec(fs.readFileSync(path.join(import.meta.dirname, 'schema.sql'), 'utf8'));
 
   const fixes = { nbsp: 0, quotes: 0, noArtist: 0, mergedTags: 0, droppedLog: 0, droppedTokens: rows('login_tokens').length };
@@ -113,8 +113,6 @@ export function buildDatabase(T, out) {
   db.exec("INSERT INTO songs_fts(songs_fts) VALUES ('rebuild')");
   db.exec('COMMIT');
   db.exec('PRAGMA optimize');
-  // the site only reads it: one file, no -wal or -shm next to it, so it can be swapped in with a rename
-  db.exec('PRAGMA journal_mode = DELETE');
 
   const count = (t) => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n;
   console.log(`${out}`);

@@ -5,10 +5,10 @@
 	import Tag from '#lib/components/Tag.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import { rememberList } from '#lib/songList.ts';
-	import { beginRows, leaveRows, moreRows, nextRows, rowsOnReturn } from '#lib/rows.ts';
-	import { onMount, tick, untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { FIRST_ROWS, moreRows, NEXT_ROWS, rowsSeen } from '#lib/rows.ts';
+	import { tick, untrack } from 'svelte';
+	import { beforeNavigate, snapshot } from '$app/navigation';
+	import { navigating, page } from '$app/state';
 	import { wide } from '#lib/wide.ts';
 	import { modeOf } from '#lib/modes.ts';
 	import { tempoById } from '#lib/notes/tempo.ts';
@@ -22,35 +22,31 @@
 	// so a slow phone draws, scrolls and types at once
 	const at = () => `${params.mode}${data.search}`;
 	let of = untrack(at);
-	let shown = $state(untrack(() => beginRows(of)));
+	let shown = $state(FIRST_ROWS);
 	$effect.pre(() => {
-		if (at() !== of) [of, shown] = [at(), nextRows(at(), back)];
+		if (at() !== of) [of, shown] = [at(), NEXT_ROWS];
 	});
-	$effect(() => (shown < data.songs.length && !going ? moreRows((n) => ((shown += n), tick())) : undefined));
-	// Späť comes back to the same place in the list: the rows down to it are there at once
+	$effect(() => (shown < data.songs.length && !navigating.type ? moreRows((n) => ((shown += n), tick())) : undefined));
+	// Späť and a reload come back to the same place in the list: the rows down to it are there at once
 	let rows = $state<HTMLElement>();
-	const leave = () => leaveRows(of, rows);
-	let back = false;
+	snapshot({
+		id: 'kniznica', // without it a reload onto a new build would not find the place
+		capture: () => ({ rows: rowsSeen(rows), y: scrollY }),
+		restore: (was) => {
+			shown = Math.max(shown, was.rows);
+			tick().then(() => scrollTo(0, was.y));
+		}
+	});
 	// while another list is on its way, the rows under the screen go a few at a time: all of them at once held the page
-	let going = $state(false);
 	beforeNavigate((to) => {
-		const seen = leave();
-		back = to.type === 'popstate';
 		if (to.to?.route.id !== to.from?.route.id) return;
-		going = true;
+		const seen = rowsSeen(rows);
 		const fewer = () => {
-			if (!going || shown <= seen) return;
+			if (!navigating.type || shown <= seen) return;
 			shown = Math.max(seen, shown - 24);
 			setTimeout(fewer);
 		};
 		setTimeout(fewer);
-		to.complete.catch(() => {}).then(() => (going = false));
-	});
-	onMount(() => {
-		const was = rowsOnReturn(of);
-		if (!was) return;
-		shown = Math.max(shown, was.rows);
-		tick().then(() => scrollTo(0, was.y));
 	});
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
@@ -80,7 +76,6 @@
 	);
 </script>
 
-<svelte:window onpagehide={leave} />
 <svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Partsheet</title></svelte:head>
 
 <Header mode={params.mode} q={data.q} list />

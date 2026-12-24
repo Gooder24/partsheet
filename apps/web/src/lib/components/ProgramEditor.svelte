@@ -11,9 +11,8 @@
 	import { bez, datum, denTyzdna, FARBY, kbs, klucDna, menoDna, najdiDen, oDni, pravidla } from '#lib/program/den.ts';
 	import { miesta, zakaz, type Kniha } from '#lib/program/navrh.ts';
 	import { MODLITBY } from '#lib/program/modlitby.ts';
-	import { BEZ_ZMENY, bezRiadka, daj, dalsia, kdeJe, moznosti, najdiPiesen, otvor, podrz, pridaj, pripravHladanie, riadky, zmenene, type Uprava } from '#lib/program/uprava.ts';
+	import { BEZ_ZMENY, bezRiadka, daj, dalsia, kdeJe, moznosti, najdiPiesen, otvor, podrz, pridaj, riadky, zmenene, type Uprava } from '#lib/program/uprava.ts';
 	import { DLZKY, suhrn, TEMY, TYPY, type Den, type Druh, type Jks, type Minuly, type Piesen, type Polozka, type Typ, type Zadanie } from '#lib/program/typy.ts';
-	import { later } from '#lib/rows.ts';
 	import Modlitba from './Modlitba.svelte';
 	import KdeAKto from './KdeAKto.svelte';
 	import type { Vyber } from '#lib/spolocenstva.ts';
@@ -34,7 +33,6 @@
 	let dlzka = $state(start?.dlzka ?? 60);
 	let tema = $state(start?.tema ?? '');
 	let meno = $state(start?.meno ?? '');
-	onMount(() => later(() => pripravHladanie(kniha)));
 	const z = $derived<Zadanie>({ typ, den, druh, dlzka, tema });
 	let u = $state.raw<Uprava>(start ? untrack(() => otvor(kniha, z, start.polozky)) : BEZ_ZMENY);
 	const pr = $derived(pravidla(den));

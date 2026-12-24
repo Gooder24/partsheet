@@ -22,9 +22,9 @@ export default defineConfig({
 		Icons({ compiler: 'svelte' })
 	],
 	// A phone pays for every file, also for one it keeps: what most pages share is one file, and so is the way from a
-	// library to a song (routes/obal names both). The editors stay apart.
+	// library to a song The editors stay apart.
 	environments: { client: { build: { rolldownOptions: { output: { codeSplitting: { groups: [
-		{ name: 'cesta', test: /\[mode=song\]\/(song\/\[id=id\]\/)?\+page\.svelte|components\/(SongRow|SongNav|NotesView|AutoScroll|Difficulty|Tag|Icon)|lib\/(rows|fit|swipe|wakeLock|songList|key|wide|listParts|notes\/(parts|tempo))\.|partsheet\/packages\/engine|~icons/, priority: 2, minShareCount: 2 },
+		{ name: 'cesta', test: /\[mode=song\]\/(song\/\[id=id\]\/)?\+page\.svelte|components\/(SongRow|SongNav|NotesView|AutoScroll|Difficulty|Tag|Icon)|lib\/(rows|fit|swipe|wakeLock|songList|key|wide|listParts|notes\/(parts|tempo))\.|partsheet\/packages\/engine|~icons/, priority: 2 },
 		{ name: 'spolocne', minShareCount: 4, priority: 1 }
 	] } } } } } },
 	server: { fs: { allow: ['../../packages'] } },

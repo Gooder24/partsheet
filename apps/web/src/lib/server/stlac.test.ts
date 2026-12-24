@@ -24,3 +24,8 @@ it('leaves pictures, short answers and browsers that did not ask alone', async (
 	expect(await (await stlac(asks('br'), new Response('{}', { headers: { 'content-type': 'application/json' } }))).text()).toBe('{}');
 	expect((await stlac(asks('identity'), page())).headers.has('content-encoding')).toBe(false);
 });
+
+it('does not compress a page the browser already has', async () => {
+	const same = new Response(long, { headers: { 'content-type': 'text/html', etag: '"abc"' } });
+	expect(await stlac(new Request('http://x/', { headers: { 'accept-encoding': 'br', 'if-none-match': 'W/"abc"' } }), same)).toBe(same);
+});

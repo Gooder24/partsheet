@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import Header from '#lib/components/Header.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
-	import { LIST_PARTS, saveHide, type ListPart } from '#lib/listParts.ts';
+	import { hiddenHere, LIST_PARTS, saveHide, type ListPart } from '#lib/listParts.ts';
 	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
 	import { forgetList } from '#lib/songList.ts';
 	import type { PageProps } from './$types';
@@ -11,8 +12,9 @@
 	let { data }: PageProps = $props();
 	const mode = $derived(data.mode as Mode);
 	const songMode = $derived(isSongMode(mode) ? mode : 'chords');
-	// what this browser hides; the cookie keeps it, so the server already rendered these chips right
-	let hidden = $state<ListPart[]>(untrack(() => [...data.hide]));
+	// what this browser hides; the cookie keeps it, so the server already rendered these chips right (the phone, which makes
+	// this page without a signal, does not know it)
+	let hidden = $state<ListPart[]>(untrack(() => (browser ? hiddenHere() : [...data.hide])));
 	function toggle(part: ListPart) {
 		hidden = hidden.includes(part) ? hidden.filter((p) => p !== part) : [...hidden, part];
 		saveHide(hidden);

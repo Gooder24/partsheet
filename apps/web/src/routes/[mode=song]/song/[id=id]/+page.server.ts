@@ -30,9 +30,8 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	// a song opened without a list (a link, the app's history) walks the whole library
 	const walked = list && neighbours(list, s.id) ? list : null;
 	const around = neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id);
-	// a public song that names a private one (the songbook it walks, the song before or after it) is not kept either;
-	// "list" keeps the song's own copy, the one the phone downloaded for everyone
-	if (s.public && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': 'list' });
+	// a public song that names a private one (the songbook it walks, the song before or after it) is not kept either
+	if (s.public && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': '1' });
 	const kam = zaradeniePiesne(s.id, locals.user);
 	return { song: s, sources: sourcesOf(s.id), hodiSa: kam && { na: kamSaHodi(kam), potvrdene: kam.potvrdene }, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable, signedIn: !!locals.user, list: walked, around };
 };

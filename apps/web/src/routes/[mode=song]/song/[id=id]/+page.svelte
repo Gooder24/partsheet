@@ -25,9 +25,11 @@
 
 	let { data, params }: PageProps = $props();
 	const s = $derived(data.song);
+	// the same song with fresh data (someone saved something) is not another song: what was picked here stays
+	const id = $derived(s.id);
 	const altSources = $derived(data.sources.filter((src) => src.content.trim() !== s.content.trim()));
 	// always open the user's primary working version first; book sources are one click away
-	let pickedSource = $derived.by(() => (s.id, ''));
+	let pickedSource = $derived.by(() => (void id, ''));
 	const shownSource = $derived(altSources.find((src) => src.source === pickedSource) ?? null);
 	const baseContent = $derived(shownSource ? shownSource.content : s.content);
 	const stanzas = $derived((shownSource ? shownSource.content.split('\n').filter((l) => !isChordLine(l)).join('\n') : s.lyrics).split(/\n{2,}/));
@@ -55,7 +57,7 @@
 	const book = $derived(inList ? list?.book : undefined);
 	const bookKey = $derived(book ? (list?.songs.find((x) => x.id === s.id)?.key ?? null) : null);
 	const bookSteps = $derived(bookKey ? stepsTo(baseContent, bookKey) : null);
-	let moved = $derived.by(() => (s.id, 0));
+	let moved = $derived.by(() => (void id, 0));
 	const steps = $derived(bookSteps === null ? (prefs.transpose[s.id] ?? 0) : normalSteps(bookSteps + moved));
 	const content = $derived(steps ? transposeContent(baseContent, steps) : baseContent);
 	const key = $derived(keyOf(baseContent, steps));
@@ -64,7 +66,7 @@
 	// the songbook's owner keeps the key shown now as the songbook's key; the list in this tab may come from before a
 	// sign-out, so the button also needs a signed-in person, and the server checks again
 	const canSave = $derived(!!book?.editable && data.signedIn && !!key && key !== bookKey);
-	let saveError = $derived.by(() => (s.id, ''));
+	let saveError = $derived.by(() => (void id, ''));
 	const save: Parameters<typeof enhance>[1] = () => {
 		saveError = '';
 		// the answer may come after another song opened
@@ -217,7 +219,7 @@
 					{#if !data.signedIn}<p class="when"><a class="lnk" href="/prihlasenie?spat={encodeURIComponent(`/chords/song/${s.id}/upravit`)}">Prihlás sa</a> a môžeš piesne upravovať.</p>{/if}
 					{#if offline.total}
 						<p class="when">
-							{offline.running ? `Ukladám spevník do telefónu: ${offline.saved} z ${offline.total} piesní.` : `V telefóne je ${offline.saved} z ${offline.total} piesní, otvoria sa aj bez signálu.`}
+							{offline.running ? `Ukladám spevník do telefónu: ${offline.saved} z ${offline.total} piesní.` : offline.saved < offline.total ? `Zo spevníka je v telefóne ${offline.saved} z ${offline.total} piesní.` : `V telefóne je ${offline.saved} z ${offline.total} piesní, otvoria sa aj bez signálu.`}
 							{#if offline.failed}Posledné sťahovanie sa nedokončilo, skúsi sa znova pri ďalšom otvorení.{/if}
 						</p>
 					{/if}

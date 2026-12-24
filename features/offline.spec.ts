@@ -6,7 +6,7 @@ import { chromium, type Page } from 'playwright-core';
 const base = process.env.PS_BASE!;
 const out = process.env.PS_OUT!;
 // editing, signing in, communities and places, Premietanie and Zoznam need the server (service-worker/index.ts)
-const NEEDS_SERVER = /\/(upravit|noty|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|\?|$)/;
+const NEEDS_SERVER = /\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|\?|$)/;
 const START = ['/chords', '/lyrics', '/notes', '/manager', '/nastavenia?od=chords'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });
@@ -91,6 +91,11 @@ try {
 	// where the app is and what it says, after the same steps with and without a signal
 	const seen = async (page: Page) => {
 		await page.waitForLoadState('networkidle');
+		// the library adds its rows while the browser is idle
+		await page.waitForFunction(() => {
+			const rows = document.querySelector('ul.hits')?.children.length;
+			return rows === undefined || !(rows < parseInt(document.querySelector('.shell > main > .when')?.textContent ?? ''));
+		});
 		// the whole page: the songbook a song was opened from is in the side list and the back link, outside <main>
 		const text = await page.innerText('body');
 		// a font that did not come sets the page in other letters, wider or narrower, and a song wraps elsewhere

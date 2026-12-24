@@ -49,5 +49,5 @@ jobs:
         run: |
           node features/run.ts offline
           env -u ORIGIN pnpm build
-          printf '%s\n' import kontrola mazanie premietanie program spolocenstva zoznam |
+          printf '%s\n' import kniznica kontrola mazanie premietanie program spolocenstva zoznam |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /"' _ {}

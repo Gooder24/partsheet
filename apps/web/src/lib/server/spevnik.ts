@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import type { User } from './auth.ts';
-import { canEdit } from './auth.ts';
 import { all, dbFile } from './db.ts';
 import { dnes } from './kalendar.ts';
 import { queue } from './kontrola.ts';
@@ -49,23 +48,26 @@ export function frame(): Frame {
 const hash = (x: unknown) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('base64url').slice(0, 8);
 // every file the songbook is made from; the day too, the programmes are sorted by it
 const FILES = [dbFile, ...['song-notes', 'zaradenie', 'programy', 'songbook-keys', 'song-sources', 'spolocenstva'].map((f) => path.join(path.dirname(dbFile), `${f}.json`))];
-let last: { stamp: string; v: string; songs: [number, string][] } | null = null;
+let last: { stamp: string; v: string; songs: [number, string][]; frame: Frame } | null = null;
 
 /** The version of the whole songbook and of each song, worked out again only after something was saved. */
 function versions() {
 	const stamp = [FORMAT, dnes(), ...FILES.map(stampOf)].join('|');
 	if (last?.stamp !== stamp) {
-		const list = wholeSongs().map((s): [number, string] => [s.id, hash(s)]);
-		last = { stamp, v: hash([FORMAT, list, frame()]), songs: list };
+		const list = wholeSongs().map((s): [number, string] => [s.id, hash(s)]), f = frame();
+		last = { stamp, v: hash([FORMAT, list, f]), songs: list, frame: f };
 	}
 	return last;
 }
+
+/** The version alone: goes with every batch of songs, so the phone sees when they are newer than its list. */
+export const songbookVersion = () => versions().v;
 
 function me(user: User | null): Me | null {
 	if (!user) return null;
 	return {
 		name: user.name, part: defaultPart(myInstruments(user.id)), admin: user.admin, seesPrivate: seesPrivate(user),
-		songs: user.admin ? [] : all<{ id: number; owner_id: number | null }>('SELECT id, owner_id FROM songs WHERE public = 1 AND owner_id = ?', user.id).filter((s) => canEdit(user, s.owner_id)).map((s) => s.id),
+		songs: user.admin ? [] : all<{ id: number }>('SELECT id FROM songs WHERE public = 1 AND owner_id = ?', user.id).map((s) => s.id),
 		books: user.admin ? [] : all<{ id: number; owner_id: number | null }>('SELECT id, owner_id FROM songbooks WHERE public = 1').filter((b) => upraviSpevnik(user, b.owner_id, b.id)).map((b) => b.id),
 		checks: queue(user)
 	};
@@ -73,6 +75,6 @@ function me(user: User | null): Me | null {
 
 /** What the phone asks at every opening: the version, who is signed in, and when it has another version, what to download. */
 export function state(user: User | null, has: string | null): State {
-	const { v, songs } = versions();
-	return { v, me: me(user), ...(has === v ? {} : { songs, frame: frame() }) };
+	const { v, songs, frame } = versions();
+	return { v, me: me(user), ...(has === v ? {} : { songs, frame }) };
 }

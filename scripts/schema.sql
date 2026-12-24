@@ -1,4 +1,4 @@
--- Partsheet database. One file, WAL, FTS5 for search in titles and lyrics.
+-- Partsheet database. One file, FTS5 for search in titles and lyrics.
 CREATE TABLE users (
   id INTEGER PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,

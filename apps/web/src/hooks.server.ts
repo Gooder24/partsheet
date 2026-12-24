@@ -32,10 +32,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const sees = seesPrivate(event.locals.user);
 	if (sees) event.request.headers.delete('if-none-match');
 	const res = await resolve(event, { transformPageChunk: ({ html }) => html.replace('%partsheet.hide%', hide) });
-	// a page with a private song says x-partsheet-private: 1 on the song's own pages, list where it names one among
-	// others; the phone keeps no copy of it (service-worker/index.ts)
+	// a page with a private song, its own or named among others, says x-partsheet-private: the phone keeps no copy of it
 	// (service-worker/index.ts) and the browser does not store it either, so it cannot come back as a 304 later
-	if (!res.headers.has('x-partsheet-private') && LISTS.test(event.url.pathname) && sees) res.headers.set('x-partsheet-private', 'list');
+	if (!res.headers.has('x-partsheet-private') && LISTS.test(event.url.pathname) && sees) res.headers.set('x-partsheet-private', '1');
 	if (res.headers.has('x-partsheet-private')) res.headers.set('cache-control', 'private, no-store');
 	// XP this request earned: the page says so once and deletes the cookie (lib/zisk.svelte.ts)
 	if (event.request.method === 'POST' && event.locals.user) {

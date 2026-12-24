@@ -14,6 +14,8 @@ export async function stlac(request: Request, res: Response): Promise<Response> 
 	const h = res.headers, wants = request.headers.get('accept-encoding') ?? '';
 	const how = /\bbr\b/.test(wants) ? 'br' : /\bgzip\b/.test(wants) ? 'gzip' : null;
 	if (!how || !res.body || request.method === 'HEAD' || h.has('content-encoding') || h.has('content-range') || !TEXT.test(h.get('content-type') ?? '')) return res;
+	// the browser has this very page: SvelteKit answers 304 after this, so there is nothing to compress
+	if (h.has('etag') && request.headers.get('if-none-match')?.replace(/^W\//, '') === h.get('etag')) return res;
 	const body = Buffer.from(await res.arrayBuffer());
 	const headers = new Headers(h);
 	headers.append('vary', 'accept-encoding');

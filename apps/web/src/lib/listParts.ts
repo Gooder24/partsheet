@@ -27,9 +27,14 @@ export function saveHide(hidden: ListPart[]) {
 	document.documentElement.dataset.hide = value;
 }
 
+/** What this browser hides. */
+export function hiddenHere() {
+	const raw = document.cookie.split('; ').find((c) => c.startsWith('hide='))?.slice(5);
+	return parseHide(raw && decodeURIComponent(raw));
+}
+
 /** Puts the cookie's hidden parts on <html> again: a page from the back-forward cache or the service worker
  *  carries the value it had when it was rendered. The root layout calls it on start and on every pageshow. */
 export function applyHide() {
-	const raw = document.cookie.split('; ').find((c) => c.startsWith('hide='))?.slice(5);
-	document.documentElement.dataset.hide = parseHide(raw && decodeURIComponent(raw)).join(' ');
+	document.documentElement.dataset.hide = hiddenHere().join(' ');
 }

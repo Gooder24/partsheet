@@ -72,7 +72,7 @@ export function decorateIds(ids: number[], viewer: Viewer): SongListItem[] {
 	return decorate(all(`${LIST} WHERE s.id IN (${ids.map(() => '?').join(',')}) AND ${seenBy(viewer)}`, ...ids), []);
 }
 
-/** The FROM tail and its parameters for a search and filter, used by both the list and its order. */
+/** The FROM tail and its parameters for a search and filter. */
 function narrowed(q: string, f: Filter, viewer: Viewer) {
 	const terms = termsOf(q);
 	const where: string[] = [seenBy(viewer)];
@@ -94,10 +94,7 @@ function narrowed(q: string, f: Filter, viewer: Viewer) {
 }
 
 /** The whole list in its order, title only: what Predošlá, Ďalšia and swipe walk through. */
-export function libraryOrder(viewer: Viewer, q = '', f = NO_FILTER): ListedSong[] {
-	const n = narrowed(q, f, viewer);
-	return all<ListedSong>(`SELECT s.id, s.title, s.artist FROM songs s ${n.sql}`, ...n.params);
-}
+export const libraryOrder = (viewer: Viewer) => all<ListedSong>(`SELECT s.id, s.title, s.artist FROM songs s WHERE ${seenBy(viewer)} ${ORDER}`);
 
 /** The library: with a query it searches titles, artists and lyrics, most opened first; filters narrow it. */
 export function library(viewer: Viewer, q: string, f = NO_FILTER) {

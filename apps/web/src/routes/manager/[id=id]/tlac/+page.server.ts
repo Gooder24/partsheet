@@ -10,7 +10,7 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	const book = songbookSheets(params.id, locals.user);
 	if (!book) error(404, 'Taký spevník nemáme.');
 	// with a private song in it the phone keeps no copy (service-worker/index.ts)
-	if (book.private) setHeaders({ 'x-partsheet-private': 'list' });
+	if (book.private) setHeaders({ 'x-partsheet-private': '1' });
 	const polozky = program(params.id, locals.user)?.polozky ?? null;
 	return { book, polozky, chords: url.searchParams.get('mod') === 'chords', keep: !!polozky || url.searchParams.get('poradie') === 'spevnik' };
 };

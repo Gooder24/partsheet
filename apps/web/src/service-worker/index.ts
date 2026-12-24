@@ -36,9 +36,8 @@ let savedUntil = 0;
 const MODES = ['chords', 'lyrics', 'notes'];
 const LIST = '/offline.json';
 const SONGS = '/spevnik.json';
-// the app with no page in it: it starts from one of these at any address (routes/obal)
+// the app with no page in it: it starts from this at any address (routes/obal)
 const BLANK = '/obal';
-const blankOf = (path: string) => (SONG.test(path) ? `${BLANK}/piesen` : LIBRARY.test(path) ? `${BLANK}/kniznica` : BLANK);
 // in SONGBOOK: the finished songbook, the songs of a download not finished yet, who is signed in, and the mode opened
 // last, where "/" goes (the server keeps that one in a cookie, hooks.server.ts)
 const WHOLE = '/spevnik';
@@ -52,9 +51,9 @@ const abs = (p: string) => '/' + p.replace(/^\//, '');
 // fonts come in many alphabets; the Latin ones (Slovak, about 160 kB) are kept with the code, so a song is set in the
 // same letters, as wide and wrapped the same, without a signal; the others are fetched once a page uses them, then kept
 const isOtherFont = (path: string) => /\.(woff2?|ttf)$/.test(path) && !/-latin(-ext)?-\d+-normal\.[^./]+\.woff2$/.test(path);
-// what draws the notes is a third of all the code: it comes with the first song that has notes
 // the page of an error, which the app wants at every start though nothing names it
 const ERROR_PAGE = immutable.map((f) => f.path).find((p) => /\/nodes\/1\.[^/]+\.js$/.test(p));
+// what draws the notes is a third of all the code: it comes with the first song that has notes
 const isNotes = (path: string) => /\/abcjs[^/]*\.js$/.test(path);
 const precached = new Set([...immutable.map((f) => f.path).filter((p) => !isOtherFont(p) && !isNotes(p)), ...assets.map((f) => f.path)].map(abs));
 
@@ -68,13 +67,12 @@ function keyOf(input: string | URL) {
 
 self.addEventListener('install', (event) => {
 	// the browser takes the code straight from the cache where it can, without waking the worker for every file
-	const code = { condition: { urlPattern: new URLPattern({ pathname: '/_app/immutable/*.(js|css)' }) }, source: { cacheName: SHELL } };
-	(event as { addRoutes?: (r: object[]) => Promise<void> }).addRoutes?.([code]).catch(() => {});
+	// (a browser without addRoutes may not know URLPattern either: it never gets to it here)
+	(event as { addRoutes?: (r: object[]) => Promise<void> }).addRoutes?.([{ condition: { urlPattern: new URLPattern({ pathname: '/_app/immutable/*.(js|css)' }) }, source: { cacheName: SHELL } }]).catch(() => {});
 	event.waitUntil((async () => {
 		const shell = await caches.open(SHELL);
-		// the blank pages signed out: who is signed in comes with the data
-		const blank = ['', '/piesen', '/kniznica'].map((p) => new Request(BLANK + p, { credentials: 'omit', cache: 'no-store' }));
-		await Promise.all([shell.addAll([...precached]), shell.addAll(blank)]);
+		// the blank page signed out: who is signed in comes with the data
+		await shell.addAll([...precached, new Request(BLANK, { credentials: 'omit', cache: 'no-store' })]);
 		await movePlatna();
 		await self.skipWaiting();
 	})());
@@ -165,11 +163,11 @@ async function fromPhone(request: Request): Promise<Response | null> {
 
 /** The blank page for an address, which names what the app is going to ask for, so it comes beside the code and not after it. */
 async function blankPage(url: URL) {
-	const kept = await (await caches.open(SHELL)).match(blankOf(url.pathname));
+	const kept = await (await caches.open(SHELL)).match(BLANK);
 	if (!kept) return null;
 	const wants = SONG.test(url.pathname) ? `${url.pathname}/__data.json${url.search ? `${url.search}&` : '?'}x-sveltekit-invalidated=11` : LIBRARY.test(url.pathname) ? `/library.json${url.search}` : '';
 	const early = (ERROR_PAGE ? `<link rel="modulepreload" href="${abs(ERROR_PAGE)}">` : '') + (wants ? `<link rel="preload" as="fetch" crossorigin="anonymous" href="${wants.replaceAll('&', '&amp;').replaceAll('"', '%22')}">` : '');
-	return new Response((await kept.text()).replace('</head>', () => `${early}</head>`), { headers: kept.headers });
+	return new Response((await kept.text()).replace('</head>', () => `${early}</head>`), { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
 const pathOf = (url: URL) => url.pathname.replace(/\/__data\.json$/, '') || '/';
@@ -179,8 +177,12 @@ const isMade = (path: string) => [LIBRARY, SONG, BOOK, PRINT].some((r) => r.test
 /** Whether this comes from the phone without asking the network first. */
 async function atOnce(request: Request, url: URL) {
 	const path = pathOf(url), song = SONG.exec(path);
-	// Nastavenia shows what this browser hides (a cookie), the print is prepared with a signal: from the server
-	if (Date.now() < savedUntil || PRINT.test(path) || path === '/nastavenia') return false;
+	// Nastavenia shows what this browser hides (a cookie), the print and a songbook (its editor asks for search.json once) are
+	// prepared with a signal: from the server
+	if (Date.now() < savedUntil || PRINT.test(path) || path === '/nastavenia' || path === '/search.json') return false;
+	// a songbook the phone does not have (a programme of a day long gone, one made just now) says the song's key and neighbours
+	const book = url.searchParams.get('spevnik');
+	if (book && !(await songbook())?.book.frame.books.some((b) => b.id === Number(book))) return false;
 	const user = await signedIn();
 	if (!user) return true;
 	// the server sends whoever checks this song against its video to the check
@@ -196,8 +198,9 @@ async function madePage(request: Request) {
 		if (made) return made;
 	}
 	let arrived = false;
-	const fresh = fetch(request).then((res) => {
+	const fresh = fetch(request).then(async (res) => {
 		if (res.status >= 500) throw new Error(`${res.status}`);
+		await res.clone().arrayBuffer(); // all of it, as in networkFirst
 		// gone or private now for whoever asks: what the phone keeps is brought up to date
 		if (res.status === 404 || res.status === 410) sync(true);
 		arrived = true;
@@ -212,8 +215,8 @@ async function madePage(request: Request) {
 	return Promise.race([fresh.catch(instead), patience().then(async () => {
 		if (arrived) return fresh;
 		noSignal();
-		// a phone without the songbook has nothing better than to go on waiting, except where a library may stand in
-		return (await fromPhone(request)) ?? (LIBRARY.test(url.pathname) ? fallback(request) : fresh.catch(instead));
+		// a phone without the songbook has nothing better than to go on waiting
+		return (await fromPhone(request)) ?? fresh.catch(instead);
 	})]);
 }
 
@@ -247,7 +250,7 @@ async function networkFirst(request: Request) {
 		// the app starts at "/", which is never kept (it only redirects), and goes on to a library: a weak signal must hold neither
 		const path = new URL(request.url).pathname;
 		if (request.mode !== 'navigate' || path !== '/') return fresh.catch(() => fallback(request));
-		return Promise.race([fresh.catch(() => fallback(request)), patience().then(() => (noSignal(), fallback(request)))]);
+		return Promise.race([fresh.catch(() => fallback(request)), patience().then(async () => (noSignal(), (await pageFallback(request)) ?? fresh.catch(() => offlinePage(request))))]);
 	}
 	return Promise.race([fresh.catch(() => kept), patience().then(() => (noSignal(), kept))]);
 }
@@ -297,8 +300,8 @@ self.addEventListener('fetch', (event) => {
 		lastMode = seg;
 		event.waitUntil(caches.open(SONGBOOK).then((c) => c.put(LAST, new Response(seg))));
 	}
-	// signing in and editing (a song, its notes, a programme) need the server; a kept copy would show an old form
-	if (/\/(upravit|noty|nova|novy|novy-program|program|zaradenie|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
+	// signing in and editing (a song, its notes, its check with the video, a programme) need the server; a kept copy would show an old form
+	if (/\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|slajdy|prihlasenie|odhlasenie)(\/__data\.json)?$/.test(url.pathname)) return;
 	// Premietanie is live: the controller and a plátno's state and program come from the server, never from a kept
 	// copy (the screen's own page is kept, so the box by the projector starts without a network too, and keeps the
 	// place's songbooks itself); a background picture is kept, a video comes in ranges, which the browser keeps by itself
@@ -346,6 +349,11 @@ async function download() {
 	else status.saved = status.total = before?.versions.size ?? 0;
 	// a page made from what the phone had before shows the new state
 	if (before && (other || state.songs)) await tell({ type: 'changed' });
+	// a new build starts without it, whether the songbook changed or not
+	if ((await songbook())?.book.songs.some((s) => s.notes)) {
+		const shell = await caches.open(SHELL);
+		for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.add(abs(f.path));
+	}
 }
 
 async function take(v: string, versions: [number, string][], frame: Frame, before: Kept | null) {
@@ -360,6 +368,8 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 		const now = new Map(todo.slice(i, i + BATCH));
 		const res = await fetch(`${SONGS}?id=${[...now.keys()].join(',')}`, { credentials: 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${SONGS}`);
+		// the songs are of the versions asked for only while nobody saved anything; the next try starts from a new list
+		if (res.headers.get('x-spevnik') !== v) throw new Error('the songbook changed meanwhile');
 		for (const s of (await res.json()) as WholeSong[]) {
 			have.set(s.id, [now.get(s.id) ?? '', s]);
 			part.push([now.get(s.id) ?? '', s]);
@@ -373,21 +383,17 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	await keep(WHOLE, { v, versions, songs, frame } satisfies Whole);
 	await cache.delete(PART);
 	kept = Promise.resolve({ v, versions: new Map(versions), book: songbookOf(songs, frame) });
-	if (songs.some((s) => s.notes)) {
-		const shell = await caches.open(SHELL);
-		for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.add(abs(f.path));
-	}
 }
 
 let again = false;
 
-/** Asks the server what changed unless it did less than `every` ago; force: now, and when a check is running, once more after it. */
+/** Asks the server what changed unless it did less than `every` ago and got it all; force: now, and when a check is running, once more after it. */
 function sync(force = false, every = RESYNC): Promise<void> {
 	if (running) {
 		again ||= force;
 		return running;
 	}
-	if (!force && Date.now() - lastSync < every) return Promise.resolve();
+	if (!force && !status.failed && Date.now() - lastSync < every) return Promise.resolve();
 	running = download()
 		.then(() => { lastSync = Date.now(); status.failed = false; })
 		.catch(() => { status.failed = true; })

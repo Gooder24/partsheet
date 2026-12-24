@@ -27,7 +27,8 @@ input{font:inherit;color:inherit}
 .empty{font-size:15px;color:var(--sivy);padding:10px 0;border-top:1px solid var(--linka)}
 
 /* song cards: library, search. A card is a sheet of paper on the desk; the title takes the mode's text colour (--ct). */
-.hits{list-style:none;max-width:720px;display:flex;flex-direction:column;gap:10px}
+/* no overflow-anchor: rows grow a little when the font arrives, and the browser then scrolled a restored list away from its place */
+.hits{list-style:none;max-width:720px;display:flex;flex-direction:column;gap:10px;overflow-anchor:none}
 /* the whole card opens the song; its tags are links of their own above that */
 .hit{position:relative;background:var(--papier);border:1px solid var(--linka);border-radius:14px;padding:12px 14px 13px;
   -webkit-tap-highlight-color:transparent;transition:background var(--pohyb),border-color var(--pohyb)}
@@ -78,8 +79,8 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .login{display:flex;flex-direction:column;gap:14px;max-width:420px}
 .login .btn{align-self:flex-start}
 .settings > .inde{max-width:420px;margin:16px 0 0}
-.lists ~ main .add{margin:-4px 0 14px}
-.lists ~ main h1.page + .add{margin-top:8px}
+.shell > main .add{margin:-4px 0 14px}
+.shell > main h1.page + .add{margin-top:8px}
 .edit{padding:30px 24px 80px;max-width:1500px}
 .edit > h2{font:800 25px/1.05 var(--display)}
 .edit > .when{font-size:14.5px;color:var(--sivy);margin:4px 0 16px}
@@ -110,7 +111,6 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .editor .ticks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .editor .chk{cursor:pointer}
 .editor .chk input{width:22px;height:22px;min-height:0;margin:-1px 0 0;flex:none;accent-color:var(--toner)}
-.editor .chk.off{cursor:default;opacity:.7}
 .editor .capo{display:inline-flex;align-items:center;gap:6px;font-weight:400;color:var(--sivy)}
 .editor .capo b{min-width:18px;text-align:center;color:var(--toner)}
 .editor .capo .btn{width:34px;justify-content:center;padding:0}
