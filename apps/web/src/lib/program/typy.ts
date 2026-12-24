@@ -122,7 +122,7 @@ export interface Zadanie { typ: Typ; den: Den; druh: Druh; dlzka: number; tema: 
 export interface Minuly { id: number; d: string; piesne: number[] }
 
 export const jeKluc = <T extends object>(o: T, k: unknown): k is keyof T & string => typeof k === 'string' && Object.hasOwn(o, k);
-export const sklon = (n: number, jedna: string, dve: string, pat: string) => `${n} ${n === 1 ? jedna : n >= 2 && n <= 4 ? dve : pat}`;
+const sklon = (n: number, jedna: string, dve: string, pat: string) => `${n} ${n === 1 ? jedna : n >= 2 && n <= 4 ? dve : pat}`;
 /** What a programme holds, in a few words: "9 piesní, 2 čísla JKS". */
 export function suhrn(l: Pick<Polozka, 'druh' | 'min'>[], typ: Typ): string {
 	const pocet = (d: Polozka['druh']) => l.filter((x) => x.druh === d).length;

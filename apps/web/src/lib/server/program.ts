@@ -1,7 +1,7 @@
 import { all, one } from './db.ts';
 import type { User } from './auth.ts';
 import { decorateIds, type Viewer } from './songs.ts';
-import { removeSongbook, saveSongbook } from './songbookEdit.ts';
+import { saveSongbook } from './songbookEdit.ts';
 import { replaceSongbookKeys, songbookKeys } from './songbookKeys.ts';
 import { den, dniMedzi, dnes } from './kalendar.ts';
 import { programy, zapisProgram, type Ulozena, type Ulozeny } from './programStore.ts';
@@ -24,8 +24,6 @@ export interface Program extends Omit<Ulozeny, 'den' | 'polozky'> {
 	polozky: Polozka[];
 	ownerId: number | null;
 	owner: string | null;
-	/** a song in it is private, so the phone keeps no copy */
-	sukromny: boolean;
 }
 
 /** A programme as this person may see it; null when there is none with that id. */
@@ -37,7 +35,7 @@ export function program(id: number, viewer: Viewer): Program | null {
 	const vidi = new Map(decorateIds(ids, viewer).map((s) => [s.id, s]));
 	const tony = new Map((ids.length ? all<{ id: number; content: string }>(`SELECT id, content FROM songs WHERE id IN (${ids.join(',')})`) : []).map((r) => [r.id, slovenskaTonina(r.content)]));
 	return {
-		...p, id, name: b.name, den: d, ownerId: b.owner_id, owner: (b.owner ?? '').trim().split(/\s+/)[0] || null, sukromny: [...vidi.values()].some((s) => !s.public),
+		...p, id, name: b.name, den: d, ownerId: b.owner_id, owner: (b.owner ?? '').trim().split(/\s+/)[0] || null,
 		polozky: p.polozky.map((x): Polozka => {
 			if (x.druh !== 'piesen' || !x.id) return { ...x, preco: [], ...(x.druh === 'jks' || x.druh === 'prazdne' ? { mozno: true as const } : {}) };
 			const s = vidi.get(x.id);
@@ -134,6 +132,3 @@ export function ulozProgram(user: User, { tony, ...p }: ProgramEdit, id?: number
 	replaceSongbookKeys(kniha, tony);
 	return kniha;
 }
-
-/** Takes a programme off the site, as a songbook is taken off. */
-export const odstranProgram = (user: User, id: number) => removeSongbook(user, id);

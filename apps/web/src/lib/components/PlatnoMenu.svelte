@@ -17,14 +17,13 @@
 	const celaVie = !!document.documentElement.requestFullscreen && !zPlochy;
 	const cela = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())?.catch(() => {});
 	const n = (k: number) => `${k} ${k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní'}`;
-	const vyber = (id: number) => { live.pick(id); };
 	const pust = (fn: () => void) => { fn(); close(); };
 	let okno: HTMLElement;
 	$effect(() => okno.focus());
 </script>
 
 {#snippet kniha(k: (typeof knihy)[number])}
-	<li><button class="pol" aria-pressed={stav.kniha === k.id} onclick={() => vyber(k.id)}><b>{k.name}</b><span>{k.kedy && !k.name.includes(k.kedy) ? `${k.kedy}, ` : ''}{n(k.ids.length)}</span></button></li>
+	<li><button class="pol" aria-pressed={stav.kniha === k.id} onclick={() => live.pick(k.id)}><b>{k.name}</b><span>{k.kedy && !k.name.includes(k.kedy) ? `${k.kedy}, ` : ''}{n(k.ids.length)}</span></button></li>
 {/snippet}
 
 <div class="ponuka" role="dialog" aria-label="Ponuka plátna" tabindex="-1" bind:this={okno}>

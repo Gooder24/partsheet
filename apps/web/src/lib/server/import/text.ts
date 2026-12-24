@@ -114,11 +114,11 @@ const CAPO_CORE = '(?:capo|kapod[aá]ster)\\s+(?:na\\s+)?([ivxlcdm]+|\\d+)\\.?\\
 const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
 const romanOrInt = (s: string) => (/^\d+$/.test(s) ? Number(s) : (ROMAN[s.toLowerCase()] ?? 0));
 
-export type SongMeta = { capo: number; capoAlt: string; difficulty: '' | 'easy' | 'normal' | 'hard' };
+export type SongMeta = { capo: number; difficulty: '' | 'easy' | 'normal' | 'hard' };
 
 /** Takes capo, key, tempo and difficulty lines out of a song: [what they said, the song without them]. */
 export function stripSongMeta(body: string): [SongMeta, string] {
-	const meta: SongMeta = { capo: 0, capoAlt: '', difficulty: '' };
+	const meta: SongMeta = { capo: 0, difficulty: '' };
 	const out: string[] = [];
 	for (const line of body.split('\n')) {
 		let t = trim(line);
@@ -132,8 +132,6 @@ export function stripSongMeta(body: string): [SongMeta, string] {
 			const val = romanOrInt(m[1]!);
 			if (val >= 1 && val <= CAPO_MAX) {
 				meta.capo = val;
-				const alt = /original\s+([^\s)]+)/iu.exec(m[2]!);
-				if (alt) meta.capoAlt = trim(alt[1]!);
 				continue;
 			}
 		}
@@ -242,7 +240,7 @@ export function splitSongs(raw: string): string[] {
 }
 
 /** A line about the music (capo, key, tempo), not a title or an artist. */
-export function isMetaLine(line: string): boolean {
+function isMetaLine(line: string): boolean {
 	const t = trim(line);
 	if (t === '') return false;
 	if (new RegExp(`^(capo|kapo)${B1}`, 'iu').test(t) || new RegExp(`${B0}capo\\s+([ivxlcdm]+|\\d+)${B1}`, 'iu').test(t)) return true;

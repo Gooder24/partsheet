@@ -12,8 +12,9 @@ skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUE
 	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), lyrics FROM songs;
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno', '1-10,');`);
-const { cleanProgram, odstranProgram, podlaDna, prePripravu, program, ulozProgram, zoznamProgramov } = await import('./program.ts');
+const { cleanProgram, podlaDna, prePripravu, program, ulozProgram, zoznamProgramov } = await import('./program.ts');
 const { songbook } = await import('./manager.ts');
+const { removeSongbook } = await import('./songbookEdit.ts');
 const { song } = await import('./songs.ts');
 const { apply, claim, newScreen, programOf, songbooksToLoad } = await import('./premietanie.ts');
 const { cleanZaradenie, saveZaradenie, zaradeniePiesne } = await import('./zaradenie.ts');
@@ -98,12 +99,12 @@ describe('a saved programme', () => {
 		const druhy = uloz({ ...omsa, polozky: [omsa.polozky[4]] });
 		deleteSong(anna, 900011);
 		expect(program(druhy, null)!.polozky[0]).toMatchObject({ druh: 'prazdne', t: 'Pieseň už nie je v spevníku' });
-		odstranProgram(anna, druhy);
+		removeSongbook(anna, druhy);
 		expect(program(druhy, null)).toBeNull();
 	});
 	it('does not give the title of a private song to others', () => {
 		const tajny = uloz({ ...omsa, typ: 'vecerne', polozky: [{ ...omsa.polozky[0], id: 12, t: 'Tajná', k: 'G', pk: 'G' }] }, boris);
-		expect(program(tajny, boris)).toMatchObject({ sukromny: true, polozky: [{ t: 'Tajná' }] });
+		expect(program(tajny, boris)).toMatchObject({ polozky: [{ t: 'Tajná' }] });
 		expect(JSON.stringify(program(tajny, null))).not.toContain('Tajná');
 		expect(program(tajny, anna)!.polozky[0]).toMatchObject({ druh: 'prazdne', t: 'Súkromná pieseň' });
 	});

@@ -126,11 +126,11 @@ EASY = {('C', ''): 0, ('G', ''): 0, ('D', ''): 0, ('A', ''): 0, ('E', ''): 0, ('
         ('G', 'sus4'): 0.5, ('C', 'sus2'): 0.5, ('E', 'sus2'): 0.5, ('C', 'sus4'): 0.5}
 
 
-def split_chord(c, names=PARSE):
+def split_chord(c):
     m = re.match(r'^([A-H](?:#|b)?)(.*)$', c)
-    if not m or m.group(1) not in names:
+    if not m or m.group(1) not in PARSE:
         return None
-    return names[m.group(1)], m.group(2)
+    return PARSE[m.group(1)], m.group(2)
 
 
 def shape_cost(root, q):

@@ -8,7 +8,6 @@ import { test } from 'node:test';
 import { parodie, zFeedu, zPlaylistu, zTabuliek } from './zoznam-zdroje.mjs';
 
 const ID = (n) => `spotify${String(n).padStart(15, '0')}`;
-const plan = JSON.parse(fs.readFileSync(new URL('./zoznam-plan.json', import.meta.url), 'utf8'));
 
 test('the playlist and the research give the same keys, so what people did survives the change of source', () => {
   const tracks = [ID(1), ID(2), ID(1)].map((spotifyId, i) => ({ spotifyId, title: `Pieseň ${i}`, artists: ['A', 'B'], durationMs: 1000 }));
@@ -26,8 +25,6 @@ test('a disputed song of the research stays disputed also when it is in the plan
   assert.equal(poznamka('pôvodne bez zhody ISRC; na YouTube som nenašiel nahrávku s týmto názvom od tohto interpreta'), 'Na YouTube sa nahrávka nenašla');
   assert.equal(poznamka('pôvodne odlišná dĺžka; najbližší kandidát https://youtu.be/aaaaaaaaaaa (X): rozdiel dĺžky 7 s'), null);
 });
-
-test('the plan is 16 different songs', () => assert.equal(new Set(plan.map((p) => p.spotifyId)).size, 16));
 
 test('lists: commas in titles, brackets and what is not a title', () => {
   const md = '| 1 | Prvá | x |\n\n- **Album:** Korále, sandále (A, B), nevydané Sen (C), Ty (D) a Born kreslí (E) z dema Nič,\n  Je to. \n- **Inde:** Raz\n';

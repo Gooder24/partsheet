@@ -19,10 +19,10 @@ const { look, read, write } = subor<Record<string, BookSource[]>>('song-sources.
 export const sourcesOf = (songId: number): BookSource[] => look()[songId] ?? [];
 
 /** Attaches or updates a book source version on a song (deduped by source name). */
-export function saveSource(songId: number, entry: Omit<BookSource, 'at'> & { at?: string }) {
+export function saveSource(songId: number, entry: Omit<BookSource, 'at'>) {
 	const all = read();
 	const list = all[songId] ?? [];
-	const saved: BookSource = { ...entry, at: entry.at ?? now() };
+	const saved: BookSource = { ...entry, at: now() };
 	const idx = list.findIndex((x) => x.source.toLowerCase() === saved.source.toLowerCase());
 	if (idx >= 0) list[idx] = saved;
 	else list.push(saved);

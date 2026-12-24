@@ -73,8 +73,6 @@ def read(data):
     media = media_of(data)
     if not media:
         raise ValueError('Fotka má byť JPEG, PNG alebo WebP.')
-    if not 0 < len(data) <= MAX_BYTES:
-        raise ValueError(f'Fotka môže mať najviac {MAX_BYTES // 2**20} MB.')
     _count()
     with _slots:
         text, _ = claude.ask(MODEL, 'Si presný prepisovač spevníkov.', PROMPT, effort='low', image=data, media=media, timeout=180)

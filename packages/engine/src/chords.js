@@ -27,7 +27,7 @@ export function detectUseInternationalNotation(content) {
     return /\bBb/.test(content);
 }
 
-export function noteToSemitone(letter, accidental, useInternational) {
+function noteToSemitone(letter, accidental, useInternational) {
     letter = letter.toUpperCase();
     // "s" (Es, As, Ges...) is a German/Czech-notation flat, same as "b" - see
     // CHORD_TOKEN_REGEX's own comment.
@@ -44,7 +44,7 @@ export function noteToSemitone(letter, accidental, useInternational) {
     return base;
 }
 
-export function semitoneToNote(semitone, useInternational) {
+function semitoneToNote(semitone, useInternational) {
     const names = useInternational ? CHORD_NOTE_NAMES_INTL : CHORD_NOTE_NAMES_CZ;
     return names[((semitone % 12) + 12) % 12];
 }

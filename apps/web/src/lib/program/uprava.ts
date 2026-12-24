@@ -8,8 +8,8 @@ import { MODLITBY } from './modlitby.ts';
 // choices are kept; the titles, keys, reasons and warnings are worked out again for the day and the neighbours.
 
 /** A song (its id) or a hymn (its number with a minus) picked for a place; `k` a key that stays whatever its neighbours. */
-export interface Volba { id: number; k?: string | null }
-export interface Pridany { miesto: string; po: string; id?: number; modlitba?: string }
+interface Volba { id: number; k?: string | null }
+interface Pridany { miesto: string; po: string; id?: number; modlitba?: string }
 export interface Uprava {
 	rucne: ReadonlyMap<string, Volba>;
 	vynechane: ReadonlySet<string>;
@@ -119,7 +119,7 @@ export function dalsia(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: 
 	return n && n.id !== teraz ? { id: n.id } : null;
 }
 
-export interface Najdena { k: Kandidat; preco: string; zle: boolean }
+interface Najdena { k: Kandidat; preco: string; zle: boolean }
 // the texts a search reads, without diacritics: the same at every key
 const bezZnakov = new Map<string, string>();
 const hladane = (s: string) => {

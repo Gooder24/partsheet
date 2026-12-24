@@ -11,7 +11,7 @@ export type IrLine =
 	| { type: 'blank' };
 
 // PHP's /u patterns see letters and digits of every script as word characters; JavaScript's \b only ASCII.
-export const W = '[\\p{L}\\p{N}_]';
+const W = '[\\p{L}\\p{N}_]';
 /** \b before a word: not preceded by a word character. */
 export const B0 = `(?<!${W})`;
 /** \b after a word: not followed by a word character. */
@@ -62,7 +62,7 @@ export function isChordLine(line: string): boolean {
 const len = (s: string) => [...s].length;
 
 /** One lyric line of segments → [chord line, lyric line], each chord over the start of its text. */
-export function renderSegments(segments: Segment[], english = false): [string, string] {
+function renderSegments(segments: Segment[], english = false): [string, string] {
 	let chordLine = '';
 	let lyricLine = '';
 	let before: Segment | undefined;

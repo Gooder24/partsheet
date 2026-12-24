@@ -23,7 +23,6 @@
 	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
 
-	// E0 shows the song plainly so the mode switch can be tried on it; the real Akordy page is E1, Texty E2
 	let { data, params }: PageProps = $props();
 	const s = $derived(data.song);
 	const altSources = $derived(data.sources.filter((src) => src.content.trim() !== s.content.trim()));

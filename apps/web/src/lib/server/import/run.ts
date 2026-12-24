@@ -97,7 +97,7 @@ function existing(title: string, artist: string, content: string): { id: number;
 const hasChords = (content: string) => content.split('\n').some((l) => l.trim() !== '' && isChordLine(l));
 
 /** Text in a file is UTF-8, or an old Windows export in CP1250. */
-export function decodeText(bytes: Uint8Array): string {
+function decodeText(bytes: Uint8Array): string {
 	try {
 		return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 	} catch {

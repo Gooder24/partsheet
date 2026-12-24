@@ -3,8 +3,6 @@ import { now, subor } from './subor.ts';
 import type { Notes } from '#lib/notes/parts.ts';
 import { tempoOf } from '#lib/notes/edit.ts';
 
-export type { Notes };
-
 // The notes of a song for Noty, as one ABC tune in the key the song sounds in (lib/notes): { "<song id>": Notes }
 // in data/song-notes.json next to the database. The sync rebuilds the database but never touches this file, and the
 // old site has no notes at all.

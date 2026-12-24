@@ -311,7 +311,6 @@ export function insertAfter(abc: string, range: Range | null, what: string, len:
 }
 
 /** Ctrl Delete: the note or rest goes away with its tie; the one after it (or before) is picked. */
-/** Ctrl Delete leaves nothing picked when the last note went. */
 export function removeItem(abc: string, range: Range): { abc: string; range: Range | null } | null {
 	const items = itemsOf(abc);
 	const i = itemIn(items, range);

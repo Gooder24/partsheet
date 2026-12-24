@@ -2,7 +2,7 @@
 // in small steps while the browser is idle. Whoever comes back to the list finds it where they left it.
 
 /** More than a tall screen shows. */
-export const FIRST_ROWS = 24;
+const FIRST_ROWS = 24;
 /** What a search or a filter starts with: the rest of the screen follows in the next frames. */
 const NEXT_ROWS = 4;
 // rows added in one step: few enough that a slow phone draws them between two key presses, more where it goes fast

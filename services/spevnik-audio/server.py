@@ -56,10 +56,7 @@ def run(job):
         'capo': ref['capo'],
         'spiritual': ref.get('spiritual'),
         'chordpro': ref['chordpro'],
-        'draft': r['chordpro'],
         'note': ' '.join(n for n in (r['weak'], ref['note']) if n),
-        'key': r['key'],
-        'tempo': round(r['tempo']),
         'youtube_url': info['webpage_url'],
         'source_url': info['source_url'],
     }

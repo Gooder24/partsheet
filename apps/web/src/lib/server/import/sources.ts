@@ -14,7 +14,7 @@ export type Fetched = { ok: true; title: string; artist: string; content: string
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
 
-export async function fetchPage(url: string, timeoutMs = 25_000) {
+async function fetchPage(url: string, timeoutMs = 25_000) {
 	const res = await fetch(url, {
 		headers: { 'user-agent': UA, 'accept-language': 'sk,cs;q=0.9,en;q=0.8' },
 		redirect: 'follow',
@@ -46,7 +46,7 @@ function videoIn(html: string): string {
 	return m ? watch(m[1]!) : '';
 }
 
-export function scrapeSupermusic(html: string): Scrape {
+function scrapeSupermusic(html: string): Scrape {
 	const node = parseHtml(html).querySelector('#chordText');
 	let ir: IrLine[] = [];
 	let marked = false;
@@ -62,7 +62,7 @@ export function scrapeSupermusic(html: string): Scrape {
 	return { title, artist, ir, confidence: !node ? 0.2 : marked ? 0.9 : 0.35, source: 'supermusic.cz' };
 }
 
-export function scrapeBrnkni(html: string): Scrape {
+function scrapeBrnkni(html: string): Scrape {
 	const root = parseHtml(html);
 	const node = byClass(root, 'chordpad');
 	const ir = node ? markedToIr(stripTags(brToNewline(inner(node)).replace(/<span[^>]*>([^<]*)<\/span>/gi, '\x01$1\x01'))) : [];
@@ -161,7 +161,7 @@ export function scrape4334(html: string): Scrape {
 	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: cont ? 0.9 : 0.2, source: '4334.sk', youtube: videoIn(html) };
 }
 
-export function scrapeProscholy(html: string): Scrape {
+function scrapeProscholy(html: string): Scrape {
 	const root = parseHtml(html);
 	const cont = byClass(root, 'song-lyrics') ?? (root.querySelector('.song-part') ? root : null);
 	const ir: IrLine[] = [];
@@ -180,7 +180,6 @@ export function scrapeProscholy(html: string): Scrape {
 					refrainMarked = true;
 				} else if (tag !== '') segments.push({ chord: '', text: tag + ' ' });
 				for (const ch of line.querySelectorAll('.chord')) {
-					if (!hasClass(ch, 'chord')) continue;
 					const part = (cls: string) => byClass(ch, cls)?.textContent ?? '';
 					let chord = (part('chord-base') + part('chord-variant') + part('chord-extension')).trim();
 					const bass = byClass(ch, 'chord-bass');
@@ -215,7 +214,7 @@ function proscholyCapo(html: string): number {
 	}
 }
 
-export function scrapePisnicky(html: string): Scrape {
+function scrapePisnicky(html: string): Scrape {
 	let ir: IrLine[] = [];
 	const pre = /<pre[^>]*>(.*?)<\/pre>/is.exec(html);
 	if (pre) {
@@ -288,7 +287,7 @@ async function fetchWorship(url: string): Promise<Scrape | string> {
 	return song?.title ? readWorship(song) : `Pieseň ${id} Worship Leader nemá.`;
 }
 
-export function scrapeGeneric(html: string): Scrape {
+function scrapeGeneric(html: string): Scrape {
 	const pre = /<pre[^>]*>(.*?)<\/pre>/is.exec(html);
 	let text: string;
 	if (pre) text = decodeEntities(stripTags(pre[1]!));
@@ -312,7 +311,7 @@ const host = (url: string) => {
 	}
 };
 
-export function detectSource(url: string): string {
+function detectSource(url: string): string {
 	const h = host(url);
 	return SOURCES.find(([needle]) => h.includes(needle))?.[1] ?? 'generic';
 }
@@ -327,7 +326,7 @@ const READERS: Record<string, (html: string) => Scrape> = {
 };
 
 /** Reads a song from a page given as HTML; the address says which reader and which B. */
-export function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[] } {
+function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[] } {
 	return songFromScrape((READERS[detectSource(url)] ?? scrapeGeneric)(html), url);
 }
 

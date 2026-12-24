@@ -58,10 +58,7 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .search{align-self:center;margin-left:52px;width:430px;height:40px;border:1.5px solid var(--linka);background:var(--papier);border-radius:10px;
   display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;color:var(--sivy);font-size:15.5px;transition:border-color var(--pohyb)}
 .ps .search:hover{border-color:var(--sivy)}
-.ps .search .q{color:var(--toner);font-weight:700}
-.ps .search .n{margin-left:auto;font-size:14px}
 .ps .search kbd{margin-left:auto}
-.ps .search .n + kbd{margin-left:0}
 .ps .who{align-self:center;margin-left:auto;font-size:15.5px;display:flex;align-items:center;gap:22px}
 .ps .who > span{display:flex;align-items:center;gap:6px}
 .ps .who .me{font-weight:700}
@@ -86,7 +83,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .list .c{font:700 16px/1 var(--display);color:var(--sivy);font-variant-numeric:tabular-nums}
 .ps .list.flat li{grid-template-columns:1fr auto;min-height:38px;padding:6px 10px}
 .ps .grp{margin-bottom:22px}
-.ps .grp > b{display:block;font:800 17px/1 var(--display);margin:0 0 6px 10px}
 
 /* controls */
 .ps .btn{height:42px;border-radius:10px;padding:0 15px;display:inline-flex;align-items:center;gap:9px;font-size:15.5px;border:1.5px solid var(--linka);background:var(--papier);
@@ -104,8 +100,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
   transition:border-color var(--pohyb)}
 .ps .field:hover{border-color:var(--sivy)}
 .ps .field:focus-within{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12)}
-.ps .field strong{font-size:17px}
-.ps .field strong.num{font:800 22px/1 var(--display);min-width:12px;text-align:center}
 
 /* form fields: label above, input below */
 .ps .f{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -121,8 +115,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .dseg span{gap:6px}
 .ps .dseg span[aria-checked=true]{background:color-mix(in srgb,var(--dc) 13%,white);box-shadow:inset 0 0 0 1.5px var(--dc);font-weight:700}
 .ps .chk{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.35}
-.ps .chk i{flex:none;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--sivy);background:var(--papier);display:grid;place-items:center;margin-top:-1px}
-.ps .chk i.on{background:var(--toner);border-color:var(--toner)}
 .ps .chk small{display:block;color:var(--sivy);font-size:13.5px}
 
 /* state marker: only for real state (unchecked song, private songbook, locked version) */
@@ -148,13 +140,6 @@ kbd{font:700 12.5px/1 var(--text);color:var(--sivy);border:1.5px solid var(--lin
 .ps .meta-i{display:inline-flex;align-items:center;gap:5px;color:var(--sivy);font:700 14.5px/1 var(--display);font-variant-numeric:tabular-nums}
 .ps .btn .ic{margin-left:-2px}
 
-/* autoscroll control */
-.ps .auto{display:inline-flex;align-items:center;gap:8px;height:42px;border:1.5px solid var(--linka);border-radius:10px;padding:0 5px;background:var(--papier);font-size:15.5px}
-.ps .auto .go{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--toner);color:var(--papier)}
-.ps .auto .num{font:800 20px/1 var(--display);min-width:10px;text-align:center}
-.ps .auto .sp{display:flex;gap:2px}
-.ps .auto .sp button{width:24px;height:30px;border-radius:7px;font-size:18px;font-weight:700;background:var(--stol)}
-.ps .auto.on{border-color:var(--toner)}
 
 /* people */
 .ps .av{flex:none;display:inline-grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--linka);color:var(--toner);font-family:var(--display);font-weight:800;

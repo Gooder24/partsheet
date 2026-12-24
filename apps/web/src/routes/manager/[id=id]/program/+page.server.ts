@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { cleanProgram, odstranProgram, prePripravu, program, ulozProgram } from '#lib/server/program.ts';
+import { cleanProgram, prePripravu, program, ulozProgram } from '#lib/server/program.ts';
+import { removeSongbook } from '#lib/server/songbookEdit.ts';
 import { spevnikZmeneny } from '#lib/server/premietanie.ts';
 import { cleanKam, odstraniSpevnik, ulozKam, upraviSpevnik, vyber } from '#lib/server/spolocenstva.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -33,7 +34,7 @@ export const actions: Actions = {
 	odstranit: async ({ params, locals, url }) => {
 		const { p, user } = allowed(locals, url, params.id);
 		if (!odstraniSpevnik(user, p.ownerId, params.id)) error(403, 'Program odstráni len ten, kto ho založil, alebo kto spravuje spoločenstvo.');
-		odstranProgram(user, params.id);
+		removeSongbook(user, params.id);
 		redirect(303, '/manager');
 	}
 };
