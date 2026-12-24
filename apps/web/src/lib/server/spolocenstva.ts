@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { all, dbFile, one } from './db.ts';
+import { all, one } from './db.ts';
+import { now, subor } from './subor.ts';
 import { canEdit, type User } from './auth.ts';
 import { jeDruh, type Druh, type Kam, type Vyber } from '#lib/spolocenstva.ts';
 
@@ -10,8 +9,6 @@ import { jeDruh, type Druh, type Kam, type Vyber } from '#lib/spolocenstva.ts';
 // communities, a community can sing at any number of places, and a place belongs to whoever set it up: anyone signed
 // in may use any place. The screen of a place (`platno`, a code of lib/server/premietanie.ts) goes with the place,
 // not with one device.
-const file = path.join(path.dirname(dbFile), 'spolocenstva.json');
-
 /** A member with an account has `id`, one written down by name only has `meno`. `spravca` runs the community. */
 export type Clen = { id?: number; meno?: string; spravca: boolean };
 export type Spolocenstvo = { id: number; meno: string; popis: string; clenovia: Clen[]; pozvanka: string; vytvoril: number; kedy: string };
@@ -19,19 +16,14 @@ export type Miesto = { id: number; meno: string; druh: Druh; adresa: string; pla
 type Zaradeny = { spolocenstvo: number; miesto: number | null };
 type Subor = { spolocenstva: Spolocenstvo[]; miesta: Miesto[]; spevniky: Record<string, Zaradeny> };
 
-const read = (): Subor => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { spolocenstva: [], miesta: [], spevniky: {} });
+const { read, write } = subor<Subor>('spolocenstva.json', { spolocenstva: [], miesta: [], spevniky: {} });
 /** One change of the file: what `fn` did to it is written unless it throws or returns a sentence saying why not. */
 function zmen<T>(fn: (s: Subor) => T): T {
 	const s = read();
 	const vysledok = fn(s);
-	if (typeof vysledok !== 'string') {
-		const tmp = `${file}.${process.pid}.tmp`;
-		fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + '\n');
-		fs.renameSync(tmp, file);
-	}
+	if (typeof vysledok !== 'string') write(s);
 	return vysledok;
 }
-const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
 const dalsie = (l: { id: number }[]) => Math.max(0, ...l.map((x) => x.id)) + 1;
 const veta = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const rovnake = (a: string, b: string) => a.localeCompare(b, 'sk', { sensitivity: 'base' }) === 0;

@@ -1,7 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { detectUseInternationalNotation } from '@partsheet/engine';
-import { all, dbFile } from './db.ts';
+import { all } from './db.ts';
+import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import type { Viewer } from './songs.ts';
 import { tempos } from './songNotes.ts';
@@ -14,21 +13,16 @@ import zaklad from './zaradenie.json' with { type: 'json' };
 // Where each song fits ("Hodí sa na" on its page). What a person saved is in data/zaradenie.json next to the database,
 // { "<song id>": Zaradenie & { kto, kedy } }, which the sync never touches; under it lies zaradenie.json beside this
 // file, the 433 songs sorted once by a computer; any other song is guessed from its words (lib/program/odhad.ts).
-const file = path.join(path.dirname(dbFile), 'zaradenie.json');
-type Ulozene = Record<string, Zaradenie & { kto: string; kedy: string }>;
+const { read, write } = subor<Record<string, Zaradenie & { kto: string; kedy: string }>>('zaradenie.json', {});
 type Zaklad = Zaradenie & { potvrdene: boolean; dvojniky?: number[] };
 const ZAKLAD = zaklad as unknown as Record<string, Zaklad>;
-
-const read = (): Ulozene => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
 
 /** Saves where a song fits; null gives it back to the computer. */
 export function saveZaradenie(user: User, songId: number, z: Zaradenie | null) {
 	const all = read();
-	if (z) all[songId] = { ...z, kto: user.username, kedy: new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' }) };
+	if (z) all[songId] = { ...z, kto: user.username, kedy: now() };
 	else delete all[songId];
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n');
-	fs.renameSync(tmp, file);
+	write(all);
 }
 
 /** When someone last said where a song fits, for the phone's copy of its page. */

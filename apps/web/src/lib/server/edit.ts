@@ -1,8 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { lyricsOf, normalizeContent } from '@partsheet/engine';
 import { all, dbFile, one } from './db.ts';
+import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
 import { songChanged } from './premietanie.ts';
@@ -12,7 +11,6 @@ import { piesenUlozena } from './zoznam.ts';
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
 // the songs from spevnik.mustangy.sk at every sync (so the weekly sync keeps it), and the live database, so it
 // shows at once. The old site does not learn about it.
-const overlayFile = path.join(path.dirname(dbFile), 'local-songs.json');
 const FIRST_NEW = 900_001;
 
 export type SongEdit = {
@@ -53,9 +51,6 @@ export function editChoices() {
 	};
 }
 
-// the old site and the sync write local time
-const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
-
 export function cleanEdit(form: FormData): SongEdit | string {
 	const title = String(form.get('title') ?? '').trim();
 	const artist = String(form.get('artist') ?? '').trim() || null;
@@ -85,14 +80,7 @@ export function cleanEdit(form: FormData): SongEdit | string {
 	};
 }
 
-function readOverlay(): Entry[] {
-	return fs.existsSync(overlayFile) ? JSON.parse(fs.readFileSync(overlayFile, 'utf8')) : [];
-}
-function writeOverlay(entries: Entry[]) {
-	const tmp = `${overlayFile}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(entries, null, 2) + '\n');
-	fs.renameSync(tmp, overlayFile);
-}
+const { read: readOverlay, write: writeOverlay } = subor<Entry[]>('local-songs.json', []);
 
 /** Saves a song; without an id it is a new one. Returns its id. */
 export function saveSong(user: User, edit: SongEdit, id?: number): number {

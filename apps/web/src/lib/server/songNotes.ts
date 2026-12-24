@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { dbFile, one } from './db.ts';
+import { one } from './db.ts';
+import { now, subor } from './subor.ts';
 import type { Notes } from '#lib/notes/parts.ts';
 import { tempoOf } from '#lib/notes/edit.ts';
 
@@ -9,12 +8,7 @@ export type { Notes };
 // The notes of a song for Noty, as one ABC tune in the key the song sounds in (lib/notes): { "<song id>": Notes }
 // in data/song-notes.json next to the database. The sync rebuilds the database but never touches this file, and the
 // old site has no notes at all.
-const file = path.join(path.dirname(dbFile), 'song-notes.json');
-type All = Record<string, Notes>;
-
-const read = (): All => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
-// the old site and the sync write local time
-const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
+const { read, write } = subor<Record<string, Notes>>('song-notes.json', {});
 
 export const notesOf = (songId: number): Notes | null => read()[songId] ?? null;
 
@@ -38,9 +32,7 @@ export function saveNotes(songId: number, abc: string | null, by: string, source
 	const all = read();
 	if (abc) all[songId] = { abc, by, at: now(), source };
 	else delete all[songId];
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n');
-	fs.renameSync(tmp, file);
+	write(all);
 }
 
 /** The instruments a person picked in Môj part, as the database names them ("Violin"). */

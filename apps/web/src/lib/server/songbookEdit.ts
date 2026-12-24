@@ -1,14 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { all, dbFile, one } from './db.ts';
+import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 
 // A songbook made or changed in Partsheet goes to two places, as a saved song does (edit.ts):
 // data/local-songbooks.json, which scripts/sync-live.mjs lays over the old site's songbooks at every sync (an entry
 // with the id of one of them replaces it), and the live database, so it shows at once. The old site does not learn
 // about it. A removed songbook stays in the file with is_public 0, so the sync leaves it out and it can come back.
-const localFile = path.join(path.dirname(dbFile), 'local-songbooks.json');
 const FIRST_NEW = 1001;
 const MAX_SONGS = 500;
 
@@ -18,8 +16,6 @@ export type SongbookEdit = { name: string; description: string; chapters: Chapte
 // a row as the old site's dump writes it, which scripts/sync-live.mjs reads
 type Entry = { id: number; name: string; description: string; owner: number | null; is_public: number; group_id: number | null;
 	create_date: string; modified_date: string; categories: string; songs: string; source?: string; removed?: string };
-
-const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
 
 /** Chapters to the old site's two columns: "1-Name,2-Other" and "1-52,1-60,2-7,". */
 export function encode(chapters: Chapter[]) {
@@ -79,14 +75,7 @@ function inLibrary(ids: number[]) {
 	return new Set(u.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${u.map(() => '?').join(',')})`, ...u).map((r) => r.id) : []);
 }
 
-function readLocal(): Entry[] {
-	return fs.existsSync(localFile) ? JSON.parse(fs.readFileSync(localFile, 'utf8')) : [];
-}
-function writeLocal(entries: Entry[]) {
-	const tmp = `${localFile}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(entries, null, 2) + '\n');
-	fs.renameSync(tmp, localFile);
-}
+const { read: readLocal, write: writeLocal } = subor<Entry[]>('local-songbooks.json', []);
 
 /** A songbook as the editor starts from it, also one the site shows nowhere yet; null when there is none. */
 export function songbookForEdit(id: number) {

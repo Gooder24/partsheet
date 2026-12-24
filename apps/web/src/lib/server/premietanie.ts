@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, dbFile, one } from './db.ts';
+import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import { transposeContent } from '@partsheet/engine';
 import { programy } from './programStore.ts';
@@ -21,24 +22,15 @@ import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from 
 // data/platna.json       the screens people took over, each with its program, its look and where it stands, so a
 //                        screen comes back to the same slide after the server or the box by the projector restarts
 // and data/pozadia/ with the one picture or video each screen was given as its background (<code>-<random>.<ext>)
-const dir = path.dirname(dbFile);
-const slidesFile = path.join(dir, 'song-slides.json');
-const screensFile = path.join(dir, 'platna.json');
-const backgrounds = path.join(dir, 'pozadia');
-const now = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
-const write = (file: string, data: unknown) => {
-	const tmp = `${file}.${process.pid}.tmp`;
-	fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n');
-	fs.renameSync(tmp, file);
-};
+const backgrounds = path.join(path.dirname(dbFile), 'pozadia');
 
 // ---- slides ----
 
 type Saved = { text: string; by: string; at: string };
-const readSlides = (): Record<string, Saved> => (fs.existsSync(slidesFile) ? JSON.parse(fs.readFileSync(slidesFile, 'utf8')) : {});
+const slidesFile = subor<Record<string, Saved>>('song-slides.json', {});
 
 /** The slides someone saved for a song, null while it is projected from the draft. */
-export const savedSlides = (songId: number): Saved | null => readSlides()[songId] ?? null;
+export const savedSlides = (songId: number): Saved | null => slidesFile.read()[songId] ?? null;
 
 /** A zápis as it is kept: line ends and spaces tidied, at most a song's worth of text. */
 export function cleanSlides(text: string): string | null {
@@ -48,10 +40,10 @@ export function cleanSlides(text: string): string | null {
 
 /** Saves the slides of a song; null goes back to the draft. Every screen with the song in its program reloads it. */
 export function saveSlides(songId: number, text: string | null, by: string) {
-	const everything = readSlides();
+	const everything = slidesFile.read();
 	if (text) everything[songId] = { text, by, at: now() };
 	else delete everything[songId];
-	write(slidesFile, everything);
+	slidesFile.write(everything);
 	songChanged(songId);
 }
 
@@ -73,9 +65,10 @@ const MAX_QUEUE = 200;
 const screens = new Map<string, Screen>();
 const waitingSince = new Map<string, number>();
 const subs = new Map<string, Set<Sub>>();
-if (fs.existsSync(screensFile)) for (const s of JSON.parse(fs.readFileSync(screensFile, 'utf8')) as Screen[]) screens.set(s.code, { ...s, zariadenie: s.zariadenie ?? null, kniha: s.kniha ?? null, look: { ...DEFAULT_LOOK, ...s.look } });
+const screensFile = subor<Screen[]>('platna.json', []);
+for (const s of screensFile.read()) screens.set(s.code, { ...s, zariadenie: s.zariadenie ?? null, kniha: s.kniha ?? null, look: { ...DEFAULT_LOOK, ...s.look } });
 
-const persist = () => write(screensFile, [...screens.values()].filter((s) => s.owner !== null));
+const persist = () => screensFile.write([...screens.values()].filter((s) => s.owner !== null));
 export const cleanCode = (raw: string) => {
 	const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
 	return CODE.test(code) ? code : null;
@@ -245,7 +238,7 @@ function songsOf(s: Pick<Screen, 'queue' | 'owner'>): ProgSong[] {
 	const owner = s.owner === null ? null : one<{ id: number; is_admin: number }>('SELECT id, is_admin FROM users WHERE id = ?', s.owner);
 	const rows = new Map(all<{ id: number; title: string; artist: string | null; content: string; public: number; owner_id: number | null }>(
 		`SELECT id, title, artist, content, public, owner_id FROM songs WHERE id IN (${s.queue.map(() => '?').join(',')})`, ...s.queue).map((r) => [r.id, r]));
-	const saved = readSlides();
+	const saved = slidesFile.read();
 	return s.queue.map((id) => {
 		const other = id < 0 ? unsung(id) : null;
 		if (other) return other;
