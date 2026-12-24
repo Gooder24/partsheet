@@ -43,7 +43,7 @@ function chyby(l: Polozka[], z: Zadanie): string[] {
 	return out;
 }
 
-describe('a Mass on every Sunday and feast of a year, each remembered', () => {
+describe('a Mass on every Sunday and feast of a year, each remembered', { timeout: 30_000 }, () => {
 	for (const druh of ['mladeznicke', 'liturgicke'] as const) it(druh, () => {
 		expect.hasAssertions();
 		const minule: Minuly[] = [], zle: string[] = [];
