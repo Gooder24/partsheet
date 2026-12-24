@@ -1,11 +1,5 @@
 <script lang="ts">
-	import '@fontsource/atkinson-hyperlegible-next/400.css';
-	import '@fontsource/atkinson-hyperlegible-next/700.css';
-	import '@fontsource/atkinson-hyperlegible-mono/400.css';
-	import '@fontsource/atkinson-hyperlegible-mono/700.css';
-	import '@fontsource/sofia-sans-condensed/700.css';
-	import '@fontsource/sofia-sans-condensed/800.css';
-	import '@fontsource/sofia-sans-extra-condensed/800.css';
+	import '#lib/ds/pisma/pisma.css';
 	import '#lib/ds/partsheet.css';
 	import '#lib/ds/app.css';
 	import favicon from '#lib/assets/favicon.svg';
@@ -21,6 +15,8 @@
 	// a plátno is an app of its own on a tablet's home screen, with its own manifest (routes/platno/[kod])
 	const platno = $derived(page.route.id === '/platno/[kod]');
 	onMount(() => {
+		// the letters no Slovak song needs (Cyrillic, rare signs): the browser has to know their files, but not before the page
+		import('#lib/ds/pisma/ine.css').catch(() => {});
 		loadPrefs();
 		startOffline();
 		applyHide();

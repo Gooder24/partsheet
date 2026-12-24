@@ -21,6 +21,8 @@ export default defineConfig({
 		// one icon set (IconOven), only the icons a page imports end up in it
 		Icons({ compiler: 'svelte' })
 	],
+	// a small font stays a file: inside the styles every page would bring all of them, needed or not
+	build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
 	// A phone pays for every file, also for one it keeps: what most pages share is one file, and so is the way from a
 	// library to a song The editors stay apart.
 	environments: { client: { build: { rolldownOptions: { output: { codeSplitting: { groups: [
