@@ -26,14 +26,25 @@
 	$effect.pre(() => {
 		if (at() !== of) [of, shown] = [at(), nextRows(at(), back)];
 	});
-	$effect(() => (shown < data.songs.length ? moreRows((n) => ((shown += n), tick())) : undefined));
+	$effect(() => (shown < data.songs.length && !going ? moreRows((n) => ((shown += n), tick())) : undefined));
 	// Späť comes back to the same place in the list: the rows down to it are there at once
 	let rows = $state<HTMLElement>();
 	const leave = () => leaveRows(of, rows);
 	let back = false;
+	// while another list is on its way, the rows under the screen go a few at a time: all of them at once held the page
+	let going = $state(false);
 	beforeNavigate((to) => {
-		leave();
+		const seen = leave();
 		back = to.type === 'popstate';
+		if (to.to?.route.id !== to.from?.route.id) return;
+		going = true;
+		const fewer = () => {
+			if (!going || shown <= seen) return;
+			shown = Math.max(seen, shown - 24);
+			setTimeout(fewer);
+		};
+		setTimeout(fewer);
+		to.complete.catch(() => {}).then(() => (going = false));
 	});
 	onMount(() => {
 		const was = rowsOnReturn(of);

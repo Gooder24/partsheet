@@ -3,8 +3,8 @@
 
 /** More than a tall screen shows. */
 export const FIRST_ROWS = 24;
-/** What a search or a filter starts with: a phone's screen, the rest follows at once. */
-const NEXT_ROWS = 8;
+/** What a search or a filter starts with: the rest of the screen follows in the next frames. */
+const NEXT_ROWS = 4;
 // rows added in one step: few enough that a slow phone draws them between two key presses, more where it goes fast
 let step = 4;
 const QUICK = 5, SLOW = 12;
@@ -24,7 +24,7 @@ export const beginRows = (list: string) => (typeof document === 'undefined' || d
 /** The same for another list on the same page; back: the browser's Späť, which scrolls to where the list was. */
 export const nextRows = (list: string, back: boolean) => Math.max(NEXT_ROWS, (back && left(list)?.rows) || 0);
 
-/** Remembers how far down the list is scrolled. */
+/** Remembers how far down the list is scrolled; gives back how many rows that takes. */
 export function leaveRows(list: string, el: HTMLElement | undefined) {
 	// the rows go down the page, so the first one under the screen is found by halving
 	let rows = 0;
@@ -33,8 +33,10 @@ export function leaveRows(list: string, el: HTMLElement | undefined) {
 		if (el!.children[mid].getBoundingClientRect().top < innerHeight) rows = mid + 1;
 		else end = mid;
 	}
-	const lists = [...all().filter((l) => l.list !== list).slice(-9), { list, rows: rows + 4, y: scrollY }];
+	rows += 4;
+	const lists = [...all().filter((l) => l.list !== list).slice(-9), { list, rows, y: scrollY }];
 	try { sessionStorage.setItem(KEY, JSON.stringify(lists)); } catch { /* no storage: the list starts at its top */ }
+	return rows;
 }
 
 /** After a reload or Späť from another site the browser no longer has the rows it was scrolled to. */
