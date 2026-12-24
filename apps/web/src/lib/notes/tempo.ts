@@ -11,7 +11,6 @@ export const TEMPOS = [
 ] as const;
 
 export type Tempo = (typeof TEMPOS)[number];
-export type TempoId = Tempo['id'];
 
 export const tempoBand = (bpm: number): Tempo => TEMPOS.find((t) => bpm < t.below)!;
 export const tempoById = (id: string): Tempo | undefined => TEMPOS.find((t) => t.id === id);

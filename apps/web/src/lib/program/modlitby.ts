@@ -107,4 +107,3 @@ tam vo večnosti ukáž.
 Ó, milostivá, a nad všetky pobožná,
 ó, presladká Panna, Matka Božia Mária.` }
 };
-export const modlitbaCislo = (cislo: number): Modlitba | undefined => Object.values(MODLITBY).find((m) => m.cislo === cislo);

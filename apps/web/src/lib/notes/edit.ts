@@ -127,19 +127,6 @@ export function shiftNote(abc: string, range: Range, semitones: number): Edited 
 	return { abc: out, range: { start: t.at, end: t.at + text.length } };
 }
 
-const LENGTHS = ['1', '2', '3', '4', '6', '8'];
-/** One step longer or shorter on the eighth-note grid: 1, 2, 3, 4, 6, 8 eighths. */
-export function stretchNote(abc: string, range: Range, by: 1 | -1): Edited | null {
-	const found = noteIn(abc, range);
-	if (!found) return null;
-	const t = found.notes[found.i];
-	const now = LENGTHS.indexOf(t.len === '' ? '1' : t.len);
-	if (now < 0) return null;
-	const next = LENGTHS[Math.min(LENGTHS.length - 1, Math.max(0, now + by))];
-	const text = t.text.slice(0, t.text.length - t.len.length) + (next === '1' ? '' : next);
-	return { abc: abc.slice(0, t.at) + text + abc.slice(t.at + t.text.length), range: { start: t.at, end: t.at + text.length } };
-}
-
 /** The note becomes a rest of the same length. */
 export function restNote(abc: string, range: Range): Edited | null {
 	const found = noteIn(abc, range);

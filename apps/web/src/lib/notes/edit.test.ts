@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barUnits, dotLength, durationText, insertAfter, itemsOf, letterNote, lengthOf, lengthText, neighbour, noteAt, removeItem, restNote, scaleLength, setLength, setTempo, shiftNote, stretchNote, tempoOf } from './edit';
+import { barUnits, dotLength, durationText, insertAfter, itemsOf, letterNote, lengthOf, lengthText, neighbour, noteAt, removeItem, restNote, scaleLength, setLength, setTempo, shiftNote, tempoOf } from './edit';
 import { tempoBand, tempoRange, TEMPOS } from './tempo';
 
 const tune = (body: string, key = 'C') => `X:1\nM:4/4\nL:1/8\nK:${key}\n${body}\n`;
@@ -45,13 +45,7 @@ describe('shiftNote', () => {
 	});
 });
 
-describe('stretchNote and restNote', () => {
-	it('steps the length along 1, 2, 3, 4, 6, 8 eighths', () => {
-		const c = tune('C3 D |');
-		expect(stretchNote(c, at(c, 'C3'), 1)?.abc).toContain('\nC4 D |');
-		expect(stretchNote(c, at(c, 'D'), -1)?.abc).toContain('C3 D |');
-		expect(stretchNote(c, at(c, 'C3'), -1)?.abc).toContain('\nC2 D |');
-	});
+describe('restNote', () => {
 	it('turns a note into a rest and drops its tie', () => {
 		const c = tune('C2- C2 D4 |');
 		expect(restNote(c, at(c, 'C2'))?.abc).toContain('\nz2 C2 D4 |');
