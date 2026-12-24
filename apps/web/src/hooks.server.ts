@@ -3,6 +3,7 @@ import { isMode } from '#lib/modes.ts';
 import { parseHide } from '#lib/listParts.ts';
 import { COOKIE, userOf } from '#lib/server/auth.ts';
 import { seesPrivate } from '#lib/server/songs.ts';
+import { stlac } from '#lib/server/stlac.ts';
 import { vyberZisky } from '#lib/server/zoznam.ts';
 import { ZISK_COOKIE } from '#lib/zoznam.ts';
 
@@ -41,5 +42,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const zisky = vyberZisky(event.locals.user.username);
 		if (zisky.length) res.headers.append('set-cookie', `${ZISK_COOKIE}=${encodeURIComponent(JSON.stringify(zisky))}; Path=/; Max-Age=60; SameSite=Lax${event.url.protocol === 'https:' ? '; Secure' : ''}`);
 	}
-	return res;
+	return stlac(event.request, res);
 };

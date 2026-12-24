@@ -1,9 +1,13 @@
+import { enableCompileCache } from 'node:module';
+
 // Runs the built app: `node serve.js` instead of `node build`, same env (PORT, HOST, PARTSHEET_DB).
 // Only the hashed files under /_app/immutable/ may be kept by a proxy. Everything else changes with a build, and
 // Cloudflare would otherwise keep service-worker.js for hours, so phones ran the old app against the new server.
 // Failed requests go to the journal (journalctl --user -u partsheet-demo): a phone's 404 is otherwise invisible here.
 // A recording or photos for the import are bigger than adapter-node's 512 kB; the recordings service takes 50 MB.
 process.env.BODY_SIZE_LIMIT ??= '55M';
+// the compiled code is kept in the temporary directory, so the next start is about a tenth faster
+enableCompileCache();
 const { server } = await import('./build/index.js');
 
 server.prependListener('request', (req, res) => {
