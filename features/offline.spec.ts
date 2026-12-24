@@ -130,6 +130,12 @@ try {
 		const near = (t: string) => t.slice(Math.max(0, at - 60), at + 140);
 		failures.push(`${what}:\n  so signálom: …${near(want)}\n  bez signálu: …${near(got)}`);
 	}
+	// a page that needs the server says so and leads back, instead of the browser's own error
+	const song = links.find((l) => /^\/chords\/song\/\d+$/.test(l.href))!.href;
+	for (const at of [`${song}/upravit`, `${song}/kontrola`, '/prihlasenie']) {
+		await phone.goto(base + at).catch(() => {});
+		if (!(await phone.innerText('body')).includes('Bez signálu')) failures.push(`${at} bez signálu neukáže „Bez signálu“`);
+	}
 	await phone.goto(`${base}/manager`);
 	await phone.screenshot({ path: path.join(out, 'offline-spevniky.png') });
 	console.log(`offline: ${links.length} odkazov, ${failures.length} rozdielov`);

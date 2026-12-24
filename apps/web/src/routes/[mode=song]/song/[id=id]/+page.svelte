@@ -53,11 +53,11 @@
 
 	// transposition is kept per song in this browser, so a song opens again in the key you play it in;
 	// in a songbook that keeps a key for the song it opens in that key, and − and + then move only this song
-	// until another one opens
+	// until another one opens or the songbook gets another key
 	const book = $derived(inList ? list?.book : undefined);
 	const bookKey = $derived(book ? (list?.songs.find((x) => x.id === s.id)?.key ?? null) : null);
 	const bookSteps = $derived(bookKey ? stepsTo(baseContent, bookKey) : null);
-	let moved = $derived.by(() => (void id, 0));
+	let moved = $derived.by(() => (void id, void bookKey, 0));
 	const steps = $derived(bookSteps === null ? (prefs.transpose[s.id] ?? 0) : normalSteps(bookSteps + moved));
 	const content = $derived(steps ? transposeContent(baseContent, steps) : baseContent);
 	const key = $derived(keyOf(baseContent, steps));
@@ -76,7 +76,6 @@
 				const saved = result.data.key;
 				list = { ...list, songs: list.songs.map((x) => (x.id === id ? { ...x, key: saved } : x)) };
 				rememberList(list);
-				if (s.id === id) moved = 0;
 			} else if (s.id === id) saveError = result.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : 'Tóninu sa nepodarilo uložiť, skús znova.';
 		};
 	};

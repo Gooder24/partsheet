@@ -1,7 +1,7 @@
 # Partsheet: dizajnový kontrakt
 
 Smer Šanón vybral Karchi 31. 10. 2026. Tokeny, písma a komponenty sú v `apps/web/src/lib/ds/`. Keď niektorý
-chýba, pridá sa sem a tam, nie do jednej obrazovky.
+chýba, pridá sa sem a tam, nie do jednej obrazovky. Obrázky `obr-…` a `partsheet-…` sú dosky z návrhu, v repe nie sú.
 
 ## Svet
 
@@ -94,10 +94,9 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
 - **Tabuľky:** linky bez zebry, čísla zarovnané vpravo v Sofii.
 - **Stavy:** hover, `:focus-visible` 3 px, active a disabled. Pri chybe je červený rámik a veta, čo robiť ďalej.
 - **Ikony:** jedna sada, IconOven (MIT, 18 tisíc ikon, mriežka 24 px, ťah 1,5), lebo ako jediná má všetkých 9
-  nástrojov z tabuľky `instruments` aj celé rozhranie. Logo YouTube je zo Simple Icons. Na doskách sú vybrané ikony
-  v `icons/` (`node tools/icons.mjs`), v appke cez `unplugin-icons` a `@iconify-json/iconoven`, takže do stránky ide
-  len to, čo sa použije. Vlastné tvary sú len dva: stĺpiky obtiažnosti a záložka módu. Ikony sa nekreslia ručne
-  (Karol 31. 10.: „tie ikony sú hrozné“). Vedľa textu sú sivé, farbu má záložka módu, obtiažnosť a logo YouTube.
+  nástrojov z tabuľky `instruments` aj celé rozhranie. Logo YouTube je zo Simple Icons. Idú cez
+  `unplugin-icons` a `@iconify-json/iconoven`, takže do stránky ide len to, čo sa použije. Vlastné tvary sú len dva:
+  stĺpiky obtiažnosti a záložka módu. Ikony sa nekreslia ručne (Karol 31. 10.: „tie ikony sú hrozné“). Vedľa textu sú sivé, farbu má záložka módu, obtiažnosť a logo YouTube.
   Kde sa vyberá (editor, Môj part), je pri ikone vždy aj slovo.
 - **Obtiažnosť:** tri stĺpiky vo farbe stupňa so slovom. V editore je výber z tých istých
   troch značiek (`dseg`), nie rozbaľovací zoznam, aby úprava vyzerala ako pieseň.
@@ -105,8 +104,7 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
   interpret a kategória, vpravo ikony nástrojov, farebná obtiažnosť a zámok, ak pieseň vidí len skupina. Verejná
   pieseň nemá žiadnu značku, je to bežný stav. Potom riadok so zhodou a farebné tagy.
 - **18+** je plná tónerová značka s bielym textom: nie je to tag ani stav, je to upozornenie na obsah, preto sa
-  nepodobá ani na čip tagu, ani na prerušovaný stav. Detektor AI vzorov si ho mýli so „stat strip“, preto je
-  v `obrazovky.mjs` `avoid-ai-design-ignore-file: L4`.
+  nepodobá ani na čip tagu, ani na prerušovaný stav.
 - **Editor piesne:** Názov, Interpret (s „bez interpreta“), Kategória, Obtiažnosť, Nástroje, Tagy, YouTube a tri
   prepínače vedľa seba: Verejná, Obsah 18+, Na kontrolu. Pôvodný interpret, Prekladateľ a Pôvod akordov Karol
   31. 10. zrušil, v Partsheete nie sú.
@@ -132,7 +130,7 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
 
 ## Mapa main → Partsheet
 
-| Dnes v main | V Partsheete | Obrázok v `out/` |
+| Dnes v main | V Partsheete | Doska |
 |---|---|---|
 | `songs.php`: zoznam, filtre, hľadanie | Knižnica v móde Texty, Akordy alebo Noty, hľadá aj v textoch | `obr-01-kniznica`, `obr-m1-hladanie` |
 | `song.php`: zobrazenie a info | pieseň v móde a panel O piesni so všetkými poľami | `obr-02-texty`, `partsheet-app`, `obr-m2-texty`, `obr-m5-akordy`, `obr-m6-akordy-aa`, `partsheet-mobil` |
@@ -154,8 +152,8 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
 | nové | Dizajnový jazyk: farby, písmo, tvar, ikony, komponenty | `obr-00-jazyk` |
 | nové | Ukážka dátovej chyby s nedeliteľnými medzerami | `obr-12-nbsp` |
 
-Dáta pochádzajú z dumpu živej DB z 23. 6. 2026 a z Karolových piesní. XP sú prepočítané pravidlami
-z `apps/web/src/lib/server/zoznam.ts` (pieseň 50, úprava 10, anketa 250).
+Dáta pochádzajú z dumpu živej DB z 23. 6. 2026 a z Karolových piesní. Pravidlá XP sú
+v `apps/web/src/lib/zoznam.ts`.
 
 ## Čo návrhy odhalili v dátach (na migráciu v E0)
 

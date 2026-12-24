@@ -1,6 +1,5 @@
-import { DatabaseSync } from 'node:sqlite';
 import { lyricsOf, normalizeContent } from '@partsheet/engine';
-import { all, dbFile, one } from './db.ts';
+import { all, inTransaction, one } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
@@ -81,22 +80,6 @@ export function cleanEdit(form: FormData): SongEdit | string {
 }
 
 const { read: readOverlay, write: writeOverlay } = subor<Entry[]>('local-songs.json', []);
-
-/** Runs `run` on the database in one transaction, taken back when it throws. */
-function inTransaction<T>(run: (db: DatabaseSync) => T): T {
-	const db = new DatabaseSync(dbFile);
-	try {
-		db.exec('BEGIN IMMEDIATE');
-		const result = run(db);
-		db.exec('COMMIT');
-		return result;
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
-}
 
 /** Saves a song; without an id it is a new one. Returns its id. */
 export function saveSong(user: User, edit: SongEdit, id?: number): number {

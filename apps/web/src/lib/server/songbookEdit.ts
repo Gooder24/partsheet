@@ -1,5 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
-import { all, dbFile, one } from './db.ts';
+import { all, inTransaction, one } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 
@@ -112,9 +111,7 @@ export function saveSongbook(user: User, edit: SongbookEdit, id?: number): numbe
 	const { categories, songs } = encode(edit.chapters);
 	const count = new Set(edit.chapters.flatMap((c) => c.songs)).size;
 	const entries = readLocal();
-	const db = new DatabaseSync(dbFile);
-	try {
-		db.exec('BEGIN IMMEDIATE');
+	return inTransaction((db) => {
 		let entry: Entry;
 		if (id) {
 			const old = db.prepare('SELECT id, owner_id, group_id, created FROM songbooks WHERE id = ?').get(id) as { owner_id: number | null; group_id: number | null; created: string | null } | undefined;
@@ -133,23 +130,15 @@ export function saveSongbook(user: User, edit: SongbookEdit, id?: number): numbe
 		Object.assign(entry, { name: edit.name, description: edit.description, is_public: 1, modified_date: at, categories, songs });
 		delete entry.removed;
 		writeLocal(entries);
-		db.exec('COMMIT');
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
-	return id;
+		return id;
+	});
 }
 
 /** Takes a songbook off the site; its row stays in data/local-songbooks.json with is_public 0. */
 export function removeSongbook(user: User, id: number) {
 	const at = now();
 	const entries = readLocal();
-	const db = new DatabaseSync(dbFile);
-	try {
-		db.exec('BEGIN IMMEDIATE');
+	inTransaction((db) => {
 		const old = db.prepare('SELECT * FROM songbooks WHERE id = ?').get(id) as { name: string; description: string; owner_id: number | null; group_id: number | null;
 			created: string | null; modified: string | null; categories: string; songs: string } | undefined;
 		if (!old) throw new Error(`no songbook ${id}`);
@@ -159,11 +148,5 @@ export function removeSongbook(user: User, id: number) {
 			create_date: old.created ?? at, modified_date: old.modified ?? at, categories: old.categories, songs: old.songs }));
 		Object.assign(entry, { is_public: 0, removed: `odstránené v Partsheete: ${user.username}, ${at}` });
 		writeLocal(entries);
-		db.exec('COMMIT');
-	} catch (e) {
-		if (db.isTransaction) db.exec('ROLLBACK');
-		throw e;
-	} finally {
-		db.close();
-	}
+	});
 }
