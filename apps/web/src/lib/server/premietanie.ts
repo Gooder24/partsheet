@@ -5,6 +5,7 @@ import { all, dbFile, one } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import { transposeContent } from '@partsheet/engine';
+import { BELONGS } from './manager.ts';
 import { programy } from './programStore.ts';
 import { songbookKeys } from './songbookKeys.ts';
 import { keyOf, stepsTo } from '#lib/key.ts';
@@ -482,7 +483,7 @@ export function backgroundFile(code: string, file: string): { path: string; type
 
 /** What a program can be loaded from: the Masses and worship of these days by their day, then the songbooks, newest first. */
 export function songbooksToLoad(): { id: number; name: string; kedy?: string }[] {
-	const l = all<{ id: number; name: string }>('SELECT id, name FROM songbooks WHERE public = 1 ORDER BY modified DESC'), p = programy();
+	const l = all<{ id: number; name: string }>(`SELECT b.id, b.name FROM songbooks b WHERE b.public = 1 AND ${BELONGS} ORDER BY b.modified DESC`), p = programy();
 	const dnes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bratislava' });
 	const vzdialeny = (d: string) => Math.abs(Date.parse(d.slice(0, 10)) - Date.parse(dnes));
 	return [

@@ -6,6 +6,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { datum, FARBY } from '#lib/program/den.ts';
 	import { PRENOSNY } from '#lib/spolocenstva.ts';
+	import { wholeRow } from '#lib/wholeRow.ts';
 	import { TYPY } from '#lib/program/typy.ts';
 	import Lock from '~icons/iconoven/lock';
 	import { page } from '$app/state';
@@ -34,7 +35,7 @@
 			<section>
 				{#if data.programy.length}
 				<h3 class="sec">Omše a chvály <small>najbližšie hore</small></h3>
-				<table class="tbl books programy">
+				<table class="tbl books programy" use:wholeRow>
 					<thead><tr><th>Program</th><th>Deň</th><th class="wide">Čo v ňom je</th></tr></thead>
 					<tbody>
 						{#each programy as p (p.id)}
@@ -50,7 +51,7 @@
 				{/if}
 				<h3 class="sec">Spevníky <small>naposledy menené hore</small></h3>
 				{#if data.books.length}
-				<table class="tbl books">
+				<table class="tbl books" use:wholeRow>
 					<thead><tr><th>Spevník</th><th class="r">Piesní</th><th class="r wide">Kapitol</th><th></th><th class="wide">Spravuje</th><th class="r wide">Zmenený</th></tr></thead>
 					<tbody>
 						{#each data.books as b (b.id)}

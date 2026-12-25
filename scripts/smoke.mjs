@@ -1,6 +1,7 @@
 // PARTSHEET_DB=<db> node scripts/smoke.mjs
 // Starts the built app (apps/web/build, from `pnpm build`) on that database and checks that every mode serves.
 // CI runs it on the sample database (scripts/sample-db.mjs); the checks below name songs from that dump.
+// VITE_WEB says which site the build is, as for the build itself.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -31,14 +32,17 @@ const page = async (p, status = 200) => {
   return r.text();
 };
 
+// parodie.dvoriste.xyz: chords, notes and songbooks are for someone signed in (hooks.server.ts)
+const texty = process.env.VITE_WEB === 'parodie';
+const first = texty ? '/lyrics' : '/chords';
 const checks = {
-  '/ opens Akordy the first time': async () => {
+  [`/ opens ${first} the first time`]: async () => {
     const r = await get('/');
     assert.equal(r.status, 307);
-    assert.equal(r.headers.get('location'), '/chords');
+    assert.equal(r.headers.get('location'), first);
   },
-  'Akordy lists the songs': async () => {
-    const html = await page('/chords');
+  'the library lists the songs': async () => {
+    const html = await page(first);
     assert.match(html, /Ruty šuty/);
     assert.match(html, /Bez účtu/);
   },
@@ -47,14 +51,26 @@ const checks = {
     assert.match(html, /Ruty šuty/);
     assert.doesNotMatch(html, /Bez účtu/);
   },
-  'Noty serves': () => page('/notes'),
-  'a song page shows the song': async () => assert.match(await page('/chords/song/84'), /Ruty šuty/),
-  'a missing song is a 404': () => page('/chords/song/999', 404),
-  'Spevníky lists the songbooks': async () => assert.match(await page('/manager'), /Tábor 2026/),
-  'Zoznam opens for a visitor, also with filters and before its first sync': async () => {
-    assert.match(await page('/zoznam'), /Prihlás sa/);
-    assert.match(await page('/zoznam?q=nic&stav=plan&playlist=oba&strana=9'), /aria-current/);
-  },
+  'a song page shows the song': async () => assert.match(await page(`${first}/song/84`), /Ruty šuty/),
+  'a missing song is a 404': () => page(`${first}/song/999`, 404),
+  ...(texty ? {
+    'a visitor is sent from Akordy, Noty and Spevníky to Texty': async () => {
+      for (const [from, to] of [['/chords', '/lyrics'], ['/notes', '/lyrics'], ['/manager', '/lyrics'], ['/chords/song/84', '/lyrics/song/84']]) {
+        const r = await get(from);
+        assert.equal(r.status, 302, from);
+        assert.equal(r.headers.get('location'), to);
+      }
+    },
+  } : {
+    'Noty serves': () => page('/notes'),
+    'Spevníky lists the songbooks': async () => assert.match(await page('/manager'), /Tábor 2026/),
+  }),
+  ...(process.env.VITE_WEB === 'general' ? {} : {
+    'Zoznam opens for a visitor, also with filters and before its first sync': async () => {
+      assert.match(await page('/zoznam'), /Prihlás sa/);
+      assert.match(await page('/zoznam?q=nic&stav=plan&playlist=oba&strana=9'), /aria-current/);
+    },
+  }),
   'plain http behind the proxy is sent to https': async () => {
     const r = await get('/chords', { 'x-forwarded-proto': 'http' });
     assert.equal(r.status, 301);

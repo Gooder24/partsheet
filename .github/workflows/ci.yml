@@ -39,6 +39,8 @@ jobs:
         run: pnpm build
       - name: Smoke test of the built server
         run: pnpm smoke
+      - name: The other two sites built from this code
+        run: for VITE_WEB in general parodie; do export VITE_WEB; pnpm build; pnpm smoke; done
 
   # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz. The specs that
   # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). Those run two at a
@@ -74,7 +76,7 @@ jobs:
         if: matrix.part == 'features'
         run: |
           export AGAIN=$(mktemp)
-          printf '%s\n' import kniznica kontrola mazanie premietanie program spolocenstva zoznam |
+          printf '%s\n' import kniznica kontrola mazanie premietanie program riadky spolocenstva zoznam |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}
           if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
 

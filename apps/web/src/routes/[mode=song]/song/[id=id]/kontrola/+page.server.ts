@@ -1,7 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
 import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
-import { checked, nextAfter, queue, waiting } from '#lib/server/kontrola.ts';
+import { checked, nextAfter, queueOf } from '#lib/server/kontrola.ts';
+import { unchecked, waiting } from '#lib/kontrola.ts';
 import { song } from '#lib/server/songs.ts';
 import { sourcesOf } from '#lib/server/songSources.ts';
 import { ytId } from '#lib/zoznam.ts';
@@ -17,19 +18,20 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const s = song(params.id, locals.user);
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	// not kept in the phone, as the song page (service-worker/index.ts)
-	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
+	if (!s.public || s.dark) setHeaders({ 'x-partsheet-private': '1' });
 	const user = allowed(locals, url, s.id);
-	const order = queue(user);
+	const order = queueOf(user, s.id);
 	return {
 		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id), video: ytId(s.youtube), youtube: s.youtube,
-		waiting: waiting(s), at: order.indexOf(s.id) + 1, of: order.length,
+		// review: also a song „bez kontroly“ whose words the import was sure of, which Zoznam and the song's page send here
+		waiting: waiting(s), review: unchecked(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
 			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
 };
 
 export const actions: Actions = {
-	// „Uložiť“ stays on the song; „Overené – ďalšia“ (overene) drops the tag and goes on to the next song in the queue;
+	// „Uložiť“ stays on the song; „Overené – ďalšia“ (overene) marks the song checked and goes on to the next one in its queue;
 	// „Vymazať pieseň“ (vymazat) deletes a song made in Partsheet and goes on to the next one too
 	default: async ({ params, locals, url, request }) => {
 		if (!song(params.id, locals.user)) error(404, 'Takú pieseň nemáme.');

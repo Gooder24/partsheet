@@ -36,7 +36,7 @@
 			<span class="kde">{x.nazov}</span>
 			<div class="co">
 				<div class="tit">
-					{#if x.druh === 'piesen'}<a href="/lyrics/song/{x.id}?spevnik={program.id}"><b>{x.t}</b></a>{:else}<b>{x.t}</b>{/if}{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk">na kontrolu</span>{/if}
+					{#if x.druh === 'piesen'}<a href="/lyrics/song/{x.id}?spevnik={program.id}"><b>{x.t}</b></a>{:else}<b>{x.t}</b>{/if}{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk bez">bez kontroly</span>{/if}
 				</div>
 				{#if x.modlitba}<Modlitba id={x.modlitba} />{/if}
 			</div>

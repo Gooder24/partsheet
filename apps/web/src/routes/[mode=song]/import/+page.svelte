@@ -99,7 +99,7 @@
 				<textarea name="text" required spellcheck="false" wrap="off" rows="18" placeholder={'# Názov\nInterpret\nTagy: radostná, chvály\nC        G\nText piesne…\n---\n# Ďalšia pieseň'} defaultValue={text}></textarea>
 			</label>
 			<p class="help">Viac piesní oddeľ riadkom <code>---</code> alebo ich vlož za sebou s názvom na začiatku. Akordy môžu byť nad textom aj v ňom, napríklad <code>[C]slovo</code>.
-				Pod názvom môže byť <code>Tagy:</code> (len tie, ktoré Partsheet má), <code>Interpret:</code>, <code>YouTube:</code> s odkazom
+				Pod názvom môže byť <code>Tagy:</code> (len tie, ktoré {SITE.nazov} má), <code>Interpret:</code>, <code>YouTube:</code> s odkazom
 				a noty v zápise ABC od riadku <code>X:</code> po prázdny riadok; noty sa uložia, len keď sedia všetky takty.
 				Pieseň, ktorá v spevníku je bez akordov, dostane akordy z importu.</p>
 		{:else if mode === 'photo'}
@@ -152,7 +152,7 @@
 		</section>
 	{/if}
 	{#if mode === 'link'}
-		<section class="sites" aria-label="Odkiaľ vie Partsheet prečítať pieseň">
+		<section class="sites" aria-label="Odkiaľ vie {SITE.nazov} prečítať pieseň">
 			<h3>Overené stránky a čo z piesne prečítajú</h3>
 			<ul>{#each SITES as s (s.id)}{@render site(s, about(s))}{/each}</ul>
 			<p class="help">Overené {checked} na skutočných piesňach. Odkaz musí viesť na jednu pieseň. Inú stránku môžeš skúsiť, výsledok si potom skontroluj.</p>

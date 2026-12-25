@@ -8,7 +8,7 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 // anyone may look, filter and play; what changes the catalogue is for someone signed in
 export const load: PageServerLoad = ({ locals, url, setHeaders }) => {
-	if (!SITE.duchovne) redirect(307, '/');
+	if (!SITE.zoznam) redirect(307, '/');
 	// the page differs with who is signed in and changes under many hands
 	setHeaders({ 'cache-control': 'private, no-store' });
 	const f = filterZ(url.searchParams, locals.user);

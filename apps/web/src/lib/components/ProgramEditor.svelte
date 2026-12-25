@@ -324,7 +324,7 @@
 						onclick={(e) => { if (!(e.target as HTMLElement).closest('.vyberac, button')) { riadok = x.miesto; if (vyber && vyber.miesto !== x.miesto) vyber = null; } }} onkeydown={(e) => klavesRiadka(e, x)}>
 						<span class="kde">{x.nazov}</span>
 						<div class="co">
-							<div class="tit"><b>{x.t}</b>{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk">na kontrolu</span>{/if}</div>
+							<div class="tit"><b>{x.t}</b>{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk bez">bez kontroly</span>{/if}</div>
 							{#if x.preco.length}<div class="preco">{x.preco.join(' · ')}</div>{/if}
 							{#if x.varovanie}<div class="var">{x.varovanie}</div>{/if}
 							{#if x.modlitba}<Modlitba id={x.modlitba} />{/if}

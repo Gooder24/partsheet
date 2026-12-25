@@ -27,7 +27,7 @@ try {
 	await guest.keyboard.press('5');
 	await guest.waitForURL('**/zoznam');
 	ok((await nazvy(guest)).length === 50, `na strane je ${(await nazvy(guest)).length} piesní`);
-	ok(await guest.getByRole('link', { name: 'Zahrať: Ruty šuty' }).getAttribute('href').then((h) => h?.startsWith('/chords/song/84')), 'Zahrať nevedie na pieseň');
+	ok(await guest.getByRole('link', { name: 'Zahrať: Ruty šuty' }).getAttribute('href').then((h) => /^\/(chords|lyrics)\/song\/84/.test(h ?? '')), 'Zahrať nevedie na pieseň');
 	ok(!(await guest.locator('aside form').count()), 'hosť má v detaile formulár');
 	ok(await guest.locator('aside').getByRole('link', { name: 'Prihlás sa' }).count(), 'hosť nemá odkaz na prihlásenie');
 	await guest.getByRole('link', { name: /^Sporný typ/ }).click();

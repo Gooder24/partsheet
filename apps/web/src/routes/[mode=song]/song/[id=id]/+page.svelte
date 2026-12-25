@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
-	import { isChordLine, transposeContent } from '@partsheet/engine';
+	import { isChordLine, isRoleLine, transposeContent } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import Tag from '#lib/components/Tag.svelte';
@@ -17,6 +17,7 @@
 	import { offline } from '#lib/offline.svelte.ts';
 	import { neighbours, recalledList, rememberList, type SongList } from '#lib/songList.ts';
 	import { swipe, type SwipeTo } from '#lib/swipe.ts';
+	import { waiting } from '#lib/kontrola.ts';
 	import { wide } from '#lib/wide.ts';
 	import { canKeepAwake, keepAwake } from '#lib/wakeLock.ts';
 	import Eye from '~icons/iconoven/eye';
@@ -78,6 +79,31 @@
 				list = { ...list, songs: list.songs.map((x) => (x.id === id ? { ...x, key: saved } : x)) };
 				rememberList(list);
 			} else if (s.id === id) saveError = result.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : 'Tóninu sa nepodarilo uložiť, skús znova.';
+		};
+	};
+	// ticked: nobody has to look at the song any more
+	const checked = $derived(!s.needsReview && !waiting(s));
+	// off until the page's script runs: a tick before that would not be saved
+	let checking = $state(true);
+	onMount(() => (checking = false));
+	let checkError = $derived.by(() => (void id, ''));
+	const check: Parameters<typeof enhance>[1] = ({ formElement }) => {
+		checking = true;
+		checkError = '';
+		return async ({ result, update }) => {
+			// the page loads again either way, so the box shows what the database has; ?text keeps it on this page,
+			// not on Kontrola s videom, which a song with unsure words opens by itself
+			const here = new URL(location.href);
+			if (result.type === 'success' && !here.searchParams.has('text')) {
+				here.searchParams.set('text', '');
+				await goto(here, { replace: true, reset: false, refreshAll: true });
+			} else await update({ reset: false });
+			checking = false;
+			if (result.type === 'success') return;
+			// the box was ticked by hand; the song did not change, so put it back
+			const box = formElement.querySelector('input');
+			if (box) box.checked = checked;
+			checkError = result.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : 'Kontrolu sa nepodarilo uložiť, skús znova.';
 		};
 	};
 	const href = (id: number) => `/${params.mode}/song/${id}`;
@@ -166,10 +192,23 @@
 			<span class="holes"></span>
 			<h1>{s.title}</h1>
 			<p class="by">{s.artist ?? 'bez interpreta'}{#if s.category}<span class="cat">, {s.category}</span>{/if}</p>
+			{#if s.needsReview || s.original || s.originalTitle || s.dark}
+				<div class="dv">
+					{#if s.needsReview}<span class="mk bez">bez kontroly</span>{/if}
+					{#if s.dark}<span class="mk">Dark</span>{/if}
+					{#if s.originalTitle}<span class="org">Originál: <b>{s.originalTitle}</b>{#if s.originalArtist}{` – ${s.originalArtist}`}{/if}</span>{/if}
+					{#if s.original}<a class="btn sm orig" href={s.original} target="_blank" rel="noopener">Pozrieť originál</a>{/if}
+				</div>
+			{/if}
+			{#if chords && s.chordChecks?.length}
+				<details class="checks">
+					<summary>Akordy dal import z originálu, miest na kontrolu: {s.chordChecks.length}</summary>
+					<ul>{#each s.chordChecks as c}<li>{c}</li>{/each}</ul>
+				</details>
+			{/if}
 			<div class="meta">
 				<Difficulty level={s.difficulty} label />
 				{#if s.nsfw}<span class="nsfw">18+</span>{/if}
-				{#if s.needsReview}<span class="mk">na kontrolu</span>{/if}
 				{#if !s.public}<span class="mk">súkromná</span>{/if}
 				{#if chords && s.capo}<span>capo {s.capo}</span>{/if}
 				<span class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</span>
@@ -193,6 +232,13 @@
 					</div>
 				{/if}
 				<AutoScroll song={s.id} />
+				{#if data.editable && s.public}
+					<!-- whoever may edit the song ticks it checked here, without the editor -->
+					<form class="checked" method="POST" action="?/kontrola&text" use:enhance={check}>
+						<label><input type="checkbox" name="checked" {checked} disabled={checking} onchange={(e) => e.currentTarget.form?.requestSubmit()} /> Skontrolovaná</label>
+						{#if checkError}<p class="err" role="alert">{checkError}</p>{/if}
+					</form>
+				{/if}
 				{#if data.editable}<a class="btn edit" href="/chords/song/{s.id}/upravit">Upraviť</a>{/if}
 				{#if data.signedIn && params.mode === 'lyrics'}<a class="btn slajdy" href="/lyrics/song/{s.id}/slajdy">Slajdy</a>{/if}
 				<button class="btn sq aa" onclick={() => (panel = !panel)} aria-expanded={panel} aria-controls="zobrazenie" title="Zobrazenie">Aa</button>
@@ -243,10 +289,10 @@
 			{/if}
 			{#if chords}
 				<div class="fitbox" bind:clientWidth={boxWidth}>
-					<pre style="font-size:{chordPx}px">{#each sheetLines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+					<pre style="font-size:{chordPx}px">{#each sheetLines as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, sheetLines[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 				</div>
 			{:else if params.mode === 'lyrics'}
-				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{l}{/each}</p>{/each}</div>
+				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{#if isRoleLine(l, i ? 'x' : '')}<strong class="role">{l}</strong>{:else}{l}{/if}{/each}</p>{/each}</div>
 			{:else if data.notes}
 				<NotesView notes={data.notes} myPart={data.myPart} editHref={data.editable ? `/notes/song/${s.id}/noty` : null} />
 			{:else}
@@ -280,7 +326,7 @@
 			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
 			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}
 			<div><dt>Otvorená</dt><dd class="seen"><Eye width="17" height="17" aria-hidden="true" /><b class="num">{s.views}</b> krát</dd></div>
-			<div><dt>Viditeľnosť</dt><dd>{s.public ? (s.needsReview ? 'na kontrolu, vidí ju každý' : 'pre všetkých') : 'súkromná, vidí ju len ten, kto ju pridal, a správca'}</dd></div>
+			<div><dt>Viditeľnosť</dt><dd>{!s.public ? 'súkromná, vidí ju len ten, kto ju pridal, a správca' : s.dark ? 'Dark, len pre prihlásených' : s.needsReview ? 'bez kontroly, vidí ju každý' : 'pre všetkých'}</dd></div>
 		</dl>
 		{#if s.youtube}<a class="btn wide" href={s.youtube} target="_blank" rel="noopener noreferrer"><YouTube width="18" height="18" aria-hidden="true" class="yt" />Pozrieť na YouTube</a>{/if}
 		{#if s.youtube && data.editable}<a class="btn wide" href="/{params.mode}/song/{s.id}/kontrola">Kontrola s videom</a>{/if}

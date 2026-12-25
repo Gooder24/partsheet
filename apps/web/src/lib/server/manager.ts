@@ -1,5 +1,6 @@
 import { all, one } from './db.ts';
 import { decorateIds, type Viewer } from './songs.ts';
+import { FIRST_NEW } from './songbookEdit.ts';
 import { songbookKeys } from './songbookKeys.ts';
 import { sheetsOf } from '#lib/spevnik.ts';
 import { unique } from '#lib/songList.ts';
@@ -8,12 +9,16 @@ export type Person = { username: string; name: string };
 export type FeedRow = { who: Person; what: string; sub: string | null; time: string };
 export type FeedDay = { day: string; rows: FeedRow[] };
 
+// the songs of a songbook `b` this site has, each once: the old count includes songs of other categories and repeats
+const HERE = "(SELECT count(*) FROM songs s WHERE s.public = 1 AND ',' || b.songs || ',' LIKE '%-' || s.id || ',%')";
+/** Whether a songbook `b` belongs to this site. The ones from spevnik.mustangy.sk hold the songs of every site, so each
+ *  is listed only where at least a tenth of its songs are; one made here always is. */
+export const BELONGS = `(b.id >= ${FIRST_NEW} OR (${HERE} > 0 AND ${HERE} * 10 >= length(b.songs) - length(replace(b.songs, '-', ''))))`;
+
 export function songbooks() {
 	return all<{ id: number; name: string; description: string; song_count: number; categories: string; public: number; modified: string; username: string | null; owner: string | null }>(
-		`SELECT b.id, b.name, b.description, b.categories,
-		   -- the songs this site has, each once: the old count includes songs of other categories and repeats
-		   (SELECT count(*) FROM songs s WHERE s.public = 1 AND ',' || b.songs || ',' LIKE '%-' || s.id || ',%') AS song_count, b.public, b.modified, u.username, u.name AS owner
-		 FROM songbooks b LEFT JOIN users u ON u.id = b.owner_id ORDER BY b.modified DESC`
+		`SELECT b.id, b.name, b.description, b.categories, ${HERE} AS song_count, b.public, b.modified, u.username, u.name AS owner
+		 FROM songbooks b LEFT JOIN users u ON u.id = b.owner_id WHERE ${BELONGS} ORDER BY b.modified DESC`
 	).map((b) => ({ ...b, chapters: b.categories.split(',').filter((c) => c.trim()).length, owner: b.username ? { username: b.username, name: firstName(b.owner) } : null }));
 }
 

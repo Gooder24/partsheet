@@ -155,7 +155,7 @@
 
 	<section class="chapters" aria-label="Piesne spevníka">
 		<p class="f"><span>Piesne <small class="num">{count} {n(count)}</small></span></p>
-		{#if hidden}<p class="help">Piesne z iných kategórií starej stránky ({hidden}) v spevníku ostanú, Partsheet ich len neukazuje.</p>{/if}
+		{#if hidden}<p class="help">Piesne z iných kategórií starej stránky ({hidden}) v spevníku ostanú, tu sa len neukazujú.</p>{/if}
 		{#each chapters as c, ci (c.key)}
 			<div class="chapter">
 				<div class="ch-head">
@@ -180,7 +180,7 @@
 						{/each}
 					</ol>
 				{:else}
-					<p class="empty">{c.hidden ? `Len piesne z iných kategórií (${c.hidden}), Partsheet ich neukazuje.` : 'Zatiaľ bez piesní. Nájdi ich v poli Pridať pieseň.'}</p>
+					<p class="empty">{c.hidden ? `Len piesne z iných kategórií (${c.hidden}), tu sa neukazujú.` : 'Zatiaľ bez piesní. Nájdi ich v poli Pridať pieseň.'}</p>
 				{/if}
 			</div>
 		{/each}

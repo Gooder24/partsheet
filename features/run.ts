@@ -36,7 +36,8 @@ const d = new DatabaseSync(db);
 d.exec("BEGIN");
 d.exec("INSERT OR IGNORE INTO categories (id, name) VALUES (8, 'Duchovné'), (9, 'Ľudovky')");
 d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('tester', 'Tester', '', '2026-12-07'), ('druhy', 'Druhý človek', '', '2026-12-17')");
-// kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video)
+// kontrola.spec.ts: two of tester's songs wait for a check against their recording (words taken down from a video); a third
+// is „bez kontroly“ too, but the import was sure of its words
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
 	const tag = Number(d.prepare("INSERT INTO tags (name) VALUES ('overiť s nahrávkou')").run().lastInsertRowid);
@@ -47,6 +48,9 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		d.prepare('INSERT INTO song_tags (song_id, tag_id) VALUES (?, ?)').run(id, tag);
 		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Miro Jaroš', `1. Prvý riadok piesne ${title}`);
 	}
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, original_title, original_artist, original_url, chord_checks, created, modified, content, views)
+		VALUES (990003, 'Zebra', 'Miro Jaroš', ?, 1, 1, 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'Kôň', 'Iný spevák', 'https://supermusic.cz/kon', '["2. riadok: C alebo Am"]', '2026-12-14', '2026-12-14', 'Zbor: spolu\nC\nIstý riadok piesne Zebra', 0)`).run(tester);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990003, 'Zebra', 'Miro Jaroš', 'Istý riadok piesne Zebra');
 }
 // mazanie.spec.ts: tester's song made in Partsheet, to be deleted
 {
@@ -70,6 +74,9 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	}
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
 		VALUES (9901, 'Omša na skúšku', '', ?, 1, '2026-12-15', '2026-12-15', '1-Omša', '1-990020,1-990021,', 2)`).run(tester);
+	// riadky.spec.ts: a songbook of the old site with none of its songs here
+	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
+		VALUES (77, 'Cudzí spevník', '', ?, 1, '2026-12-15', '2026-12-15', '1-', '1-55501,1-55502,', 2)`).run(tester);
 }
 // program.spec.ts: songs for every place of a Mass and of an evening of worship, each sorted by a person, and one saved
 // programme for offline.spec.ts, an evening three days from now with a hymn and prayers

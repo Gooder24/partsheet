@@ -37,12 +37,17 @@ CREATE TABLE songs (
   owner_id INTEGER,
   public INTEGER NOT NULL DEFAULT 1,
   nsfw INTEGER NOT NULL DEFAULT 0,
-  needs_review INTEGER NOT NULL DEFAULT 0,       -- "na kontrolu": not finished yet
+  needs_review INTEGER NOT NULL DEFAULT 0,       -- "bez kontroly": nobody has checked it yet
   difficulty TEXT CHECK (difficulty IN ('easy', 'normal', 'hard')),
   youtube TEXT,
   views INTEGER NOT NULL DEFAULT 0,
   created TEXT NOT NULL,
   modified TEXT NOT NULL,
+  original_url TEXT,                             -- a parody: the page of its original, whose name and artist follow
+  original_title TEXT,
+  original_artist TEXT,
+  dark INTEGER NOT NULL DEFAULT 0,               -- only for someone signed in
+  chord_checks TEXT,                             -- JSON list of lines whose chords the import took from the original and is not sure of
   content TEXT NOT NULL                          -- chords over lyrics; the words alone are lyricsOf(content), worked out when read
 );
 CREATE TABLE song_tags (song_id INTEGER NOT NULL REFERENCES songs(id), tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY (song_id, tag_id));

@@ -27,13 +27,12 @@ it('level n needs 25 × n² XP', () => {
 });
 
 describe('the step a row offers', () => {
-	const web = { import: true, modNavstevnika: 'lyrics' };
+	const web = { modNavstevnika: 'lyrics' };
 	const r = { key: 'sp:a:1', stav: 'none' as const, yt: 'jqXM6yYy2T0', piesen: null };
 	it('adds a missing song with its recording filled in, a visitor signs in first', () => {
 		expect(akcia(r, true, web)?.href).toBe('/chords/import?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DjqXM6yYy2T0&zoznam=sp%3Aa%3A1');
 		expect(akcia(r, false, web)?.href).toMatch(/^\/prihlasenie\?spat=%2Fchords%2Fimport/);
 		expect(akcia({ ...r, yt: null }, true, web)).toMatchObject({ href: '/chords/import?zoznam=sp%3Aa%3A1', text: 'Pridať ručne' });
-		expect(akcia(r, true, { ...web, import: false })?.href).toBe('/chords/nova?zoznam=sp%3Aa%3A1');
 	});
 	it('plays a finished one, checks one that waits only for who may finish it', () => {
 		const p = { id: 7, upravi: false, video: true };

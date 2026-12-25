@@ -76,7 +76,7 @@ try {
 
 	// the sites a link may lead to: every one with its icon, a link and what it gives
 	await p.getByRole('tab', { name: 'Odkaz' }).click();
-	const sites = p.getByRole('region', { name: 'Odkiaľ vie Partsheet prečítať pieseň' });
+	const sites = p.getByRole('region', { name: /^Odkiaľ vie .+ prečítať pieseň$/ });
 	const worship = sites.getByRole('listitem').filter({ has: p.getByRole('link', { name: 'Worship Leader' }) });
 	ok((await worship.innerText()).includes('názov, interpret, akordy, refrén, capo, video'), 'pri Worship Leader nie je, čo z piesne prečíta');
 	ok(await sites.getByRole('link').count() === 9, 'zoznam stránok nemá deväť odkazov');
@@ -96,7 +96,7 @@ try {
 	await p.goto(`${base}/chords`);
 	await p.getByRole('link', { name: /Pod Tvojím krídlom/ }).first().click();
 	await p.waitForURL('**/song/**');
-	await p.getByText('na kontrolu, vidí ju každý').waitFor();
+	await p.getByText('bez kontroly, vidí ju každý').waitFor();
 	const sheet = await p.locator('article.sheet').innerText();
 	ok(/Em\s+C\s*\n\s*Pod Tvojím krídlom skrytý/.test(sheet), `akordy nie sú nad textom:\n${sheet.slice(0, 300)}`);
 	await p.screenshot({ path: path.join(out, 'import-piesen.png') });
@@ -108,7 +108,7 @@ try {
 	await p.getByRole('button', { name: 'Importovať' }).click();
 	await p.getByText('Hotovo, uložené piesne: 1.').waitFor({ timeout: 30_000 });
 	await p.getByText('Uložená na kontrolu: Dlho som blúdil – Kapucíni & Stanley').waitFor();
-	await p.getByText('tagy, ktoré Partsheet nemá, vynechané: vymyslený tag').waitFor();
+	await p.getByText(/tagy, ktoré \S+ nemá, vynechané: vymyslený tag/).waitFor();
 	await p.screenshot({ path: path.join(out, 'import-z-fotky.png'), fullPage: true });
 	await p.getByRole('link', { name: 'Dlho som blúdil' }).click();
 	await p.waitForURL('**/song/**');

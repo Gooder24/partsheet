@@ -1,39 +1,44 @@
-// Checking a song's words against its recording, side by side: songs tagged „overiť s nahrávkou“ (words taken down
-// from a recording, not from a published text) and songs „na kontrolu“ (public, not finished yet), each with a YouTube
-// video, the ones the user may edit, in title order.
-// /kontrola opens the first; „Overené – ďalšia“ on /[mode]/song/[id]/kontrola drops the tag and opens the next. Whoever
-// may edit such a song gets the check right away when opening the song (its page sends there, ?text shows the page).
-// Only this file says what „waiting for a check“ is: the Dvorište branch counts its songs „bez kontroly“ instead.
+// Checking a song's words against its recording, side by side. /kontrola opens the first song whose words the import was
+// not sure of (lib/kontrola.ts), then offers the others „bez kontroly“; both only with a YouTube video, the ones the user
+// may edit, in title order. „Overené – ďalšia“ on /[mode]/song/[id]/kontrola marks the song checked and opens the next one
+// of the same queue. Whoever may edit a song with unsure words gets the check right away when opening it (its page sends
+// there, ?text shows the page).
 import { all } from './db.ts';
 import type { User } from './auth.ts';
 import type { SongEdit } from './edit.ts';
+import { DOUBT, TAG, UNSURE } from '#lib/kontrola.ts';
 
-export const TAG = 'overiť s nahrávkou';
+/** The edit that marks a song checked: no longer „bez kontroly“, nor tagged unsure. */
+export const checked = (edit: SongEdit): SongEdit => ({ ...edit, needsReview: false, tags: edit.tags.filter((t) => t !== TAG && !UNSURE.includes(t)) });
 
-/** Whether a song waits for a check against its recording. */
-export const waiting = (s: { tags: { name: string }[]; public: boolean; needsReview: boolean }) =>
-	s.tags.some((t) => t.name === TAG) || (s.public && s.needsReview);
+const tagged = (n: number) => `EXISTS (SELECT 1 FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = s.id AND t.name IN (${Array(n).fill('?').join(', ')}))`;
+// the same as waiting() in lib/kontrola.ts
+const WAITING = `(${tagged(1)} OR (s.public = 1 AND s.needs_review = 1 AND (instr(s.content, ?) > 0 OR ${tagged(UNSURE.length)})))`;
 
-/** The edit that marks a song checked: no tag, no longer „na kontrolu“. */
-export const checked = (edit: SongEdit): SongEdit => ({ ...edit, needsReview: false, tags: edit.tags.filter((t) => t !== TAG) });
-
-/** Ids of the songs waiting for a check by this user, in title order. */
-export function queue(user: User): number[] {
+function ids(user: User, where: string): number[] {
 	return all<{ id: number; title: string }>(
-		`SELECT s.id, s.title FROM songs s
-		 WHERE (EXISTS (SELECT 1 FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = s.id AND t.name = ?)
-		        OR (s.public = 1 AND s.needs_review = 1))
-		   AND s.youtube IS NOT NULL AND s.youtube != '' AND (s.owner_id = ? OR ?)`,
-		TAG, user.id, user.admin ? 1 : 0
+		`SELECT s.id, s.title FROM songs s WHERE ${where} AND s.youtube IS NOT NULL AND s.youtube != '' AND (s.owner_id = ? OR ?)`,
+		TAG, DOUBT, ...UNSURE, user.id, user.admin ? 1 : 0
 	)
 		.sort((a, b) => a.title.localeCompare(b.title, 'sk') || a.id - b.id)
 		.map((r) => r.id);
 }
+/** Ids of the songs whose words this user has to compare with the recording. */
+export const queue = (user: User) => ids(user, WAITING);
+/** Ids of the other songs „bez kontroly“, whose words the import was sure of. */
+export const others = (user: User) => ids(user, `NOT ${WAITING} AND s.public = 1 AND s.needs_review = 1`);
+/** The queue a song is in; the first one for a song that is in none. */
+export function queueOf(user: User, id: number): number[] {
+	const first = queue(user);
+	if (first.includes(id)) return first;
+	const rest = others(user);
+	return rest.includes(id) ? rest : first;
+}
 
-/** The song after this one in the queue (the queue's first when it is not in it), or null when nothing else is left.
- * Asked before a save that may drop the tag, so the song still has its place. */
+/** The song after this one in its queue (the queue's first when it is not in it), or null when nothing else is left.
+ * Asked before a save that may take it out of the queue, so the song still has its place. */
 export function nextAfter(user: User, id: number): number | null {
-	const order = queue(user);
+	const order = queueOf(user, id);
 	const rest = order.filter((x) => x !== id);
 	if (!rest.length) return null;
 	const at = order.indexOf(id);

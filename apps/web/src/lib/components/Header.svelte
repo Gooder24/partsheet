@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
+	import { FIRST, modeOf, isSongMode, type Mode } from '#lib/modes.ts';
 	import ModeTab from './ModeTab.svelte';
 	import Search from '~icons/iconoven/search';
 	import { SITE } from '#lib/web.ts';
@@ -9,8 +9,8 @@
 	// list: a page whose main thing is a list (library, Spevníky). On a phone its search field is a card under
 	// the coloured line; elsewhere (a song, Nastavenia) the field waits behind the magnifier so the page keeps its height.
 	let { mode, q = '', list = false }: { mode: Mode; q?: string; list?: boolean } = $props();
-	// the manager has no library of its own; a search from there lands in Akordy. Zoznam searches its catalogue.
-	const target = $derived(isSongMode(mode) || mode === 'zoznam' ? mode : 'chords');
+	// the manager has no library of its own; a search from there lands in Akordy (Texty where a visitor reads only those). Zoznam searches its catalogue.
+	const target = $derived(isSongMode(mode) || mode === 'zoznam' ? mode : FIRST);
 	let input: HTMLInputElement;
 	let open = $state(false);
 	// a tap before the page runs would do nothing; disabled until then, so it waits instead
@@ -51,7 +51,7 @@
 		<button type="button" class="zrusit" onclick={() => (open = false)}>Zrušiť</button>
 	{/if}
 	<div class="who">
-		{#if SITE.duchovne}<span>Zbor Mustangy</span>{/if}
+		{#if SITE.kto}<span>{SITE.kto}</span>{/if}
 		{#if page.data.user}<a class="me" href="/nastavenia?od={mode}">{page.data.user.name}</a>
 		{:else}<a class="lnk" href="/prihlasenie?spat={encodeURIComponent(page.url.pathname + page.url.search)}">Prihlásiť</a>{/if}
 	</div>

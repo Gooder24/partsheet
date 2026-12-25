@@ -49,11 +49,8 @@ export type Riadok = {
 	piesen: { id: number; upravi: boolean; video: boolean } | null;
 };
 
-// `dark` is only in Dvorište's songbook: such a song is for someone signed in
-let maDark: boolean | null = null;
 function songy(): Map<number, Song> {
-	maDark ??= all<{ name: string }>('PRAGMA table_info(songs)').some((c) => c.name === 'dark');
-	return new Map(all<Song>(`SELECT id, title, artist, youtube, public, needs_review, owner_id, ${maDark ? 'dark' : '0 AS dark'} FROM songs`).map((s) => [s.id, s]));
+	return new Map(all<Song>('SELECT id, title, artist, youtube, public, needs_review, owner_id, dark FROM songs').map((s) => [s.id, s]));
 }
 const vidi = (user: User | null, s: Song) => user?.admin || (!!user && s.owner_id === user.id) || (!!s.public && (!!user || !s.dark));
 

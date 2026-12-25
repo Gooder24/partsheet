@@ -5,16 +5,17 @@ import { termsOf, matchedLine, filterOf, NO_FILTER, type Filter } from '#lib/sea
 import { TEMPOS, tempoBand, tempoRange } from '#lib/notes/tempo.ts';
 import { tempos } from './songNotes.ts';
 import { programy } from './programStore.ts';
+import { SITE } from '#lib/web.ts';
 
 export { filterOf, NO_FILTER, type Filter };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Tag = { name: string; color: string | null };
 export type Segment = { t: string; hit: boolean };
-/** Who is looking: a private song is seen only by the one who added it and by an admin. */
+/** Who is looking: a private song is seen only by the one who added it and by an admin, a Dark one by anyone signed in. */
 export type Viewer = { id: number; admin: boolean } | null;
 // the id comes from the users table, a number, so it can stand in the SQL itself
-const seenBy = (v: Viewer) => (v?.admin ? '1 = 1' : v ? `(s.public = 1 OR s.owner_id = ${Math.trunc(Number(v.id))})` : 's.public = 1');
+const seenBy = (v: Viewer) => (v?.admin ? '1 = 1' : v ? `(s.public = 1 OR s.owner_id = ${Math.trunc(Number(v.id))})` : '(s.public = 1 AND s.dark = 0)');
 export type SongListItem = {
 	id: number;
 	title: string;
@@ -23,6 +24,8 @@ export type SongListItem = {
 	public: boolean;
 	nsfw: boolean;
 	needsReview: boolean;
+	/** only for someone signed in */
+	dark?: true;
 	difficulty: Difficulty | null;
 	views: number;
 	tags: Tag[];
@@ -50,6 +53,7 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 		public: !!r.public,
 		nsfw: !!r.nsfw,
 		needsReview: !!r.needs_review,
+		...(r.dark ? { dark: true as const } : {}),
 		difficulty: (r.difficulty as Difficulty | null) ?? null,
 		views: Number(r.views),
 		tags: (tags.get(Number(r.id)) ?? []).map(({ name, color }) => ({ name, color })),
@@ -60,7 +64,7 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 }
 
 // the text of a song only where its words are needed: the list without a search shows none
-const listOf = (more = '') => `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.difficulty, s.views${more}
+const listOf = (more = '') => `SELECT s.id, s.title, s.artist, c.name AS category, s.public, s.nsfw, s.needs_review, s.dark, s.difficulty, s.views${more}
 	FROM songs s LEFT JOIN categories c ON c.id = s.category_id`;
 const LIST = listOf(), TEXTS = listOf(', s.content');
 
@@ -143,10 +147,18 @@ export function categories(viewer: Viewer) {
 		`SELECT c.name, count(s.id) AS n FROM categories c LEFT JOIN songs s ON s.category_id = c.id AND ${seenBy(viewer)} GROUP BY c.id HAVING n > 0 ORDER BY n DESC`);
 }
 
-const FULL = listOf(', s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, u.name AS owner');
+const FULL = listOf(', s.content, s.capo, s.capo_alt, s.youtube, s.created, s.modified, s.original_url, s.original_title, s.original_artist, s.chord_checks, u.name AS owner');
 
-/** Whole songs as their page shows them: these ids, or without any every song this viewer sees, most opened first. */
-export function songs(viewer: Viewer, ids?: number[]) {
+/** What only a song with an original has: the original of a parody, and the lines whose chords the import took from it and
+ *  someone has to check (for those who see the chords). */
+const parody = (r: Record<string, unknown>, chords: boolean): { original?: string; originalTitle?: string; originalArtist?: string; chordChecks?: string[] } => ({
+	...(r.original_url ? { original: String(r.original_url) } : {}), ...(r.original_title ? { originalTitle: String(r.original_title) } : {}),
+	...(r.original_artist ? { originalArtist: String(r.original_artist) } : {}), ...(chords && r.chord_checks ? { chordChecks: JSON.parse(String(r.chord_checks)) as string[] } : {})
+});
+
+/** Whole songs as their page shows them: these ids, or without any every song this viewer sees, most opened first.
+ *  chords: a visitor of a site that shows them only words gets the words alone, so the chords are not in the page's data either. */
+export function songs(viewer: Viewer, ids?: number[], chords = !!viewer || !SITE.hostTexty) {
 	if (ids && !ids.length) return [];
 	const rows = all(`${FULL} LEFT JOIN users u ON u.id = s.owner_id WHERE ${seenBy(viewer)} ${ids ? `AND s.id IN (${ids.map(Math.trunc).join(',')})` : ''} ${ORDER}`);
 	// the old songbooks list their songs as "chapter-id," in one text column
@@ -159,9 +171,10 @@ export function songs(viewer: Viewer, ids?: number[]) {
 	}
 	return decorate(rows, []).map((item, i) => {
 		const r = rows[i];
-		return { ...item, content: String(r.content), lyrics: lyricsOf(String(r.content)), capo: Number(r.capo), youtube: r.youtube as string | null,
+		const lyrics = lyricsOf(String(r.content));
+		return { ...item, content: chords ? String(r.content) : lyrics, lyrics, capo: Number(r.capo), youtube: r.youtube as string | null,
 			created: String(r.created), modified: String(r.modified), owner: (r.owner as string | null) ?? null,
-			capoAlt: (r.capo_alt as string | null) ?? null, songbooks: books.get(item.id) ?? [] };
+			capoAlt: (r.capo_alt as string | null) ?? null, songbooks: books.get(item.id) ?? [], ...parody(r, chords) };
 	});
 }
 
@@ -169,12 +182,12 @@ export const song = (id: number, viewer: Viewer) => songs(viewer, [id])[0] ?? nu
 
 /** Whether someone sees a song others do not: then their library and search are not kept in the phone. */
 export function seesPrivate(viewer: Viewer) {
-	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE s.public = 0 AND ${seenBy(viewer)} LIMIT 1`);
+	return !!viewer && !!one(`SELECT 1 FROM songs s WHERE (s.public = 0 OR s.dark = 1) AND ${seenBy(viewer)} LIMIT 1`);
 }
 
-/** Whether any of these songs is private. */
+/** Whether any of these songs is private or Dark. */
 export function anyPrivate(ids: number[]) {
-	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE public = 0 AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
+	return !!ids.length && !!one(`SELECT 1 FROM songs WHERE (public = 0 OR dark = 1) AND id IN (${ids.map(Math.trunc).join(',')}) LIMIT 1`);
 }
 
 /** The library page for an address: songs found by q and narrowed by the filters, with what the side panel lists. */
@@ -195,7 +208,7 @@ export type SearchIndex = ReturnType<typeof searchIndex>;
 
 /** The song Nastavenia shows as the example card: the most opened public one that has every part a card can hide. */
 export function previewSong(): SongListItem | null {
-	const rows = all(`${LIST} WHERE s.public = 1 AND s.artist IS NOT NULL AND s.difficulty IS NOT NULL AND s.category_id IS NOT NULL
+	const rows = all(`${LIST} WHERE ${seenBy(null)} AND s.artist IS NOT NULL AND s.difficulty IS NOT NULL AND s.category_id IS NOT NULL
 		AND EXISTS (SELECT 1 FROM song_tags st WHERE st.song_id = s.id) AND EXISTS (SELECT 1 FROM song_instruments si WHERE si.song_id = s.id)
 		${ORDER} LIMIT 1`);
 	return decorate(rows, [])[0] ?? null;

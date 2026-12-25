@@ -2,12 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dbFile, one } from './db.ts';
+import { isLocal, verifyPassword } from './heslo.ts';
 
-// Partsheet has no passwords of its own yet: you sign in with your name and password from spevnik.mustangy.sk,
-// which says yes or no. Then a signed cookie keeps you signed in on this device.
+// An account with a password kept here (lib/server/heslo.ts) signs in with it. Any other account signs in with its
+// name and password from spevnik.mustangy.sk, which says yes or no. Then a signed cookie keeps you signed in.
 const SITE = process.env.SPEVNIK_URL ?? 'https://spevnik.mustangy.sk';
 export const COOKIE = 'ps_session';
-export const MAX_AGE = 60 * 60 * 24 * 180;
+// a year: someone who signs in once on a phone or computer stays signed in there
+export const MAX_AGE = 60 * 60 * 24 * 365;
 
 export type User = { id: number; username: string; name: string; admin: boolean };
 
@@ -41,6 +43,8 @@ export function userOf(value: string | undefined): User | null {
 
 /** 'ok', 'wrong' (name or password), 'unknown' (signs in there, but has no account here yet) or 'down' (the old site did not answer). */
 export async function checkPassword(username: string, password: string): Promise<'ok' | 'wrong' | 'unknown' | 'down'> {
+	const local = one<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE username = ?', username)?.password_hash;
+	if (isLocal(local)) return verifyPassword(password, local) ? 'ok' : 'wrong';
 	try {
 		// the old site answers a right password with a redirect back to its settings, a wrong one with the form again
 		const res = await fetch(`${SITE}/user_settings.php`, {

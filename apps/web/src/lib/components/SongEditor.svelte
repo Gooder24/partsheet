@@ -11,7 +11,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { isChordLine } from '@partsheet/engine';
+	import { isChordLine, isRoleLine } from '@partsheet/engine';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import type { BookSource } from '#lib/server/songSources.ts';
@@ -44,7 +44,7 @@
 	const free = $derived(choices.tags.filter((t) => !tags.includes(t.name)));
 
 	const LEVELS = [['easy', 'ľahká'], ['normal', 'stredná'], ['hard', 'ťažká']] as const;
-	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Na kontrolu', 'vidí ju každý, ešte nie je hotová'],
+	const SEEN = [['public', 'Verejná', 'vidí ju každý'], ['review', 'Bez kontroly', 'vidí ju každý, ešte ju nikto neskontroloval'],
 		['private', 'Súkromná', 'vidíš ju len ty a správca']] as const;
 	const seenAt = $derived(SEEN.findIndex(([v]) => v === visibility));
 	// a radio group: Tab reaches the picked stop (or the first), ← → ↑ ↓ pick the one next to it
@@ -173,7 +173,7 @@
 	</div>
 	<section class="look" aria-label="Náhľad">
 		<span class="f"><span>Náhľad</span></span>
-		<pre>{#each lines as line}{#if isChordLine(line)}<b>{line}</b>{:else}{line}{/if}{'\n'}{/each}</pre>
+		<pre>{#each lines as line, i}{#if isChordLine(line)}<b>{line}</b>{:else if isRoleLine(line, lines[i - 1])}<strong class="role">{line}</strong>{:else}{line}{/if}{'\n'}{/each}</pre>
 	</section>
 	<div class="act">
 		{#if error}<p class="err" role="alert">{error}</p>{/if}

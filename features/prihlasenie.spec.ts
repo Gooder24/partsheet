@@ -14,7 +14,7 @@ try {
 	};
 
 	await p.goto(`${base}/kontrola`);
-	await p.getByRole('heading', { name: 'Prihlásenie do Partsheetu' }).waitFor();
+	await p.getByRole('heading', { name: 'Prihlásenie' }).waitFor();
 	await shown('pred prihlásením');
 
 	await p.getByLabel('Meno').fill('niekto z paródií');

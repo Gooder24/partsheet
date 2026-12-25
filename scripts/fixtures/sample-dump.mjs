@@ -11,7 +11,7 @@ export const SAMPLE_DUMP = [
   "(84, 'Ruty šuty', NULL, 1, 0, NULL, 'arnie', 1, 0, 1, 'easy,trampská', NULL, 12, '2024-01-01 10:00:00', NULL, 'C G\\nRuty šuty', ''),",
   "(85, 'Bez účtu', 'Niekto', 1, 2, NULL, 'zmazany', 1, 0, 0, '', NULL, 0, '2024-01-01 10:00:00', NULL, 'Am\\nTra la', '');",
   "INSERT INTO `songbooks` (`id`, `name`, `description`, `owner`, `is_public`, `group_id`, `create_date`, `modified_date`, `categories`, `songs`) VALUES",
-  "(1, 'Tábor 2026', 'Piesne na tábor', 7, 1, NULL, '2026-06-01 10:00:00', '2026-06-02 10:00:00', 'Úvod', '84,85');",
+  "(1, 'Tábor 2026', 'Piesne na tábor', 7, 1, NULL, '2026-06-01 10:00:00', '2026-06-02 10:00:00', '1-Úvod', '1-84,1-85');",
   "INSERT INTO `activity_log` (`id`, `username`, `type`, `time`, `description`) VALUES",
   "(1, 'karel', 'add', '2026-06-02 10:00:00', 'Added \\'Ruty šuty\\' by Trampská');",
 ].join('\n') + '\n';

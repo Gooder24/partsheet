@@ -3,7 +3,8 @@
 // who sees no private song (lib/server/spevnik.test.ts compares the two).
 import { lyricsOf, transposeContent } from '@partsheet/engine';
 import { stepsTo } from './key.ts';
-import { isMode } from './modes.ts';
+import { FIRST, isMode } from './modes.ts';
+import { SITE } from './web.ts';
 import { defaultPart, type Notes, type PartId } from './notes/parts.ts';
 import { searchOffline, type Searched } from './search.ts';
 import { bookList, neighbours, unique, type SongList } from './songList.ts';
@@ -94,6 +95,8 @@ export type Uses = { params?: string[]; search_params?: string[] };
 /** The data of the page at this address and what of the address it depends on; null when the phone cannot make it. */
 export function pageOf(s: Songbook, me: Me | null, url: URL): { data: object | null; uses?: Uses } | null {
 	const path = url.pathname;
+	// the server sends such a visitor on to the words (hooks.server.ts)
+	if (SITE.hostTexty && !me && !/^\/(lyrics|nastavenia)(\/|$)/.test(path)) return null;
 	if (LIBRARY.test(path)) return { data: null }; // the library's own load asks for /library.json
 	const song = SONG.exec(path);
 	if (song) {
@@ -125,7 +128,7 @@ export function pageOf(s: Songbook, me: Me | null, url: URL): { data: object | n
 	}
 	if (path === '/nastavenia') {
 		const od = url.searchParams.get('od') ?? undefined, preview = s.frame.preview === null ? undefined : s.byId.get(s.frame.preview);
-		return { data: { hide: [], preview: preview ? listed(preview) : null, mode: isMode(od) ? od : 'chords' }, uses: { search_params: ['od'] } };
+		return { data: { hide: [], preview: preview ? listed(preview) : null, mode: isMode(od) ? od : FIRST }, uses: { search_params: ['od'] } };
 	}
 	return null;
 }

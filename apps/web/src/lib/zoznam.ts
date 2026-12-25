@@ -88,7 +88,7 @@ export type Akcia = { href: string; text: string; dlhy: string; druh: 'hraj' | '
  *  decided in its detail first. */
 export function akcia(
 	r: { key: string; stav: Stav; yt: string | null; piesen: { id: number; upravi: boolean; video: boolean } | null },
-	prihlaseny: boolean, web: { import: boolean; modNavstevnika: string }
+	prihlaseny: boolean, web: { modNavstevnika: string }
 ): Akcia | null {
 	if (r.piesen) {
 		const stranka = `/${prihlaseny ? 'chords' : web.modNavstevnika}/song/${r.piesen.id}`;
@@ -98,7 +98,6 @@ export function akcia(
 	}
 	if (r.stav === 'edge') return null;
 	const key = encodeURIComponent(r.key);
-	const kam = !web.import ? `/chords/nova?zoznam=${key}` : r.yt ? `/chords/import?url=${encodeURIComponent(ytOdkaz(r.yt))}&zoznam=${key}` : `/chords/import?zoznam=${key}`;
-	const rucne = web.import && !r.yt;
-	return { href: prihlaseny ? kam : `/prihlasenie?spat=${encodeURIComponent(kam)}`, text: rucne ? 'Pridať ručne' : '+ Do spevníka', dlhy: rucne ? 'Pridať ručne z textu alebo odkazu' : 'Pridať do spevníka', druh: 'pridaj' };
+	const kam = r.yt ? `/chords/import?url=${encodeURIComponent(ytOdkaz(r.yt))}&zoznam=${key}` : `/chords/import?zoznam=${key}`;
+	return { href: prihlaseny ? kam : `/prihlasenie?spat=${encodeURIComponent(kam)}`, text: r.yt ? '+ Do spevníka' : 'Pridať ručne', dlhy: r.yt ? 'Pridať do spevníka' : 'Pridať ručne z textu alebo odkazu', druh: 'pridaj' };
 }

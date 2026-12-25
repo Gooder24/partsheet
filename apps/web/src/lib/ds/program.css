@@ -69,7 +69,10 @@
 .neslavi{padding:22px 24px 24px;max-width:640px}
 .neslavi p{font-size:16px;line-height:1.5}
 .neslavi .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.hotovy .rd{grid-template-columns:148px minmax(0,1fr) auto}
+.hotovy .rd{position:relative;grid-template-columns:148px minmax(0,1fr) auto}
+/* a song opens from anywhere in its row */
+.hotovy .tit a::after{content:"";position:absolute;inset:0}
+.hotovy .rd:has(.tit a):hover{background:var(--stol)}
 .hotovy .tit a{color:inherit;text-decoration:none}
 .hotovy .tit a:hover b{text-decoration:underline}
 /* the list of programmes on Prehľad */

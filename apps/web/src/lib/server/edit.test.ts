@@ -75,3 +75,23 @@ describe('cleanEdit links', () => {
 		}
 	});
 });
+
+describe('checking a song without the editor', () => {
+	it('ticks it and takes it back, and keeps every correction for the import to learn from', async () => {
+		const { setChecked } = await import('./edit.ts');
+		const review = () => dbRows(file, 'SELECT needs_review AS r FROM songs WHERE id = 10')[0]!.r;
+		const lines = () => fs.readFileSync(path.join(dir, 'opravy.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+		setChecked(anna, 10, false);
+		expect(review()).toBe(1);
+		setChecked(anna, 10, true);
+		expect(review()).toBe(0);
+		const n = lines().length;
+		setChecked(anna, 10, true);
+		expect(lines().length).toBe(n);
+		saveSong(anna, { title: 'Stará', artist: null, content: 'lala', needsReview: false, public: true, difficulty: null, instruments: [], tags: ['overiť s nahrávkou'], youtube: null, nsfw: false, capo: 0 }, 10);
+		expect(lines().at(-1)).toMatchObject({ id: 10, user: 'anna', checked: true, before: { content: 'la' }, after: { content: 'lala' } });
+		// a tag „overiť s nahrávkou“ on a song that is not „bez kontroly“ goes with the tick too
+		setChecked(anna, 10, true);
+		expect(count('SELECT count(*) AS n FROM song_tags WHERE song_id = 10')).toBe(0);
+	});
+});

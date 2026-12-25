@@ -10,6 +10,8 @@ import { immutable, assets } from '$app/manifest';
 import { version } from '$app/env';
 import withoutSignal from 'virtual:bez-signalu';
 import { stringify } from 'devalue';
+import { FIRST } from '#lib/modes.ts';
+import { SITE } from '#lib/web.ts';
 import { BOOK, FORMAT, LIBRARY, libraryOf, pageOf, PRINT, searchOf, SONG, songbookOf, type Frame, type Me, type Songbook, type State, type WholeSong } from '#lib/spevnik.ts';
 
 const SHELL = `shell-${version}`;
@@ -275,7 +277,7 @@ async function pageFallback(request: Request) {
 	if ((path !== '/' || request.mode !== 'navigate') && path !== '/__data.json') return;
 	if (!(await songbook())) return;
 	const last = await (await caches.open(SONGBOOK)).match(LAST).then((r) => r?.text());
-	const to = last && last !== 'zoznam' ? `/${last}` : `/${MODES[0]}`;
+	const to = last && last !== 'zoznam' && (last === 'lyrics' || !SITE.hostTexty || (await signedIn())) ? `/${last}` : `/${FIRST}`;
 	return path === '/' ? Response.redirect(new URL(to, self.location.origin).href, 302) : jsonOf(JSON.stringify({ type: 'redirect', location: to }));
 }
 
@@ -373,7 +375,7 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	await report();
 	for (let i = 0; i < todo.length; i += BATCH) {
 		const now = new Map(todo.slice(i, i + BATCH));
-		const res = await fetch(`${SONGS}?slova=0&id=${[...now.keys()].join(',')}`, { credentials: 'omit', cache: 'no-store' });
+		const res = await fetch(`${SONGS}?slova=0&id=${[...now.keys()].join(',')}`, { credentials: SITE.hostTexty ? 'same-origin' : 'omit', cache: 'no-store' });
 		if (!res.ok) throw new Error(`${res.status} ${SONGS}`);
 		// the songs are of the versions asked for only while nobody saved anything; the next try starts from a new list
 		if (res.headers.get('x-spevnik') !== v) throw new Error('the songbook changed meanwhile');

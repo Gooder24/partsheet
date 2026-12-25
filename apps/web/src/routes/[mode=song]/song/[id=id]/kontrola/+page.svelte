@@ -21,7 +21,7 @@
 <main class="edit kontrola">
 	<h2>Kontrola s videom</h2>
 	<p class="when">
-		{#if data.waiting}Pusti video, oprav slová a akordy, ktoré nesedia, a daj Overené.{:else}Pusti video a porovnaj ho s textom.{/if}
+		{#if data.review}{#if data.waiting}Slová nie sú isté. {/if}Pusti video, oprav slová a akordy, ktoré nesedia, a daj Overené.{:else}Pusti video a porovnaj ho s textom.{/if}
 		{#if data.at}<span class="num">{data.at} / {data.of}</span>{/if}
 	</p>
 	<div class="dvojica">
@@ -39,7 +39,7 @@
 			{#key data.id}
 			<SongEditor song={data.song} choices={data.choices} category={data.category} sources={data.sources} error={form?.error} cancel="/{params.mode}/song/{data.id}?text" deletable={data.deletable}>
 				{#snippet actions()}
-					{#if data.waiting}
+					{#if data.review}
 						<button class="btn" name="overene" value="on" bind:this={done}>Overené – ďalšia <kbd>Ctrl Enter</kbd></button>
 					{/if}
 				{/snippet}

@@ -14,15 +14,17 @@ import { sourcesOf } from './songSources.ts';
 import { kamPatria, upraviSpevnik } from './spolocenstva.ts';
 import { stampOf } from './subor.ts';
 import { piesne } from './zaradenie.ts';
+import { SITE } from '#lib/web.ts';
 import { defaultPart } from '#lib/notes/parts.ts';
 import { plusDni } from '#lib/program/den.ts';
 import { kamSaHodi } from '#lib/program/typy.ts';
 import { FORMAT, type Frame, type Me, type State, type WholeSong } from '#lib/spevnik.ts';
 
 // What the phone downloads of the songbook (lib/spevnik.ts), only what everyone sees. Songs by their ids, or all.
-export function wholeSongs(ids?: number[]): (WholeSong & { lyrics: string })[] {
+// chords: where a visitor reads only words (SITE.hostTexty), the phone of someone signed in has the chords too
+export function wholeSongs(ids?: number[], chords = !SITE.hostTexty): (WholeSong & { lyrics: string })[] {
 	const kam = new Map(piesne(null, ids).map((p) => [p.id, { na: kamSaHodi(p), potvrdene: p.potvrdene }]));
-	return songs(null, ids).map((s) => ({ ...s, sources: sourcesOf(s.id), hodiSa: kam.get(s.id) ?? null, notes: notesOf(s.id) }));
+	return songs(null, ids, chords).map((s) => ({ ...s, sources: chords ? sourcesOf(s.id) : [], hodiSa: kam.get(s.id) ?? null, notes: notesOf(s.id) }));
 }
 
 /** Prehľad: the programmes, the songbooks and what changed lately. */
@@ -48,20 +50,25 @@ export function frame(): Frame {
 const hash = (x: unknown) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('base64url').slice(0, 8);
 // every file the songbook is made from; the day too, the programmes are sorted by it
 const FILES = [dbFile, ...['song-notes', 'zaradenie', 'programy', 'songbook-keys', 'song-sources', 'spolocenstva'].map((f) => path.join(path.dirname(dbFile), `${f}.json`))];
-let last: { stamp: string; v: string; songs: [number, string][]; frame: Frame } | null = null;
+type Version = { stamp: string; v: string; songs: [number, string][]; frame: Frame };
+const last = new Map<boolean, Version>();
+/** Whether this person's phone has the chords. */
+export const hasChords = (user: User | null) => !!user || !SITE.hostTexty;
 
 /** The version of the whole songbook and of each song, worked out again only after something was saved. */
-function versions() {
+function versions(chords: boolean): Version {
 	const stamp = [FORMAT, dnes(), ...FILES.map(stampOf)].join('|');
-	if (last?.stamp !== stamp) {
-		const list = wholeSongs().map((s): [number, string] => [s.id, hash(s)]), f = frame();
-		last = { stamp, v: hash([FORMAT, list, f]), songs: list, frame: f };
+	let now = last.get(chords);
+	if (now?.stamp !== stamp) {
+		const list = wholeSongs(undefined, chords).map((s): [number, string] => [s.id, hash(s)]), f = frame();
+		now = { stamp, v: hash([FORMAT, list, f]), songs: list, frame: f };
+		last.set(chords, now);
 	}
-	return last;
+	return now;
 }
 
 /** The version alone: goes with every batch of songs, so the phone sees when they are newer than its list. */
-export const songbookVersion = () => versions().v;
+export const songbookVersion = (chords: boolean) => versions(chords).v;
 
 function me(user: User | null): Me | null {
 	if (!user) return null;
@@ -75,6 +82,6 @@ function me(user: User | null): Me | null {
 
 /** What the phone asks at every opening: the version, who is signed in, and when it has another version, what to download. */
 export function state(user: User | null, has: string | null): State {
-	const { v, songs, frame } = versions();
+	const { v, songs, frame } = versions(hasChords(user));
 	return { v, me: me(user), ...(has === v ? {} : { songs, frame }) };
 }

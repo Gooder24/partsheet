@@ -16,7 +16,7 @@ Prihlásený v Akordoch klikne **Importovať** vedľa „Nová pieseň“.
 - **Odkaz:** pod tlačidlami vidí overené stránky, každú s ikonou, odkazom a tým, čo z piesne prečíta (Worship Leader, ProScholy,
   4334.sk, Mládežnícky spevník, Brnkni, YouTube, Chordify), a zvlášť Supermusic a Pisnicky-akordy, odkiaľ treba
   pieseň skopírovať. Pieseň z Worship Leader má po importe akordy nad slabikami, refrén, interpreta, capo aj video.
-- Klik na uloženú pieseň otvorí ju: akordy stoja nad textom, vpravo pri Viditeľnosti „na kontrolu, vidí ju každý“.
+- Klik na uloženú pieseň otvorí ju: akordy stoja nad textom, vpravo pri Viditeľnosti „bez kontroly, vidí ju každý“.
 - Pieseň, ktorá už v spevníku je, sa druhý raz neuloží: „Už je v spevníku“. Keď je v spevníku bez akordov a import ich
   má, dostane akordy: „Doplnené akordy, na kontrolu“ (len od toho, kto ju pridal, alebo od správcu).
 - **Text s údajmi:** pieseň s riadkami `Interpret:`, `Autor:`, `Kategória:`, `Zdroj:`, `Tagy:` (jeden tag, ktorý Partsheet má, a jeden,

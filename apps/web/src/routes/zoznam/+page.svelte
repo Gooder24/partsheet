@@ -11,6 +11,8 @@
 	import { akcia, KTO, menoStavu, STAVY, VYSKYT } from '#lib/zoznam.ts';
 	import { WEB } from '#lib/zoznamWeb.ts';
 	import Spotify from '~icons/simple-icons/spotify';
+	import YoutubeMusic from '~icons/simple-icons/youtubemusic';
+	import { SITE } from '#lib/web.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -67,7 +69,7 @@
 	}
 </script>
 
-<svelte:head><title>{WEB.nadpis}, {WEB.nazov}</title></svelte:head>
+<svelte:head><title>{WEB.nadpis}, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <Header mode="zoznam" q={data.f.q} list />
@@ -75,7 +77,9 @@
 	<main>
 		<h1>{WEB.nadpis}</h1>
 		<p class="uvod">{cislo.format(data.celkom.spolu)} piesní, {cislo.format(data.celkom.vSpevniku)} z nich už je v spevníku. <span class="dlhe">Hotovú pieseň si rovno zahráš, chýbajúcu pridáš do spevníka.</span></p>
-		<p class="pocuvat"><a class="btn" href={WEB.spotify}><Spotify width="18" height="18" style="color:#1DB954" aria-hidden="true" />Playlist na Spotify</a></p>
+		<p class="pocuvat"><a class="btn" href={WEB.spotify}><Spotify width="18" height="18" style="color:#1DB954" aria-hidden="true" />Playlist na Spotify</a>{#if WEB.youtube}
+			<a class="btn" href={WEB.youtube.url}><YoutubeMusic width="18" height="18" style="color:#FF0000" aria-hidden="true" />Playlist na YouTube Music</a>{/if}</p>
+		{#if WEB.youtube?.hotovy}<p class="uvod">Na YouTube Music ešte nie sú všetky piesne. Pribúdajú postupne, hotový bude okolo {WEB.youtube.hotovy}.</p>{/if}
 
 		<Pas pas={data.pas} celkom={data.celkom} chyba={form?.chyba && (form.co === 'dalsia' || form.co === 'nahodna') ? form.chyba : null} />
 
@@ -159,7 +163,7 @@
 	h1 { font: 800 32px/1.05 var(--display); }
 	.uvod { color: var(--sivy); font-size: 15.5px; line-height: 1.45; margin: 6px 0 16px; max-width: 640px; }
 
-	.pocuvat { margin: 0 0 16px; }
+	.pocuvat { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 	.filtre { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 12px; }
 	.filtre nav { display: flex; flex-wrap: wrap; gap: 6px; }
 	.kde-kto { display: flex; flex-wrap: wrap; gap: 8px 22px; }

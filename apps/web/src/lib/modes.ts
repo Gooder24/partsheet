@@ -8,8 +8,12 @@ const ALL = [
 	{ id: 'manager', label: 'Spevníky', color: 'spevniky', text: 'toner', key: '4', hint: 'Spevníky, zmeny a skupina' },
 	{ id: 'zoznam', label: 'Zoznam', color: 'zoznam', text: 'toner', key: '5', hint: 'Čo už máme a čo ešte treba spracovať' }
 ] as const;
-/** The modes this site has: the catalogue is of Christian songs. */
-export const MODES = ALL.filter((m) => m.id !== 'zoznam' || SITE.duchovne);
+/** The modes this site has. */
+export const MODES = ALL.filter((m) => m.id !== 'zoznam' || SITE.zoznam);
+/** The modes this person may open: where a visitor reads only words, the rest is behind signing in (hooks.server.ts). */
+export const modesFor = (signedIn: boolean) => MODES.filter((m) => signedIn || !SITE.hostTexty || m.id === 'lyrics' || m.id === 'zoznam');
+/** The mode the site opens in the first time. */
+export const FIRST: SongMode = SITE.hostTexty ? 'lyrics' : 'chords';
 
 export type Mode = (typeof ALL)[number]['id'];
 export type SongMode = Exclude<Mode, 'manager' | 'zoznam'>;

@@ -55,7 +55,7 @@
 						<li><button class="pol ps-i" aria-current={i === stav.pos.song ? 'true' : undefined} onclick={() => pust(() => live.go({ song: i, step: -1 }))}><i>{i + 1}</i><b>{p.title}</b></button></li>
 					{/each}
 				</ol>
-			{:else}<p class="pozn">{knihy.length ? 'Vyber, čo sa bude premietať.' : 'Zatiaľ tu nie je žiadny spevník. Založ ho v Partsheete pre toto miesto.'}</p>{/if}
+			{:else}<p class="pozn">{knihy.length ? 'Vyber, čo sa bude premietať.' : 'Zatiaľ tu nie je žiadny spevník. Založ ho pre toto miesto v Spevníkoch.'}</p>{/if}
 		</section>
 		<section class="nast">
 			<h2>Obrazovka</h2>

@@ -6,14 +6,14 @@
 	import Header from '#lib/components/Header.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
 	import { hiddenHere, LIST_PARTS, saveHide, type ListPart } from '#lib/listParts.ts';
-	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
+	import { FIRST, modeOf, isSongMode, type Mode } from '#lib/modes.ts';
 	import { forgetList } from '#lib/songList.ts';
 	import type { PageProps } from './$types';
 	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	const mode = $derived(data.mode as Mode);
-	const songMode = $derived(isSongMode(mode) ? mode : 'chords');
+	const songMode = $derived(isSongMode(mode) ? mode : FIRST);
 	// what this browser hides; the cookie keeps it, so the server already rendered these chips right (the phone, which makes
 	// this page without a signal, does not know it)
 	let hidden = $state<ListPart[]>(untrack(() => (browser ? hiddenHere() : [...data.hide])));

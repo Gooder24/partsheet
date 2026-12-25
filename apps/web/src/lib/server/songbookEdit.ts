@@ -1,12 +1,13 @@
 import { all, inTransaction, one } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
+import { SITE } from '#lib/web.ts';
 
 // A songbook made or changed in Partsheet goes to two places, as a saved song does (edit.ts):
 // data/local-songbooks.json, which scripts/sync-live.mjs lays over the old site's songbooks at every sync (an entry
 // with the id of one of them replaces it), and the live database, so it shows at once. The old site does not learn
 // about it. A removed songbook stays in the file with is_public 0, so the sync leaves it out and it can come back.
-const FIRST_NEW = 1001;
+export const FIRST_NEW = 1001;
 const MAX_SONGS = 500;
 
 // from: the places of the saved chapters an edited one holds (the editor sends them), for the songs it does not show
@@ -124,7 +125,7 @@ export function saveSongbook(user: User, edit: SongbookEdit, id?: number): numbe
 			id = taken + 1;
 			db.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, group_id, created, modified, categories, songs, song_count)
 				VALUES (?, ?, ?, ?, 1, NULL, ?, ?, ?, ?, ?)`).run(id, edit.name, edit.description, user.id, at, at, categories, songs, count);
-			entry = { id, owner: user.id, is_public: 1, group_id: null, create_date: at, source: `založené v Partsheete: ${user.username}, ${at}` } as Entry;
+			entry = { id, owner: user.id, is_public: 1, group_id: null, create_date: at, source: `založené ${SITE.v}: ${user.username}, ${at}` } as Entry;
 		}
 		if (!entries.includes(entry)) entries.push(entry);
 		Object.assign(entry, { name: edit.name, description: edit.description, is_public: 1, modified_date: at, categories, songs });
@@ -146,7 +147,7 @@ export function removeSongbook(user: User, id: number) {
 		let entry = entries.find((e) => e.id === id);
 		if (!entry) entries.push((entry = { id, name: old.name, description: old.description, owner: old.owner_id, is_public: 0, group_id: old.group_id,
 			create_date: old.created ?? at, modified_date: old.modified ?? at, categories: old.categories, songs: old.songs }));
-		Object.assign(entry, { is_public: 0, removed: `odstránené v Partsheete: ${user.username}, ${at}` });
+		Object.assign(entry, { is_public: 0, removed: `odstránené ${SITE.v}: ${user.username}, ${at}` });
 		writeLocal(entries);
 	});
 }

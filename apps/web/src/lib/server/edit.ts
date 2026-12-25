@@ -1,10 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { lyricsOf, normalizeContent } from '@partsheet/engine';
-import { all, inTransaction, one } from './db.ts';
+import { all, dbFile, inTransaction, one, unindex } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
 import type { Difficulty } from './songs.ts';
 import { songChanged } from './premietanie.ts';
-import { TAG } from './kontrola.ts';
+import { TAG } from '#lib/kontrola.ts';
+import { SITE } from '#lib/web.ts';
 import { piesenUlozena } from './zoznam.ts';
 
 // A song saved in Partsheet goes to two places: data/local-songs.json, which scripts/sync-live.mjs lays over
@@ -79,6 +82,12 @@ export function cleanEdit(form: FormData): SongEdit | string {
 	};
 }
 
+// Every correction a person makes, the song before and after, one JSON line each: the import learns its rules from them.
+const correctionsFile = path.join(path.dirname(dbFile), 'opravy.jsonl');
+type Words = { title: string; content: string };
+const corrected = (user: User, id: number, at: string, checked: boolean, before: Words, after: Words = before) =>
+	fs.appendFileSync(correctionsFile, `${JSON.stringify({ id, at, user: user.username, checked, before: { title: before.title, content: before.content }, after: { title: after.title, content: after.content } })}\n`);
+
 const { read: readOverlay, write: writeOverlay } = subor<Entry[]>('local-songs.json', []);
 
 /** Saves a song; without an id it is a new one. Returns its id. */
@@ -94,14 +103,14 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			return (db.prepare('SELECT id FROM categories WHERE lower(name) = lower(?)').get(name.trim()) as { id: number } | undefined)?.id ?? null;
 		};
 		if (id) {
-			const old = db.prepare('SELECT category_id, needs_review FROM songs WHERE id = ?').get(id) as { category_id: number | null; needs_review: number } | undefined;
+			const old = db.prepare('SELECT title, content, category_id, needs_review FROM songs WHERE id = ?').get(id) as (Words & { category_id: number | null; needs_review: number }) | undefined;
 			if (!old) throw new Error(`no song ${id}`);
 			// a private song saved in the editor is not „na kontrolu“ either, but nobody has checked it
 			overena = !!old.needs_review && !edit.needsReview && edit.public;
+			if (old.title !== edit.title || old.content !== edit.content || !!old.needs_review !== edit.needsReview) corrected(user, id, at, !edit.needsReview, old, edit);
 			categoryId = edit.category !== undefined ? (resolveCategory(edit.category) ?? old.category_id) : old.category_id;
-			db.prepare('DELETE FROM songs_fts WHERE rowid = ?').run(id);
 			db.prepare(`UPDATE songs SET title = ?, artist = ?, category_id = ?, content = ?, needs_review = ?, public = ?, difficulty = ?, youtube = ?, nsfw = ?,
-				capo = ?, modified = ? WHERE id = ?`)
+				capo = ?, modified = ?, chord_checks = NULL WHERE id = ?`)
 				.run(edit.title, edit.artist, categoryId, edit.content, edit.needsReview ? 1 : 0, edit.public ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0, edit.capo, at, id);
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
@@ -116,6 +125,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
 		for (const t of edit.tags) db.prepare('INSERT INTO song_tags (song_id, tag_id) SELECT ?, id FROM tags WHERE name = ?').run(id, t);
 		for (const i of edit.instruments) db.prepare('INSERT INTO song_instruments (song_id, instrument_id) SELECT ?, id FROM instruments WHERE name = ?').run(id, i);
+		if (!nova) unindex(db, id);
 		db.prepare('INSERT INTO songs_fts(rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, edit.title, edit.artist, lyricsOf(edit.content));
 
 		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
@@ -127,7 +137,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 			tags: edit.tags.join(','), difficulty: edit.difficulty, instruments: edit.instruments.join(','), youtube_link: edit.youtube,
 			is_nsfw: edit.nsfw ? 1 : 0, is_public: edit.public ? 1 : 0, capo: edit.capo,
 			...(categoryId !== null ? { category: categoryId } : {}),
-			source: `upravené v Partsheete: ${user.username}, ${at}` });
+			source: `upravené ${SITE.v}: ${user.username}, ${at}` });
 		writeOverlay(entries);
 		return id;
 	});
@@ -136,21 +146,24 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 	return saved;
 }
 
-/** Marks a song checked with its recording, or back „na kontrolu“, without the editor (/zoznam): its words stay as they are. */
+/** Marks a song checked, or back „bez kontroly“, without the editor (its page, /zoznam): its words stay as they are. */
 export function setChecked(user: User, id: number, checked: boolean) {
 	const at = now();
 	const entries = readOverlay();
 	const changed = inTransaction((db) => {
-		const old = db.prepare('SELECT needs_review FROM songs WHERE id = ?').get(id) as { needs_review: number } | undefined;
+		const old = db.prepare(`SELECT title, content, needs_review, EXISTS (SELECT 1 FROM song_tags st JOIN tags t ON t.id = st.tag_id
+			WHERE st.song_id = songs.id AND t.name = ?) AS tagged FROM songs WHERE id = ?`).get(TAG, id) as (Words & { needs_review: number; tagged: number }) | undefined;
 		if (!old) throw new Error(`no song ${id}`);
-		if (!old.needs_review === checked) return false;
+		if ((!old.needs_review && !old.tagged) === checked) return false;
+		// a song checked as it is was right
+		corrected(user, id, at, checked, old);
 		db.prepare('UPDATE songs SET needs_review = ?, modified = ? WHERE id = ?').run(checked ? 0 : 1, at, id);
 		const entry: Entry = entries.find((e) => e.id === id) ?? { id };
 		if (!entries.includes(entry)) entries.push(entry);
 		if (checked && db.prepare('DELETE FROM song_tags WHERE song_id = ? AND tag_id IN (SELECT id FROM tags WHERE name = ?)').run(id, TAG).changes) {
 			entry.tags = (db.prepare('SELECT t.name FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE st.song_id = ?').all(id) as { name: string }[]).map((t) => t.name).join(',');
 		}
-		Object.assign(entry, { fixed: checked, modified_date: at, source: `upravené v Partsheete: ${user.username}, ${at}` });
+		Object.assign(entry, { fixed: checked, modified_date: at, source: `upravené ${SITE.v}: ${user.username}, ${at}` });
 		writeOverlay(entries);
 		return true;
 	});
@@ -168,11 +181,11 @@ export function deleteSong(user: User, id: number) {
 	if (!ownSong(id)) throw new Error(`song ${id} is from spevnik.mustangy.sk`);
 	const entries = readOverlay();
 	inTransaction((db) => {
-		db.prepare('DELETE FROM songs_fts WHERE rowid = ?').run(id);
 		db.prepare('DELETE FROM song_tags WHERE song_id = ?').run(id);
 		db.prepare('DELETE FROM song_instruments WHERE song_id = ?').run(id);
 		db.prepare('DELETE FROM songs WHERE id = ?').run(id);
-		const gone: Entry = { id, deleted: true, modified_date: now(), source: `vymazané v Partsheete: ${user.username}, ${now()}` };
+		unindex(db, id);
+		const gone: Entry = { id, deleted: true, modified_date: now(), source: `vymazané ${SITE.v}: ${user.username}, ${now()}` };
 		const at = entries.findIndex((e) => e.id === id);
 		if (at >= 0) entries[at] = gone;
 		else entries.push(gone);

@@ -174,9 +174,10 @@ select{contain:paint} /* in WebKit a long option widens the whole page, and over
 
 /* songbooks table and feed on the overview */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;margin-top:22px}
+/* a tap anywhere in the row opens it (lib/wholeRow.ts) */
+.books tbody tr{cursor:pointer}
 .books td{padding-top:9px;padding-bottom:9px;vertical-align:middle}
-/* the second value counts on phones under 375px, where the numbers beside the names were cut off */
-.books .nm{max-width:min(258px,calc(100vw - 117px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.books .nm{max-width:258px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .books .nm span{color:var(--sivy);font-size:14px;margin-left:8px}
 .books .nm a{color:inherit;text-decoration:none}
 .books .nm a:hover b{text-decoration:underline}
@@ -197,6 +198,9 @@ select{contain:paint} /* in WebKit a long option widens the whole page, and over
   .editor .act kbd{display:none}
   .cols{grid-template-columns:1fr}
   .settings{padding:20px 14px 80px}
+  /* the whole name, on more lines when it is long */
+  .books .nm{max-width:none;white-space:normal;overflow-wrap:anywhere}
+  .ps .books td{padding-top:13px;padding-bottom:13px}
 }
 
 /* a songbook on paper (/manager/<id>/tlac): A4, black on white, a song never split between two pages if it fits on one */
@@ -248,9 +252,10 @@ select{contain:paint} /* in WebKit a long option widens the whole page, and over
 .spol h3.sec{margin-top:30px}
 .spol .dva{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;align-items:start}
 .veci{list-style:none;display:flex;flex-direction:column;gap:8px}
-.veci li{display:flex;align-items:center;gap:12px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding-right:14px;transition:border-color var(--pohyb)}
+.veci li{position:relative;display:flex;align-items:center;gap:12px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding-right:14px;transition:border-color var(--pohyb)}
 .veci li:hover{border-color:var(--sivy)}
 .veci li > a:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:12px 0 12px 16px}
+.veci li > a:first-child::after{content:"";position:absolute;inset:0}
 .veci b{font:800 20px/1.1 var(--display)}
 .veci a span{font-size:14.5px;color:var(--sivy)}
 .spol .nove{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:16px}

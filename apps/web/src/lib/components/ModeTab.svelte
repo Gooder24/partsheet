@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { MODES, modeOf, switchPath, type Mode } from '#lib/modes.ts';
+	import { modeOf, modesFor, switchPath, type Mode } from '#lib/modes.ts';
 	import ChevronDown from '~icons/iconoven/chevron-down';
 	import Settings from '~icons/iconoven/settings';
 
@@ -14,13 +14,14 @@
 	onMount(() => (ready = true));
 	let root: HTMLElement;
 	const cur = $derived(modeOf(mode));
+	const modes = $derived(modesFor(!!page.data.user));
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') open = false;
 		const t = e.target as HTMLElement;
 		// a page that used the key itself (the notes editor's 1 to 7) has prevented it already
 		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || t.closest('input, textarea, select, [contenteditable]')) return;
-		const m = MODES.find((x) => x.key === e.key);
+		const m = modes.find((x) => x.key === e.key);
 		if (m) { e.preventDefault(); open = false; goto(switchPath(page.url, m.id)); }
 	}
 </script>
@@ -34,7 +35,7 @@
 	</button>
 	{#if open}
 		<nav class="menu" aria-label="Módy">
-			{#each MODES as m}
+			{#each modes as m}
 				{#if m.id === 'manager'}<hr />{/if}
 				<a href={switchPath(page.url, m.id)} style="--c:var(--{m.color})" aria-current={m.id === mode ? 'page' : undefined} onclick={() => (open = false)}>
 					<span class="tab mini" style="--c:var(--{m.color})"></span>

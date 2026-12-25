@@ -1,5 +1,6 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 import { isMode } from '#lib/modes.ts';
+import { SITE } from '#lib/web.ts';
 import { parseHide } from '#lib/listParts.ts';
 import { COOKIE, userOf } from '#lib/server/auth.ts';
 import { seesPrivate } from '#lib/server/songs.ts';
@@ -20,10 +21,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return new Response(null, { status: 308, headers: { location: '/lyrics' + event.url.pathname.slice(5) + event.url.search } });
 	}
 	event.locals.user = userOf(event.cookies.get(COOKIE));
+	const [, first, ...rest] = event.url.pathname.split('/');
+	if (SITE.hostTexty && !event.locals.user && (first === 'chords' || first === 'notes' || first === 'manager')) {
+		const to = first === 'manager' ? '/lyrics' : `/lyrics${rest.length ? '/' + rest.join('/') : ''}${event.url.search}`;
+		return new Response(null, { status: 302, headers: { location: to } });
+	}
 	// the last mode you opened is where / takes you next time
-	const seg = event.url.pathname.split('/')[1];
-	if (isMode(seg) && event.cookies.get('mode') !== seg) {
-		event.cookies.set('mode', seg, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', secure: event.url.protocol === 'https:' });
+	if (isMode(first) && event.cookies.get('mode') !== first) {
+		event.cookies.set('mode', first, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', secure: event.url.protocol === 'https:' });
 	}
 	// the parts someone hid on the song cards, on <html> before the first paint (lib/listParts.ts)
 	const hide = parseHide(event.cookies.get('hide')).join(' ');

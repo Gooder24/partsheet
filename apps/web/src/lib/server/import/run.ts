@@ -14,6 +14,7 @@ import { saveSong, type SongEdit } from '../edit.ts';
 import { canEdit, type User } from '../auth.ts';
 import { cleanAbc, notesOf, saveNotes } from '../songNotes.ts';
 import { saveSource } from '../songSources.ts';
+import { SITE } from '#lib/web.ts';
 import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
 export type ImportEvent =
@@ -122,7 +123,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		const names = new Map(all<{ name: string }>('SELECT name FROM tags').map((t) => [t.name.toLowerCase(), t.name]));
 		const tags = [...new Set((d.tags ?? []).flatMap((t) => names.get(t.toLowerCase()) ?? []))];
 		const unknown = (d.tags ?? []).filter((t) => !names.has(t.toLowerCase()));
-		if (unknown.length) yield { status: 'info', label: `${nr}${title}: tagy, ktoré Partsheet nemá, vynechané: ${unknown.join(', ')}` };
+		if (unknown.length) yield { status: 'info', label: `${nr}${title}: tagy, ktoré ${SITE.nazov} nemá, vynechané: ${unknown.join(', ')}` };
 
 		// only categories the database knows
 		const cats = new Map(all<{ name: string }>('SELECT name FROM categories').map((c) => [c.name.toLowerCase(), c.name]));
@@ -307,7 +308,7 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 			yield { status: 'progress', label: '🎧 Posielam nahrávku…' };
 			yield* fromRecording(await submitAudio({ file }), '', file.name.replace(/\.[^.]+$/, ''), true);
 		} else if (/\.pdf$/i.test(file.name)) {
-			yield { status: 'error', error: 'PDF spevník Partsheet zatiaľ nečíta. Skopíruj z neho text piesní a vlož ho do Textu.' };
+			yield { status: 'error', error: 'PDF spevník sa zatiaľ prečítať nedá. Skopíruj z neho text piesní a vlož ho do Textu.' };
 		} else yield* fromSongs(decodeText(new Uint8Array(await file.arrayBuffer())));
 	} else {
 		const urls = [...new Set(input.urls)];

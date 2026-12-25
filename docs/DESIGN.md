@@ -100,13 +100,13 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
   Kde sa vyberá (editor, Môj part), je pri ikone vždy aj slovo.
 - **Obtiažnosť:** tri stĺpiky vo farbe stupňa so slovom. V editore je výber z tých istých
   troch značiek (`dseg`), nie rozbaľovací zoznam, aby úprava vyzerala ako pieseň.
-- **Riadok piesne** (knižnica, hľadanie, mobil): názov, potom `18+` a `na kontrolu`, vpravo oko so zobrazeniami. Pod ním
+- **Riadok piesne** (knižnica, hľadanie, mobil): názov, potom `18+` a oranžové `bez kontroly`, vpravo oko so zobrazeniami. Pod ním
   interpret a kategória, vpravo ikony nástrojov, farebná obtiažnosť a zámok, ak pieseň vidí len skupina. Verejná
   pieseň nemá žiadnu značku, je to bežný stav. Potom riadok so zhodou a farebné tagy.
 - **18+** je plná tónerová značka s bielym textom: nie je to tag ani stav, je to upozornenie na obsah, preto sa
   nepodobá ani na čip tagu, ani na prerušovaný stav.
 - **Editor piesne:** Názov, Interpret (s „bez interpreta“), Kategória, Obtiažnosť, Nástroje, Tagy, YouTube a tri
-  prepínače vedľa seba: Verejná, Obsah 18+, Na kontrolu. Pôvodný interpret, Prekladateľ a Pôvod akordov Karol
+  prepínače vedľa seba: Verejná, Obsah 18+, Bez kontroly. Pôvodný interpret, Prekladateľ a Pôvod akordov Karol
   31. 10. zrušil, v Partsheete nie sú.
 - **Tlačidlo do iného módu** nesie záložku toho módu, napr. modrá pri Upraviť v Akordoch.
 - **Posun textu** (`autoscroll`) je v každom zobrazení piesne: Texty, Akordy, Noty aj mobil. Spustí ho medzerník,
@@ -164,7 +164,7 @@ v `apps/web/src/lib/zoznam.ts`.
   ich odstráni pri vložení.
 - 8 názvov piesní a 1 interpret končia zatúlanou úvodzovkou (`Neopustíš "`) alebo prázdnym párom `""`, ide o pozostatok importu.
 - 78 piesní nemá interpreta naschvál: Karol tak značil nedokončené piesne, lebo sa nedali označiť inak. V editore
-  sú preto dve veci zvlášť: **bez interpreta** (ľudová, koleda, neznámy autor) a **na kontrolu** (nedokončená).
+  sú preto dve veci zvlášť: **bez interpreta** (ľudová, koleda, neznámy autor) a **bez kontroly** (nedokončená, do 25. 12. 2026 „na kontrolu“).
   Migrácia má tých 78 prejsť s Karolom a rozdeliť ich medzi tieto dva stavy.
 - Tobiášov spevník patrí účtu 34, ktorý už neexistuje. Prehľad ukazuje „zmazaný účet“.
 - Jakub má dva účty (JakubOriesek a Oriešek).

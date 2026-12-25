@@ -221,7 +221,7 @@ export const upravMiesto = (id: number, user: User, meno: unknown, druh: unknown
 export const zrusMiesto = (id: number, user: User): string | null => zmen((s) => {
 	const x = s.miesta.find((y) => y.id === id);
 	if (!x) return 'Také miesto nemáme.';
-	if (!user.admin && x.vytvoril !== user.id) return 'Miesto zruší len ten, kto ho založil, alebo správca Partsheetu.';
+	if (!user.admin && x.vytvoril !== user.id) return 'Miesto zruší len ten, kto ho založil, alebo správca stránky.';
 	s.miesta = s.miesta.filter((y) => y !== x);
 	for (const z of Object.values(s.spevniky)) if (z.miesto === id) z.miesto = null;
 	return null;

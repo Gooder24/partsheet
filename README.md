@@ -24,14 +24,20 @@ ORIGIN=https://example.org pnpm --filter web build
 PARTSHEET_DB=/path/to/partsheet.sqlite PORT=3000 node apps/web/build
 ```
 
-`VITE_WEB=general` at build time makes general.dvoriste.xyz, the same app for all songs that are not Christian or
-parodies: no catalogue at `/zoznam`, no Masses (`apps/web/src/lib/web.ts`). It runs on hp in `~/general` as
-`general-web`, with a database of its own and `SPEVNIK_CATEGORY=Slovenské`:
+## Three sites, one code
 
-```sh
-VITE_WEB=general ORIGIN=https://general.dvoriste.xyz pnpm --filter web build
-rsync -a --delete apps/web/build/ hp:general/apps/web/build/ && ssh hp systemctl --user restart general-web
-```
+`VITE_WEB` at build time picks the site; `apps/web/src/lib/web.ts` holds everything they differ in, and the import, the
+check of imported songs and the songbooks are the same on all three. Each has a database of its own and lists only the
+songbooks its songs are in.
+
+| `VITE_WEB` | site | on hp | what differs |
+| --- | --- | --- | --- |
+| none | partsheet.dvoriste.xyz | `~/partsheet`, unit `partsheet-demo` | Christian songs, Masses |
+| `general` | general.dvoriste.xyz | `~/general`, `general-web` | no catalogue at `/zoznam`, no Masses |
+| `parodie` | parodie.dvoriste.xyz | `~/dvoriste-parodie`, `dvoriste-parodie` | a visitor reads words only, chords are for someone signed in; no Masses |
+
+The units set `SPEVNIK_CATEGORY` (the category of a new song) and `PARTSHEET_AUDIO_URL` (the service on asus that reads
+recordings, links and photos: without it the import takes only text).
 
 `data/` is ignored by git: the dump and the database contain password hashes.
 
@@ -39,7 +45,8 @@ rsync -a --delete apps/web/build/ hp:general/apps/web/build/ && ssh hp systemctl
 
 CI (`.github/workflows/ci.yml`) runs on every pull request and push to `main`: `pnpm test` (engine, web and
 migration), `pnpm check`, then it builds the app on a database made from a small sample dump
-(`scripts/sample-db.mjs`, no real accounts) and `pnpm smoke` checks that every mode of the built server answers.
+(`scripts/sample-db.mjs`, no real accounts) and `pnpm smoke` checks that every mode of the built server answers, for each
+of the three sites.
 
 Land a PR with `scripts/land.sh <number>`. It merges only when CI passed on the PR's current head and the head is
 up to date with `main`. Nothing on GitHub enforces that, so do not use the merge button.
