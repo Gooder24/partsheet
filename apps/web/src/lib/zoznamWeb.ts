@@ -7,5 +7,7 @@ export const WEB = {
 	/** whether a recording can be imported from its link (/chords/import); without it a song is added in the editor */
 	import: false,
 	/** the playlist the list comes from, which anyone can save to their library */
-	spotify: 'https://open.spotify.com/playlist/1oUiQjLXgYirbDVV3vKOyW'
-} as { nazov: string; nadpis: string; spotify: string; modNavstevnika: 'chords' | 'lyrics'; import: boolean };
+	spotify: 'https://open.spotify.com/playlist/1oUiQjLXgYirbDVV3vKOyW',
+	/** the same songs on YouTube Music, filled day by day; `hotovy` is when it will have them all, null once it has */
+	youtube: { url: 'https://music.youtube.com/playlist?list=PLKtKwbfiqVJs', hotovy: '11.\u00a0januára' }
+} as { nazov: string; nadpis: string; spotify: string; youtube: { url: string; hotovy: string | null }; modNavstevnika: 'chords' | 'lyrics'; import: boolean };
