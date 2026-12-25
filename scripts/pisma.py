@@ -56,12 +56,13 @@ for name, weight in FACES:
     for block in re.findall(r'@font-face \{(.*?)\}', css, re.S):
         family = re.search(r"font-family: '([^']+)'", block)[1]
         file = re.search(r'files/([\w-]+)\.woff2', block)[1]
-        points = codes(re.search(r'unicode-range: ([^;]+);', block)[1])
+        o = subset.Options(flavor='woff2', layout_features=FEATURES, hinting=False, notdef_outline=True, glyph_names=False)
+        font = subset.load_font(str(FONTS / name / 'files' / f'{file}.woff2'), o)
+        # a sign the font does not have (@fontsource names it anyway) would be a download for nothing
+        points = codes(re.search(r'unicode-range: ([^;]+);', block)[1]) & set(font.getBestCmap())
         kept = set()
         if '-latin' in file:
-            o = subset.Options(flavor='woff2', layout_features=FEATURES, hinting=False, notdef_outline=True, glyph_names=False)
-            font = subset.load_font(str(FONTS / name / 'files' / f'{file}.woff2'), o)
-            kept = KEEP & points & set(font.getBestCmap())
+            kept = KEEP & points
             s = subset.Subsetter(o)
             s.populate(unicodes=kept)
             s.subset(font)

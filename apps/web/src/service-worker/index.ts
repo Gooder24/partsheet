@@ -68,9 +68,6 @@ function keyOf(input: string | URL) {
 }
 
 self.addEventListener('install', (event) => {
-	// the browser takes the code straight from the cache where it can, without waking the worker for every file
-	// (a browser without addRoutes may not know URLPattern either: it never gets to it here)
-	(event as { addRoutes?: (r: object[]) => Promise<void> }).addRoutes?.([{ condition: { urlPattern: new URLPattern({ pathname: '/_app/immutable/*.(js|css)' }) }, source: { cacheName: SHELL } }]).catch(() => {});
 	event.waitUntil((async () => {
 		const shell = await caches.open(SHELL);
 		// the blank page signed out: who is signed in comes with the data

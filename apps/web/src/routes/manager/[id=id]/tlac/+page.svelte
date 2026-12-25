@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '#lib/ds/inde.css';
+	// the letters of other languages come with this page, not a moment later: the songs are measured in them
+	import '#lib/ds/pisma/ine.css';
 	import { isChordLine } from '@partsheet/engine';
 	import Header from '#lib/components/Header.svelte';
 	import { tick } from 'svelte';
