@@ -18,7 +18,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import analyze, claude, fotka, refine
 
-HOST = os.environ.get('SPEVNIK_AUDIO_HOST', 'asus')
+# This machine's Tailscale address by default (not written here: the repo is public).
+HOST = os.environ.get('SPEVNIK_AUDIO_HOST') or (subprocess.run(['tailscale', 'ip', '-4'], capture_output=True, text=True).stdout.split() or ['127.0.0.1'])[0]
 PORT = int(os.environ.get('SPEVNIK_AUDIO_PORT', '8767'))
 TOTAL = 5
 MAX_UPLOAD = 50 * 2**20

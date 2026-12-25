@@ -6,7 +6,7 @@ import { renderIr } from './chords.ts';
 import { formatFinal } from './format.ts';
 import { markedToIr } from './text.ts';
 
-export const audioBase = () => (process.env.PARTSHEET_AUDIO_URL ?? 'http://asus:8767').replace(/\/+$/, '');
+export const audioBase = () => (process.env.PARTSHEET_AUDIO_URL ?? 'http://asus-vivobook-x1504v:8767').replace(/\/+$/, '');
 
 /** The sound files the service takes (AUDIO_EXT in its analyze.py). */
 export const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'webm', 'mp4', 'amr', '3gp'];
