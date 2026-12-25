@@ -10,7 +10,7 @@ const { dir } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, 'Duchov
 		(1, 'Verejná', 1, 3, 1, 0, '2026-11-01', '2026-11-01', 'la', 30),
 		(2, 'Na kontrolu', 1, 3, 1, 1, '2026-11-01', '2026-11-01', 'la', 20),
 		(3, 'Súkromná', 1, 2, 0, 0, '2026-11-01', '2026-11-01', 'la', 10);
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, content FROM songs;`);
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics_of(content) FROM songs;`);
 fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 1: { abc: 'X:1\nQ:1/4=144\nK:C\nC|', by: 'b', at: '', source: '' }, 3: { abc: 'X:1\nQ:60\nK:C\nC|', by: 'a', at: '', source: '' } }));
 const { library, libraryOrder, searchIndex, song, facets, seesPrivate } = await import('./songs.ts');
 

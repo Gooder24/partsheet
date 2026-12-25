@@ -9,6 +9,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { lyricsOf } from '../packages/engine/src/index.js';
 import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/server/zoznamDb.ts';
 
 const root = path.join(import.meta.dirname, '..');
@@ -65,7 +66,7 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 	for (const [id, title, content] of [[990020, 'Premietaná', first], [990021, 'Záverečná', '1. Posledná pieseň omše\nmá jednu slohu']] as const) {
 		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
 			VALUES (?, ?, 'Tester', ?, 1, 0, '2026-12-15', '2026-12-15', ?, 0)`).run(id, title, tester, content);
-		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Tester', content);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Tester', lyricsOf(content));
 	}
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
 		VALUES (9901, 'Omša na skúšku', '', ?, 1, '2026-12-15', '2026-12-15', '1-Omša', '1-990020,1-990021,', 2)`).run(tester);

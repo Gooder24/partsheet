@@ -19,7 +19,7 @@ const { dir, file } = skusobnaDb(`INSERT INTO categories (id, name) VALUES (1, '
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count) VALUES
 		(5, 'Tábor', ' v lete ', 2, 1, '2026-11-01', '2026-11-05', '1-Ráno,2-Večer', '1-2,1-1,2-12,2-2,', 4),
 		(6, 'Omša', '', 3, 1, '2026-12-01', '2026-12-01', '1-Vstup', '1-1,', 1);
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, content FROM songs;`);
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, artist, lyrics_of(content) FROM songs;`);
 const json = (name: string, data: unknown) => fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(data));
 json('song-notes', { 2: { abc: 'X:1\nQ:1/4=144\nK:D\nD|', by: 'b', at: '2026-11-01', source: 'z ucha' } });
 json('songbook-keys', { 5: { 1: 'A' } });
@@ -72,7 +72,7 @@ describe('Spevník v telefóne', () => {
 
 	it('searches and filters as the server does', () => {
 		const s = phone();
-		for (const q of ['', '?q=slava', '?q=pr', '?tag=om%C5%A1a', '?tempo=rychle', '?nastroj=Guitar&q=bohu', '?q=nic']) {
+		for (const q of ['', '?q=slava', '?q=pr', '?q=a', '?tag=om%C5%A1a', '?tempo=rychle', '?nastroj=Guitar&q=bohu', '?q=nic']) {
 			const url = new URL(`/chords${q}`, 'https://x');
 			expect(JSON.parse(JSON.stringify(libraryOf(s, url))), q).toEqual(JSON.parse(JSON.stringify(libraryPage(url, null))));
 		}

@@ -9,7 +9,7 @@ const { file } = skusobnaDb(`INSERT INTO users (id, username, name, password_has
 	INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content) VALUES
 		(10, 'Príď, Pane', 'Zbor', 2, 1, 0, '', '', 'C          G' || char(10) || 'Príď, Pane Ježišu'), (900011, 'Ďakujeme ti', NULL, 2, 1, 0, '', '', 'Ďakujeme ti, Pane'),
 		(12, 'Tajná', NULL, 3, 0, 0, '', '', 'G' || char(10) || 'Tajná pieseň'), (13, 'Nová', NULL, 2, 1, 1, '', '', 'D' || char(10) || 'Nová pieseň');
-	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), content FROM songs;
+	INSERT INTO songs_fts (rowid, title, artist, lyrics) SELECT id, title, coalesce(artist, ''), lyrics_of(content) FROM songs;
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs)
 		VALUES (5, 'Tábor', 'leto', 2, 1, '2026-06-01', '2026-06-01', '1-Ráno', '1-10,');`);
 const { cleanProgram, podlaDna, prePripravu, program, ulozProgram, zoznamProgramov } = await import('./program.ts');

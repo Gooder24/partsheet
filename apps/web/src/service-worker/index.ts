@@ -368,7 +368,8 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	const part = (await readKept<[string, WholeSong][]>(PART)) ?? [];
 	for (const [v, s] of part) have.set(s.id, [v, s]);
 	const todo = versions.filter(([id, v]) => have.get(id)?.[0] !== v);
-	Object.assign(status, { total: versions.length, saved: versions.length - todo.length, running: todo.length > 0 });
+	// never all of them before the whole songbook is written, also when nothing is left to fetch
+	Object.assign(status, { total: versions.length, saved: versions.length - (todo.length || 1), running: true });
 	await report();
 	for (let i = 0; i < todo.length; i += BATCH) {
 		const now = new Map(todo.slice(i, i + BATCH));
