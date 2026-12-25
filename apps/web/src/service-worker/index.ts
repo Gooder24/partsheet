@@ -381,7 +381,8 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 			have.set(s.id, [now.get(s.id) ?? '', s]);
 			part.push([now.get(s.id) ?? '', s]);
 		}
-		if (i + BATCH < todo.length) await keep(PART, part);
+		if (i + BATCH >= todo.length) break; // the last ones count once the whole songbook is written
+		await keep(PART, part);
 		status.saved += now.size;
 		await report();
 	}
@@ -390,6 +391,7 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	// a song kept by an older build has its words twice
 	for (const s of songs) delete (s as { lyrics?: string }).lyrics;
 	await keep(WHOLE, { v, versions, songs, frame } satisfies Whole);
+	status.saved = versions.length;
 	await cache.delete(PART);
 	kept = Promise.resolve({ v, versions: new Map(versions), book: songbookOf(songs, frame) });
 }
