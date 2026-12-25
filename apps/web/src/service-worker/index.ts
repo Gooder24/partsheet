@@ -20,6 +20,8 @@ const SONGBOOK = `spevnik-${FORMAT}`;
 // what the plátno of a place projects without a signal (its songbooks, its background picture): data of no one build,
 // so a new build leaves it (lib/premietanie.svelte.ts keeps it)
 const PLATNA = 'platna';
+// the fonts with the letters of other languages, once a song needed them: the same files in every build, so a new one leaves them
+const LETTERS = 'pisma';
 // the pages of a plátno that a tablet or the box by the projector starts from; they survive a cleaning of the download
 const PLATNO = /^\/platno(\/[A-Z0-9]{6}(\/hudobnik)?)?(\/__data\.json)?$/;
 // a slow network waits this long before a kept copy is shown instead
@@ -97,14 +99,14 @@ async function movePlatna() {
 
 self.addEventListener('activate', (event) => {
 	event.waitUntil((async () => {
-		for (const key of await caches.keys()) if (![SHELL, PAGES, SONGBOOK, PLATNA].includes(key)) await caches.delete(key);
+		for (const key of await caches.keys()) if (![SHELL, PAGES, SONGBOOK, PLATNA, LETTERS].includes(key)) await caches.delete(key);
 		await self.clients.claim();
 	})());
 	sync();
 });
 
 async function fromShell(request: Request) {
-	const cache = await caches.open(SHELL);
+	const cache = await caches.open(request.url.endsWith('.woff2') && !isLetters(request.url) ? LETTERS : SHELL);
 	const hit = await cache.match(request);
 	if (hit) return hit;
 	const res = await fetch(request);

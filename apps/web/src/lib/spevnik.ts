@@ -13,7 +13,8 @@ import type { Program, zoznamProgramov } from './server/program.ts';
 import type { categories, facets, SearchIndex, SongListItem, songs } from './server/songs.ts';
 import type { BookSource } from './server/songSources.ts';
 
-/** The shape of what the phone keeps. Another number makes every phone download the songbook again. */
+/** The shape of what the phone keeps. Another number makes every phone download the songbook again. A build from before
+ *  24. 12. 2026 reads the words of a song, which are no longer kept: going back to one, give it another number too. */
 export const FORMAT = 1;
 
 /** Its words alone (lyrics) are worked out from its text in the phone. */
