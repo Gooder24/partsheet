@@ -133,7 +133,7 @@
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
 <style>
-	.hud{position:fixed;inset:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--stol);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+	.hud{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--stol);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 	header{grid-row:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 20px;border-bottom:4px solid var(--akordy)}
 	.co{flex:1 1 220px;min-width:0}
 	h1{font:800 30px/1.05 var(--display)}

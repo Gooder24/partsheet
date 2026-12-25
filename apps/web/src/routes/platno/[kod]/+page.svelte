@@ -114,12 +114,14 @@
 	// ---- touch ----
 	let dole: { x: number; y: number; t: number } | null = null;
 	let mys = false;
+	let dotyk = -Infinity; // WebKit on Linux repeats every touch as a mouse
 	let drzi: ReturnType<typeof setTimeout> | undefined;
 	const pusti = () => { clearTimeout(drzi); dole = null; };
 	const onpointerdown = (e: PointerEvent) => {
 		if (!stav?.claimed || menu || inde || !e.isPrimary) return pusti();
-		mys = e.pointerType === 'mouse';
-		if (mys) return;
+		mys = e.pointerType === 'mouse' && e.timeStamp - dotyk > 700;
+		if (e.pointerType === 'mouse') return;
+		dotyk = e.timeStamp;
 		dole = { x: e.clientX, y: e.clientY, t: e.timeStamp };
 		clearTimeout(drzi);
 		drzi = setTimeout(() => { if (dole) { dole = null; menu = true; } }, 650);
@@ -129,6 +131,7 @@
 		const od = dole;
 		pusti();
 		if (!od) return;
+		dotyk = e.timeStamp;
 		const dx = e.clientX - od.x, dy = e.clientY - od.y;
 		if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) return dx < 0 ? live.next() : live.prev();
 		if (Math.hypot(dx, dy) > 24) return;
@@ -294,9 +297,9 @@
 	.hlasenie{position:absolute;left:2vw;bottom:2vh;font-size:2vh;color:#fff;background:var(--chyba);padding:.4em .8em;border-radius:10px}
 	.bez{position:absolute;right:1.2vh;bottom:1.2vh;width:1vh;height:1vh;min-width:6px;min-height:6px;border-radius:50%;background:#9AA3AA;opacity:.7}
 
-	.parovanie{position:absolute;inset:0;background:#000;display:grid;place-content:center;justify-items:center;gap:3vh;text-align:center;padding:0 6vw}
+	.parovanie{position:absolute;inset:0;background:#000;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:3vh;text-align:center;padding:0 6vw}
 	.parovanie .co{font:800 5vh/1.1 var(--display)}
-	.parovanie .kod{font:800 22vh/1 var(--cisla);letter-spacing:.08em;background:#fff;color:var(--toner);padding:.08em .22em .02em}
+	.parovanie .kod{font:800 min(22vh,19vw)/1 var(--cisla);letter-spacing:.08em;background:#fff;color:var(--toner);padding:.08em .22em .02em}
 	.parovanie .ako{font-size:3.2vh;line-height:1.4;color:#C9CED2;max-width:32em}
 	.parovanie .ako b{color:#fff}
 	.prevziat{min-height:52px;border:0;border-radius:10px;background:#fff;color:var(--toner);font:700 18px/1 var(--text);padding:0 22px;cursor:pointer}

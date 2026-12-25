@@ -64,6 +64,7 @@
 .ps .f input:focus,.ps .f textarea:focus{border-color:var(--toner);box-shadow:0 0 0 3px rgba(21,24,28,.12);outline:none}
 .ps .f select{height:46px;width:100%;min-width:0;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 16px var(--text);padding:0 10px}
 .ps .f select:hover{border-color:var(--sivy)}
+select{contain:paint} /* in WebKit a long option widens the whole page, and overflow does nothing there */
 .ps .f select:disabled{border-style:dashed;color:var(--sivy)}
 .login{display:flex;flex-direction:column;gap:14px;max-width:420px}
 .login .btn{align-self:flex-start}
@@ -174,7 +175,8 @@
 /* songbooks table and feed on the overview */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;margin-top:22px}
 .books td{padding-top:9px;padding-bottom:9px;vertical-align:middle}
-.books .nm{max-width:258px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the second value counts on phones under 375px, where the numbers beside the names were cut off */
+.books .nm{max-width:min(258px,calc(100vw - 117px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .books .nm span{color:var(--sivy);font-size:14px;margin-left:8px}
 .books .nm a{color:inherit;text-decoration:none}
 .books .nm a:hover b{text-decoration:underline}

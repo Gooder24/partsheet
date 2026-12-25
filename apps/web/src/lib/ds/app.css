@@ -64,7 +64,7 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .chip[aria-pressed=true]{background:var(--toner);border-color:var(--toner);color:var(--papier);font-weight:700}
 
 /* mode menu under the tab */
-.menu{position:absolute;left:0;top:calc(100% + 4px);width:372px;background:var(--papier);border:1.5px solid var(--toner);border-radius:0 12px 12px 12px;padding:8px;z-index:6;
+.menu{position:absolute;left:0;top:calc(100% + 4px);width:min(372px,calc(100vw - 32px));background:var(--papier);border:1.5px solid var(--toner);border-radius:0 12px 12px 12px;padding:8px;z-index:6;
   box-shadow:6px 6px 0 rgba(21,24,28,.12)}
 .menu a{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:4px;padding:10px 10px 10px 6px;border-radius:9px}
 .menu a:hover{background:var(--stol)}
