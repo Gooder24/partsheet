@@ -10,6 +10,7 @@
 	import { DRUHY } from '#lib/spolocenstva.ts';
 	import { toto } from '#lib/premietanie.svelte.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form }: PageProps = $props();
 	const p = $derived(data.premietac);
@@ -23,7 +24,7 @@
 	const toJa = $derived(!!p?.zariadenie && p.zariadenie.id === ja);
 </script>
 
-<svelte:head><title>{data.meno}, Partsheet</title></svelte:head>
+<svelte:head><title>{data.meno}, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
 <div class="shell">

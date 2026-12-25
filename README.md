@@ -24,6 +24,15 @@ ORIGIN=https://example.org pnpm --filter web build
 PARTSHEET_DB=/path/to/partsheet.sqlite PORT=3000 node apps/web/build
 ```
 
+`VITE_WEB=general` at build time makes general.dvoriste.xyz, the same app for all songs that are not Christian or
+parodies: no catalogue at `/zoznam`, no Masses (`apps/web/src/lib/web.ts`). It runs on hp in `~/general` as
+`general-web`, with a database of its own and `SPEVNIK_CATEGORY=Slovenské`:
+
+```sh
+VITE_WEB=general ORIGIN=https://general.dvoriste.xyz pnpm --filter web build
+rsync -a --delete apps/web/build/ hp:general/apps/web/build/ && ssh hp systemctl --user restart general-web
+```
+
 `data/` is ignored by git: the dump and the database contain password hashes.
 
 ## CI and landing a PR

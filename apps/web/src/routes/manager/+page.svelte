@@ -10,6 +10,7 @@
 	import Lock from '~icons/iconoven/lock';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	const date = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-'); return `${+d}. ${+m}. ${y}`; };
@@ -19,7 +20,7 @@
 	const OLD = 'https://spevnik.mustangy.sk';
 </script>
 
-<svelte:head><title>Spevníky, Partsheet</title></svelte:head>
+<svelte:head><title>Spevníky, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" list />
 <div class="shell">
@@ -28,7 +29,7 @@
 	</SpevnikyNav>
 	<main>
 		<h1 class="page">Prehľad</h1>
-		{#if page.data.user}<p class="add"><a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a> <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
+		{#if page.data.user}<p class="add">{#if SITE.duchovne}<a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a>{/if} <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
 		<div class="cols">
 			<section>
 				{#if data.programy.length}

@@ -6,6 +6,7 @@
 	import KnihyKde from '#lib/components/KnihyKde.svelte';
 	import { ludi } from '#lib/spolocenstva.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form }: PageProps = $props();
 	let skopirovane = $state(false);
@@ -16,7 +17,7 @@
 	}
 </script>
 
-<svelte:head><title>{data.meno}, Partsheet</title></svelte:head>
+<svelte:head><title>{data.meno}, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
 <div class="shell">
@@ -29,7 +30,7 @@
 			<section>
 				<h3 class="sec">Spevníky</h3>
 				<KnihyKde knihy={data.spevniky} ukaz="miesto" prazdne="Spoločenstvo zatiaľ nemá žiadny spevník." />
-				{#if data.clen}<p class="add"><a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a> <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
+				{#if data.clen}<p class="add">{#if SITE.duchovne}<a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a>{/if} <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
 			</section>
 			{#if data.ludia}
 				<section>

@@ -14,6 +14,7 @@
 	import { tempoById } from '#lib/notes/tempo.ts';
 	import type { Filter } from '#lib/server/songs.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, params }: PageProps = $props();
 	// a song opened from here walks this list with Predošlá, Ďalšia and swipe, and Späť comes back to it
@@ -99,7 +100,7 @@
 	);
 </script>
 
-<svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, Partsheet</title></svelte:head>
+<svelte:head><title>{data.q ? `„${data.q}“` : 'Knižnica'}, {SITE.nazov}</title></svelte:head>
 
 <Header mode={params.mode} q={data.q} list />
 <div class="shell">

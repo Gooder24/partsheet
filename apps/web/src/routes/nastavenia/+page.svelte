@@ -9,6 +9,7 @@
 	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
 	import { forgetList } from '#lib/songList.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	const mode = $derived(data.mode as Mode);
@@ -22,7 +23,7 @@
 	}
 </script>
 
-<svelte:head><title>Nastavenia, Partsheet</title></svelte:head>
+<svelte:head><title>Nastavenia, {SITE.nazov}</title></svelte:head>
 
 <Header {mode} />
 <main class="settings">

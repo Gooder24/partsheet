@@ -3,10 +3,12 @@ import type { User } from '#lib/server/auth.ts';
 import { setChecked } from '#lib/server/edit.ts';
 import { dajVerdikt, dalsiaNaOverenie, detail, doplnOdkaz, filterZ, nahodnaNaPocuvanie, pas, priradClena, spoj, zacniPocuvat, zmenPoznamku, zmenStav, zoznam, type Chyba } from '#lib/server/zoznam.ts';
 import { isStav } from '#lib/zoznam.ts';
+import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 // anyone may look, filter and play; what changes the catalogue is for someone signed in
 export const load: PageServerLoad = ({ locals, url, setHeaders }) => {
+	if (!SITE.duchovne) redirect(307, '/');
 	// the page differs with who is signed in and changes under many hands
 	setHeaders({ 'cache-control': 'private, no-store' });
 	const f = filterZ(url.searchParams, locals.user);

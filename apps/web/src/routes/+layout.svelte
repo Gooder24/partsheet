@@ -10,6 +10,7 @@
 	import { applyHide } from '#lib/listParts.ts';
 	import ZiskXp from '#lib/components/ZiskXp.svelte';
 	import type { LayoutProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { children }: LayoutProps = $props();
 	// a plátno is an app of its own on a tablet's home screen, with its own manifest (routes/platno/[kod])
@@ -29,9 +30,9 @@
 	<link rel="icon" href={favicon} />
 	<link rel="apple-touch-icon" href="/icon-180.png" />
 	{#if !platno}
-		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="manifest" href={SITE.manifest} />
 		<meta name="theme-color" content="#E8ECEC" />
-		<meta name="apple-mobile-web-app-title" content="Partsheet" />
+		<meta name="apple-mobile-web-app-title" content={SITE.nazov} />
 	{/if}
 </svelte:head>
 

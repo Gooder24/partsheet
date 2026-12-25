@@ -8,6 +8,7 @@
 	import { bookList, rememberList, unique } from '#lib/songList.ts';
 	import { modeOf } from '#lib/modes.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	const book = $derived(data.book);
@@ -18,7 +19,7 @@
 	const lyrics = modeOf('lyrics');
 </script>
 
-<svelte:head><title>{book.name}, Partsheet</title></svelte:head>
+<svelte:head><title>{book.name}, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" list />
 <div class="shell">

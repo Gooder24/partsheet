@@ -9,6 +9,7 @@
 	import { connect, sirkaTextu } from '#lib/premietanie.svelte.ts';
 	import { stepAt, wordSize } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
@@ -34,7 +35,7 @@
 	const slova = $derived(stav ? `${stav.queue[stav.pos.song]}:${stav.pos.step}:${stav.blank}` : '');
 </script>
 
-<svelte:head><title>{stav?.name ?? 'Plátno'}, výstup, Partsheet</title></svelte:head>
+<svelte:head><title>{stav?.name ?? 'Plátno'}, výstup, {SITE.nazov}</title></svelte:head>
 
 <div class="vystup {ako} {pozadie}" bind:clientWidth={w} bind:clientHeight={h} data-pozadie={pozadie}>
 	{#key slova}

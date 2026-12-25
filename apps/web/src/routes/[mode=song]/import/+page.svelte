@@ -7,6 +7,7 @@
 	import type { ImportEvent } from '#lib/server/import/run.ts';
 	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, params }: PageProps = $props();
 
@@ -74,7 +75,7 @@
 	</li>
 {/snippet}
 
-<svelte:head><title>Importovať piesne, Partsheet</title></svelte:head>
+<svelte:head><title>Importovať piesne, {SITE.nazov}</title></svelte:head>
 
 <Header mode={params.mode} />
 <main class="edit import">

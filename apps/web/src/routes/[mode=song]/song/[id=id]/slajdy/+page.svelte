@@ -7,6 +7,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import { parseSlides, stepsOf } from '#lib/slides.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form, params }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
@@ -24,7 +25,7 @@
 	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
 </script>
 
-<svelte:head><title>Slajdy: {data.title}, Partsheet</title></svelte:head>
+<svelte:head><title>Slajdy: {data.title}, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <Header mode={params.mode} />

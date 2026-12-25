@@ -4,6 +4,7 @@
 	import { modeOf, isSongMode, type Mode } from '#lib/modes.ts';
 	import ModeTab from './ModeTab.svelte';
 	import Search from '~icons/iconoven/search';
+	import { SITE } from '#lib/web.ts';
 
 	// list: a page whose main thing is a list (library, Spevníky). On a phone its search field is a card under
 	// the coloured line; elsewhere (a song, Nastavenia) the field waits behind the magnifier so the page keeps its height.
@@ -37,7 +38,7 @@
 
 <header class="bar" class:list class:open style="--c:var(--{modeOf(mode).color})">
 	<div class="brand">
-		<a class="wordmark" href="/">Partsheet</a>
+		<a class="wordmark" href="/">{SITE.nazov}</a>
 		<ModeTab {mode} />
 	</div>
 	<form class="search" action="/{target}" method="get" role="search">
@@ -50,7 +51,7 @@
 		<button type="button" class="zrusit" onclick={() => (open = false)}>Zrušiť</button>
 	{/if}
 	<div class="who">
-		<span>Zbor Mustangy</span>
+		{#if SITE.duchovne}<span>Zbor Mustangy</span>{/if}
 		{#if page.data.user}<a class="me" href="/nastavenia?od={mode}">{page.data.user.name}</a>
 		{:else}<a class="lnk" href="/prihlasenie?spat={encodeURIComponent(page.url.pathname + page.url.search)}">Prihlásiť</a>{/if}
 	</div>

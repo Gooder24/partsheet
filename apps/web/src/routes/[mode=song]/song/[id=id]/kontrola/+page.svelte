@@ -4,6 +4,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import SongEditor from '#lib/components/SongEditor.svelte';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form, params }: PageProps = $props();
 	let done: HTMLButtonElement | undefined = $state();
@@ -13,7 +14,7 @@
 	};
 </script>
 
-<svelte:head><title>Kontrola: {data.song.title}, Partsheet</title></svelte:head>
+<svelte:head><title>Kontrola: {data.song.title}, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <Header mode={params.mode} />

@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { SITE } from '#lib/web.ts';
 
 	let failed = $state(false);
 	let again: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +35,7 @@
 	});
 </script>
 
-<svelte:head><title>Plátno, Partsheet</title></svelte:head>
+<svelte:head><title>Plátno, {SITE.nazov}</title></svelte:head>
 
 <main class="caka">
 	{#if failed}

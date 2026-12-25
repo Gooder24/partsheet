@@ -3,11 +3,12 @@
 	import Header from '#lib/components/Header.svelte';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 </script>
 
-<svelte:head><title>Pozvánka: {data.meno}, Partsheet</title></svelte:head>
+<svelte:head><title>Pozvánka: {data.meno}, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
 <main class="edit spol">

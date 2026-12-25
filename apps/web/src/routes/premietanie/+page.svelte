@@ -3,6 +3,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form }: PageProps = $props();
 	const q = $derived(data.book ? `?spevnik=${data.book}` : '');
@@ -10,7 +11,7 @@
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 </script>
 
-<svelte:head><title>Premietanie, Partsheet</title></svelte:head>
+<svelte:head><title>Premietanie, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
 <div class="shell">

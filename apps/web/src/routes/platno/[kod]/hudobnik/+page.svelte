@@ -10,6 +10,7 @@
 	import { akordovy, riadkySlajdu, type ProgAkordy } from '#lib/akordy.ts';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
@@ -96,7 +97,7 @@
 	};
 </script>
 
-<svelte:head><title>{stav?.name || data.name}, pre hudobníkov, Partsheet</title></svelte:head>
+<svelte:head><title>{stav?.name || data.name}, pre hudobníkov, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <div class="hud">

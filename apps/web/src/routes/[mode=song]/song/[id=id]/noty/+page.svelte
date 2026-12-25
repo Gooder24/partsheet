@@ -3,11 +3,12 @@
 	import Header from '#lib/components/Header.svelte';
 	import NotesEditor from '#lib/components/NotesEditor.svelte';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form, params }: PageProps = $props();
 </script>
 
-<svelte:head><title>Noty {data.title}, Partsheet</title></svelte:head>
+<svelte:head><title>Noty {data.title}, {SITE.nazov}</title></svelte:head>
 
 <Header mode={params.mode} />
 <main class="edit">

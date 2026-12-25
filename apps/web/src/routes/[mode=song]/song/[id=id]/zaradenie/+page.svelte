@@ -5,6 +5,7 @@
 	import Header from '#lib/components/Header.svelte';
 	import { CASTI, OBDOBIA, ORD, ROLY, TEMY, type Cast, type Obdobie, type Ord, type Rola, type Tema } from '#lib/program/typy.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, params }: PageProps = $props();
 	const p = $derived(data.piesen);
@@ -29,7 +30,7 @@
 	};
 </script>
 
-<svelte:head><title>Na čo sa hodí {p.title}, Partsheet</title></svelte:head>
+<svelte:head><title>Na čo sa hodí {p.title}, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 {#snippet vyber(nadpis: string, co: Record<string, string>, zvolene: string[], klik: (k: string) => void, pomoc: string, poradie = true)}

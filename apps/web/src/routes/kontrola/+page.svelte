@@ -1,9 +1,10 @@
 <script lang="ts">
 	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
+	import { SITE } from '#lib/web.ts';
 </script>
 
-<svelte:head><title>Kontrola s videom, Partsheet</title></svelte:head>
+<svelte:head><title>Kontrola s videom, {SITE.nazov}</title></svelte:head>
 
 <Header mode="chords" />
 <main class="edit">

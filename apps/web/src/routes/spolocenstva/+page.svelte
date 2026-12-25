@@ -5,11 +5,12 @@
 	import { DRUHY, ludi, spevnikov } from '#lib/spolocenstva.ts';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>Spoločenstvá a miesta, Partsheet</title></svelte:head>
+<svelte:head><title>Spoločenstvá a miesta, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
 <div class="shell">

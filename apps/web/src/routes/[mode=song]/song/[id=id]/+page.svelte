@@ -22,6 +22,7 @@
 	import Eye from '~icons/iconoven/eye';
 	import YouTube from '~icons/simple-icons/youtube';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data, params }: PageProps = $props();
 	const s = $derived(data.song);
@@ -141,7 +142,7 @@
 	};
 </script>
 
-<svelte:head><title>{s.title}, Partsheet</title></svelte:head>
+<svelte:head><title>{s.title}, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
 <Header mode={params.mode} />
@@ -274,7 +275,7 @@
 			{/if}
 			{#if chords && (s.capo || s.capoAlt)}<div><dt>Capo</dt><dd>{s.capo || 'bez capa'}{s.capoAlt ? `, inak ${s.capoAlt}` : ''}</dd></div>{/if}
 			{#if s.tags.length}<div><dt>Tagy</dt><dd class="tgs">{#each s.tags as t}<Tag name={t.name} color={t.color} href={tagOnly(t.name)} />{/each}</dd></div>{/if}
-			{#if data.hodiSa}<div><dt>Hodí sa na</dt><dd>{data.hodiSa.na}{#if !data.hodiSa.potvrdene}<span class="when">, určil počítač</span>{/if}{#if data.editable}{' '}<a class="lnk" href="/{params.mode}/song/{s.id}/zaradenie">Opraviť</a>{/if}</dd></div>{/if}
+			{#if data.hodiSa && SITE.duchovne}<div><dt>Hodí sa na</dt><dd>{data.hodiSa.na}{#if !data.hodiSa.potvrdene}<span class="when">, určil počítač</span>{/if}{#if data.editable}{' '}<a class="lnk" href="/{params.mode}/song/{s.id}/zaradenie">Opraviť</a>{/if}</dd></div>{/if}
 			{#if s.songbooks.length}<div><dt>V spevníkoch</dt><dd>{s.songbooks.join(', ')}</dd></div>{/if}
 			<div><dt>Pridal</dt><dd>{s.owner ? `${s.owner}, ` : ''}<span class="num">{day(s.created)}</span></dd></div>
 			{#if day(s.modified) !== day(s.created)}<div><dt>Naposledy upravené</dt><dd class="num">{day(s.modified)}</dd></div>{/if}

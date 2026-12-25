@@ -15,6 +15,7 @@
 	import { budemPremietat, chcem, chcemOd, connect, premietam, sirkaTextu, toto } from '#lib/premietanie.svelte.ts';
 	import { isLayout, stepAt, upcoming, wordSize, type Layout } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
+	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
@@ -209,7 +210,7 @@
 </script>
 
 <svelte:head>
-	<title>{stav?.name || data.name || 'Plátno'}, Partsheet</title>
+	<title>{stav?.name || data.name || 'Plátno'}, {SITE.nazov}</title>
 	<!-- saved to a tablet's home screen it is an app of its own, which opens on this plátno (+layout.svelte leaves these out) -->
 	<link rel="manifest" href="/platno/{data.kod}/manifest.webmanifest" />
 	<meta name="theme-color" content="#000000" />
