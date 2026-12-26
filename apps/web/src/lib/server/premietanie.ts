@@ -13,7 +13,7 @@ import type { ProgAkordy } from '#lib/akordy.ts';
 import { breakLine, draftSlides, parseSlides, stepsOf, textSteps } from '#lib/slides.ts';
 import { datum } from '#lib/program/den.ts';
 import { MODLITBY } from '#lib/program/modlitby.ts';
-import jks from '#lib/program/jks.json' with { type: 'json' };
+import jksRaw from '#lib/program/jks.json?raw';
 import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
 import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
 
@@ -217,10 +217,11 @@ export function subscribe(code: string, role: Role, send: (s: Stav) => void): ((
 // A program of a Mass or of worship also holds hymns of the JKS and prayers: in the queue, where a song is its id, a
 // hymn is its number with a minus and a prayer -(10000 + its number), so a queue stays a list of numbers.
 const MODLITBA = 10_000;
-const HYMNS = new Map((jks as { n: number; t: string }[]).map((j) => [-j.n, j.t]));
+let hymnsMap: Map<number, string> | null = null;
+const getHymns = () => (hymnsMap ??= new Map((JSON.parse(jksRaw) as { n: number; t: string }[]).map((j) => [-j.n, j.t])));
 const PRAYERS = new Map(Object.values(MODLITBY).map((m) => [-(MODLITBA + m.cislo), m]));
 function unsung(id: number): ProgSong | null {
-	const hymn = HYMNS.get(id), prayer = PRAYERS.get(id);
+	const hymn = getHymns().get(id), prayer = PRAYERS.get(id);
 	const of = { id, drafted: false, problems: [] };
 	// the words of a hymn are in the book people hold, the screen says which one to open
 	if (hymn) return { ...of, title: hymn, artist: `JKS ${-id}`, steps: [{ label: 'JKS', note: '', lines: [`JKS ${-id}`, ...breakLine(hymn)], part: 1, of: 1 }] };
@@ -262,7 +263,7 @@ function poradie(id: number): { name: string; ids: number[] } | null {
 	const known = exists(ids);
 	return { name: b.name, ids: ids.filter((x) => known.has(x)).slice(0, MAX_QUEUE) };
 }
-const exists = (ids: number[]) => new Set([...ids.filter((id) => HYMNS.has(id) || PRAYERS.has(id)),
+const exists = (ids: number[]) => new Set([...ids.filter((id) => id < 0 && (PRAYERS.has(id) || getHymns().has(id))),
 	...(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : [])]);
 
 // the song on the screen stays the song on the screen when the program around it changes

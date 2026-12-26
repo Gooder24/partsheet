@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { detectUseInternationalNotation, lyricsOf } from '@partsheet/engine';
 import { all } from './db.ts';
 import { now, subor } from './subor.ts';
@@ -8,14 +9,15 @@ import { keyOf } from '#lib/key.ts';
 import { bez } from '#lib/program/den.ts';
 import { maAleluja, odhad, zhodaSMisalom } from '#lib/program/odhad.ts';
 import { CASTI, jeKluc, OBDOBIA, ORD, ROLY, TEMY, type Ord, type Piesen, type Zaradenie } from '#lib/program/typy.ts';
-import zaklad from './zaradenie.json' with { type: 'json' };
+import zakladRaw from './zaradenie.json?raw';
 
 // Where each song fits ("Hodí sa na" on its page). What a person saved is in data/zaradenie.json next to the database,
 // { "<song id>": Zaradenie & { kto, kedy } }, which the sync never touches; under it lies zaradenie.json beside this
 // file, the 433 songs sorted once by a computer; any other song is guessed from its words (lib/program/odhad.ts).
 const { look, read, write } = subor<Record<string, Zaradenie & { kto: string; kedy: string }>>('zaradenie.json', {});
 type Zaklad = Zaradenie & { potvrdene: boolean; dvojniky?: number[] };
-const ZAKLAD = zaklad as unknown as Record<string, Zaklad>;
+let zakladCache: Record<string, Zaklad> | null = null;
+const getZaklad = () => (zakladCache ??= JSON.parse(zakladRaw) as Record<string, Zaklad>);
 
 /** Saves where a song fits; null gives it back to the computer. */
 export function saveZaradenie(user: User, songId: number, z: Zaradenie | null) {
@@ -48,14 +50,14 @@ const zaciatok = (lyrics: string) => lyrics.split('\n').map((l) => l.replace(/^\
 
 type Riadok = { id: number; title: string; artist: string | null; content: string; modified: string; needs_review: number; public: number; nsfw: number; owner_id: number | null };
 // what is read from the words (key, missal, guess) is kept until the song changes; the process holds a few hundred songs
-type Vypocet = Pick<Piesen, 'key' | 'zaciatok' | 'aleluja'> & { odtlacok: string; content: string; odhad: Zaradenie; zhoda: Partial<Record<Ord, number>> };
+type Vypocet = Pick<Piesen, 'key' | 'zaciatok' | 'aleluja'> & { odtlacok: string; contentHash: string; odhad: Zaradenie; zhoda: Partial<Record<Ord, number>> };
 const vypocty = new Map<number, Vypocet>();
 
 function vypocet(r: Riadok, tags: string[], tempo: number | null): Vypocet {
-	const odtlacok = `${r.modified}|${r.title}|${tags.join(',')}|${tempo}`, mam = vypocty.get(r.id);
-	if (mam?.odtlacok === odtlacok && mam.content === r.content) return mam;
+	const odtlacok = `${r.modified}|${r.title}|${tags.join(',')}|${tempo}`, contentHash = crypto.createHash('sha1').update(r.content).digest('base64'), mam = vypocty.get(r.id);
+	if (mam?.odtlacok === odtlacok && mam.contentHash === contentHash) return mam;
 	const lyrics = lyricsOf(r.content);
-	const x: Vypocet = { odtlacok, content: r.content, key: slovenskaTonina(r.content), zaciatok: zaciatok(lyrics), aleluja: maAleluja(`${r.title} ${lyrics}`), odhad: odhad({ ...r, lyrics, tags, tempo }), zhoda: {} };
+	const x: Vypocet = { odtlacok, contentHash, key: slovenskaTonina(r.content), zaciatok: zaciatok(lyrics), aleluja: maAleluja(`${r.title} ${lyrics}`), odhad: odhad({ ...r, lyrics, tags, tempo }), zhoda: {} };
 	vypocty.set(r.id, x);
 	return x;
 }
@@ -73,6 +75,7 @@ export function piesne(viewer: Viewer, ids?: number[]): Piesen[] {
 	const rovnake = new Map<string, number[]>();
 	const vs = rows.map((r) => vypocet(r, tags.get(r.id) ?? [], bpm.get(r.id) ?? null)), kluce = rows.map((r, i) => `${bez(r.title)}|${bez(vs[i].zaciatok)}`);
 	rows.forEach((r, i) => rovnake.set(kluce[i], [...(rovnake.get(kluce[i]) ?? []), r.id]));
+	const ZAKLAD = getZaklad();
 	return rows.map((r, i) => {
 		const v = vs[i], z = ZAKLAD[r.id], clovek = ulozene[r.id];
 		const { ord, casti, obdobia, temy, chvaly, zivost, omsa, adoracia, liturgicka, poznamka }: Zaradenie = clovek ?? z ?? v.odhad;

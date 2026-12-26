@@ -30,7 +30,7 @@ export type ImportEvent =
 export type ImportInput = { mode: 'text'; text: string } | { mode: 'link'; urls: string[] } | { mode: 'file'; file: File }
 	/** artist: who sings the songs, for a songbook of one performer, which does not print it at each song */
 	| { mode: 'photo'; files: File[]; artist: string };
-export type ImportOptions = { private: boolean; youtube: boolean; category?: string; source?: string };
+export type ImportOptions = { private: boolean; youtube: boolean; category?: string; source?: string; onFileSent?: () => void };
 
 type Draft = {
 	title: string; artist: string; content: string; capo?: number; difficulty?: SongEdit['difficulty']; youtube?: string; noSearch?: boolean;
@@ -303,13 +303,26 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 	if (input.mode === 'text') yield* fromSongs(input.text);
 	else if (input.mode === 'photo') yield* fromPhotos(input.files, input.artist.trim());
 	else if (input.mode === 'file') {
-		const { file } = input;
-		if (isAudioFile(file.name)) {
+		const name = input.file.name;
+		if (isAudioFile(name)) {
 			yield { status: 'progress', label: '🎧 Posielam nahrávku…' };
-			yield* fromRecording(await submitAudio({ file }), '', file.name.replace(/\.[^.]+$/, ''), true);
-		} else if (/\.pdf$/i.test(file.name)) {
+			let job: { id: string } | { error: string };
+			try {
+				job = await submitAudio({ file: input.file });
+			} finally {
+				// Drop the File reference before waitAudio polls so GC can reclaim the 50 MiB buffer immediately.
+				(input as { file?: File }).file = undefined;
+				opt.onFileSent?.();
+			}
+			yield* fromRecording(job, '', name.replace(/\.[^.]+$/, ''), true);
+		} else if (/\.pdf$/i.test(name)) {
+			opt.onFileSent?.();
 			yield { status: 'error', error: 'PDF spevník sa zatiaľ prečítať nedá. Skopíruj z neho text piesní a vlož ho do Textu.' };
-		} else yield* fromSongs(decodeText(new Uint8Array(await file.arrayBuffer())));
+		} else {
+			const text = decodeText(new Uint8Array(await input.file.arrayBuffer()));
+			opt.onFileSent?.();
+			yield* fromSongs(text);
+		}
 	} else {
 		const urls = [...new Set(input.urls)];
 		const bad = urls.find((u) => !/^https?:\/\//i.test(u));

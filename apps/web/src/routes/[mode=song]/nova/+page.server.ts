@@ -1,12 +1,13 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { cleanEdit, editChoices, saveSong } from '#lib/server/edit.ts';
 import { naPridanie, zaradPiesen } from '#lib/server/zoznam.ts';
+import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // anyone signed in may add a song; it is theirs to edit afterwards. ?zoznam=<key>: a row of /zoznam, filled in
 export const load: PageServerLoad = ({ locals, url }) => {
 	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname + url.search)}`);
-	return { zoznam: naPridanie(locals.user, url.searchParams.get('zoznam')), choices: editChoices(), category: process.env.SPEVNIK_CATEGORY ?? 'Duchovné' };
+	return { zoznam: naPridanie(locals.user, url.searchParams.get('zoznam')), choices: editChoices(), category: process.env.SPEVNIK_CATEGORY ?? SITE.kategoria };
 };
 
 export const actions: Actions = {

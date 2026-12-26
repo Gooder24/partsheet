@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { editChoices } from '#lib/server/edit.ts';
 import { naPridanie } from '#lib/server/zoznam.ts';
+import { SITE } from '#lib/web.ts';
 import { ytId, ytOdkaz } from '#lib/zoznam.ts';
 import type { PageServerLoad } from './$types';
 
@@ -11,5 +12,5 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	const yt = ytId(url.searchParams.get('url'));
 	return {
 		odkaz: yt && ytOdkaz(yt), zoznam: naPridanie(locals.user, url.searchParams.get('zoznam')),
-	 categories: editChoices().categories, defaultCategory: process.env.SPEVNIK_CATEGORY ?? 'Duchovné' };
+	 categories: editChoices().categories, defaultCategory: process.env.SPEVNIK_CATEGORY ?? SITE.kategoria };
 };

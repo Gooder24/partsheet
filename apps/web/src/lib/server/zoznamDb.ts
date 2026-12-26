@@ -51,7 +51,7 @@ CREATE INDEX IF NOT EXISTS xp_kedy ON xp_events(kedy);
 export function otvorZoznam(file: string) {
 	const db = new DatabaseSync(file, { timeout: 5000 });
 	// the page reads while the sync writes; with WAL, NORMAL loses at most the last change when the power goes, never the file
-	db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL');
+	db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA cache_size = -1000; PRAGMA journal_size_limit = 1048576');
 	db.exec(SCHEMA);
 	return db;
 }

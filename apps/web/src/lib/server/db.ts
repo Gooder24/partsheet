@@ -1,10 +1,25 @@
+import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // data/partsheet.sqlite from scripts/migrate-dump.mjs. The app reads through `db`; songs and songbooks are
 // saved by edit.ts and songbookEdit.ts with inTransaction, through a connection of its own.
-export const dbFile = process.env.PARTSHEET_DB ?? path.resolve(process.cwd(), '../../data/partsheet.sqlite');
+// In multi-site mode (PARTSHEET_SITES in serve.js), each build directory registers its canonical DB path and
+// exactly one mapping must match import.meta.url (never silently falling back to another site's DB).
+function resolveDbFile(): string {
+	const dbsByDir = (globalThis as { __partsheetDbByDir?: [string, string][] }).__partsheetDbByDir;
+	if (dbsByDir !== undefined) {
+		const selfUrl = pathToFileURL(fs.realpathSync(fileURLToPath(import.meta.url))).href;
+		const matches = dbsByDir.filter(([prefix]) => selfUrl.startsWith(prefix));
+		if (matches.length !== 1) throw new Error(`multi-site DB match for ${selfUrl}: expected 1, got ${matches.length}`);
+		return matches[0]![1];
+	}
+	return process.env.PARTSHEET_DB ?? path.resolve(process.cwd(), '../../data/partsheet.sqlite');
+}
+export const dbFile = resolveDbFile();
 export const db = new DatabaseSync(dbFile, { readOnly: true });
+db.exec('PRAGMA cache_size = -1000');
 
 // a database from before 26. 12. 2026 gets the columns that came with the parodies (scripts/schema.sql)
 {

@@ -9,9 +9,10 @@ import { piesne, slovenskaTonina } from './zaradenie.ts';
 import { datum, denTyzdna, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
 import { MODLITBY } from '#lib/program/modlitby.ts';
 import { DLZKY, jeKluc, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
-import jks from '#lib/program/jks.json' with { type: 'json' };
+import jksRaw from '#lib/program/jks.json?raw';
 
-const JKS = new Map((jks as Jks[]).map((j) => [j.n, j.t]));
+let jksMap: Map<number, string> | null = null;
+const getJks = () => (jksMap ??= new Map((JSON.parse(jksRaw) as Jks[]).map((j) => [j.n, j.t])));
 const ZMAZANA = 'Pieseň už nie je v spevníku', CUDZIA = 'Súkromná pieseň';
 
 const popis = (typ: Typ, d: Den) => `${typ === 'omsa' ? `${TYPY.omsa}, ` : ''}${denTyzdna(d.d)}${typ === 'omsa' ? ` ${datum(d.d)}` : `, ${d.nazov}`}`.slice(0, 500);
@@ -107,7 +108,7 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 			polozky.push({ ...spolu, druh: 'piesen', id: cislo, t, a });
 			if (typeof x.k === 'string' && typeof x.pk === 'string' && x.k !== x.pk && TON.test(x.k)) tony[cislo] = x.k;
 		} else if (x.druh === 'jks') {
-			const nazov = JKS.get(-cislo);
+			const nazov = getJks().get(-cislo);
 			if (!nazov) return `Číslo JKS ${-cislo} nepoznám.`;
 			polozky.push({ ...spolu, druh: 'jks', id: cislo, t: nazov, a: `JKS ${-cislo}` });
 		} else if (x.druh === 'modlitba') {

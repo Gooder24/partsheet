@@ -29,15 +29,47 @@ function inputOf(form: FormData): ImportInput | string {
 	return 'Neznámy spôsob importu.';
 }
 
+// Serialize large multipart uploads across all sites in the process so two 50 MB files are never buffered in RAM at once.
+const uploadQueue = globalThis as { __partsheetUploadLock?: Promise<void> };
+async function acquireUploadSlot(): Promise<() => void> {
+	const prev = uploadQueue.__partsheetUploadLock ?? Promise.resolve();
+	let release!: () => void;
+	const next = new Promise<void>((r) => (release = r));
+	uploadQueue.__partsheetUploadLock = prev.then(() => next);
+	await prev;
+	let freed = false;
+	return () => {
+		if (freed) return;
+		freed = true;
+		release();
+	};
+}
+
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) error(401, 'Najprv sa prihlás.');
 	const user = locals.user;
-	const form = await request.formData();
-	const input = inputOf(form);
-	const category = String(form.get('category') ?? '').trim() || undefined;
-	const source = String(form.get('source') ?? '').trim() || undefined;
-	let zoznam = String(form.get('zoznam') ?? '');
-	const opt = { private: form.get('private') === 'on', youtube: form.get('youtube') === 'on', category, source };
+	const len = Number(request.headers.get('content-length') ?? 0);
+	const isMultipart = (request.headers.get('content-type') ?? '').includes('multipart/form-data');
+	const needSlot = len > 1_000_000 || (isMultipart && !request.headers.has('content-length'));
+	const releaseSlot = needSlot ? await acquireUploadSlot() : () => {};
+
+	let input: ImportInput | string;
+	let category: string | undefined;
+	let source: string | undefined;
+	let zoznam: string;
+	let opt: { private: boolean; youtube: boolean; category?: string; source?: string; onFileSent?: () => void };
+	try {
+		const form = await request.formData();
+		input = inputOf(form);
+		category = String(form.get('category') ?? '').trim() || undefined;
+		source = String(form.get('source') ?? '').trim() || undefined;
+		zoznam = String(form.get('zoznam') ?? '');
+		opt = { private: form.get('private') === 'on', youtube: form.get('youtube') === 'on', category, source, onFileSent: releaseSlot };
+	} catch (e) {
+		releaseSlot();
+		throw e;
+	}
+	if (typeof input === 'string' || (input.mode !== 'file' && input.mode !== 'photo')) releaseSlot();
 
 	const enc = new TextEncoder();
 	let open = true;
@@ -62,6 +94,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 					send({ status: 'error', error: `Import spadol: ${e instanceof Error ? e.message : String(e)}` });
 					send({ status: 'complete', saved: 0 });
 				} finally {
+					releaseSlot();
 					if (open) ctrl.close();
 					open = false;
 				}

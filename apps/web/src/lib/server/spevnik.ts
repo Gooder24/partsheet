@@ -23,8 +23,8 @@ import { FORMAT, type Frame, type Me, type State, type WholeSong } from '#lib/sp
 // What the phone downloads of the songbook (lib/spevnik.ts), only what everyone sees. Songs by their ids, or all.
 // chords: where a visitor reads only words (SITE.hostTexty), the phone of someone signed in has the chords too
 export function wholeSongs(ids?: number[], chords = !SITE.hostTexty): (WholeSong & { lyrics: string })[] {
-	const kam = new Map(piesne(null, ids).map((p) => [p.id, { na: kamSaHodi(p), potvrdene: p.potvrdene }]));
-	return songs(null, ids, chords).map((s) => ({ ...s, sources: chords ? sourcesOf(s.id) : [], hodiSa: kam.get(s.id) ?? null, notes: notesOf(s.id) }));
+	const kam = SITE.duchovne ? new Map(piesne(null, ids).map((p) => [p.id, { na: kamSaHodi(p), potvrdene: p.potvrdene }])) : null;
+	return songs(null, ids, chords).map((s) => ({ ...s, sources: chords ? sourcesOf(s.id) : [], hodiSa: kam?.get(s.id) ?? null, notes: notesOf(s.id) }));
 }
 
 /** Prehľad: the programmes, the songbooks and what changed lately. */

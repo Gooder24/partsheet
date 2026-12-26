@@ -15,6 +15,7 @@ import { zaradeniePiesne } from '#lib/server/zaradenie.ts';
 import { kamSaHodi } from '#lib/program/typy.ts';
 import { defaultPart } from '#lib/notes/parts.ts';
 import { upraviSpevnik } from '#lib/server/spolocenstva.ts';
+import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
@@ -33,7 +34,7 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	const around = neighbours(list ?? { q: '', songs: libraryOrder(locals.user) }, s.id) ?? neighbours({ q: '', songs: libraryOrder(locals.user) }, s.id);
 	// a public song that names a private one (the songbook it walks, the song before or after it) is not kept either
 	if (s.public && !s.dark && anyPrivate([...(walked?.songs ?? []), around?.prev, around?.next].flatMap((x) => (x ? [x.id] : [])))) setHeaders({ 'x-partsheet-private': '1' });
-	const kam = zaradeniePiesne(s.id, locals.user);
+	const kam = SITE.duchovne ? zaradeniePiesne(s.id, locals.user) : null;
 	return { song: s, sources: hasChords(locals.user) ? sourcesOf(s.id) : [], hodiSa: kam && { na: kamSaHodi(kam), potvrdene: kam.potvrdene }, notes: notesOf(s.id), myPart: defaultPart(myInstruments(locals.user?.id)), editable, signedIn: !!locals.user, list: walked, around };
 };
 

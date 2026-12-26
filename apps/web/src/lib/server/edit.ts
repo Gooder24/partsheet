@@ -115,7 +115,7 @@ export function saveSong(user: User, edit: SongEdit, id?: number): number {
 		} else {
 			const taken = Math.max(FIRST_NEW - 1, ...entries.map((e) => e.id), Number((db.prepare('SELECT max(id) AS m FROM songs').get() as { m: number }).m));
 			id = Math.max(FIRST_NEW, taken + 1);
-			categoryId = resolveCategory(edit.category) ?? resolveCategory(process.env.SPEVNIK_CATEGORY ?? 'Duchovné');
+			categoryId = resolveCategory(edit.category) ?? resolveCategory(process.env.SPEVNIK_CATEGORY ?? SITE.kategoria);
 			db.prepare(`INSERT INTO songs (id, title, artist, category_id, owner_id, public, needs_review, difficulty, youtube, nsfw, capo,
 				created, modified, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 				.run(id, edit.title, edit.artist, categoryId, user.id, edit.public ? 1 : 0, edit.needsReview ? 1 : 0, edit.difficulty, edit.youtube, edit.nsfw ? 1 : 0,

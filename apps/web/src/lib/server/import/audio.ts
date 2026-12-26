@@ -29,7 +29,7 @@ export async function submitAudio(what: { url: string } | { file: File }): Promi
 		const res = 'url' in what
 			? await fetch(`${audioBase()}/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: what.url }), signal: AbortSignal.timeout(20_000) })
 			: await fetch(`${audioBase()}/jobs?name=${encodeURIComponent(what.file.name)}`, {
-					method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: await what.file.arrayBuffer(), signal: AbortSignal.timeout(120_000)
+					method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: what.file, signal: AbortSignal.timeout(120_000)
 				});
 		const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
 		if (res.status !== 202 || !j.id) return { error: `Služba na nahrávky úlohu neprijala (${j.error ?? `HTTP ${res.status}`}).` };
