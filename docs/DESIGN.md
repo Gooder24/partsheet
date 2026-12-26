@@ -49,11 +49,11 @@ Tehlovočervená v palete nie je, meno by vedľa `--chyba` vyzeralo ako chyba. N
 
 ### Farba tagu
 
-Tag má farbu svojej skupiny, skupiny a ich farby nastavuje správca v Nastaveniach
-› Stránka › Tagy (`obr-13-stranka`). Farby sú z palety prezývok bez tónera: text je farba skupiny, pozadie 12 % z nej,
-všetko AA. Tag bez skupiny je sivý. Návrh skupín z dumpu: Omša (Slivka), Nálada (Malina), Hra a spev (Tyrkys),
-Žáner (Med), Obdobie (Mach), Téma (Jazero); 108 tagov v skupinách, 86 zriedkavých bez skupiny. Farba je na skupine,
-nie na každom zo 194 tagov, aby sa dala udržať a aby farba niečo znamenala.
+Štítok má farbu svojej skupiny: text je farba skupiny, pozadie 12 % z nej, všetko AA. Farby sú z palety prezývok bez
+tónera. Na duchovnom spevníku štítky vznikajú zo zaradenia piesne (`lib/program/typy.ts`, `znacky`) a skupiny sú štyri:
+Liturgické (Slivka), Kedy (Jazero), Obdobie (Mach), Téma (Med). Ručné tagy tam nie sú, okrem pracovných pri kontrole.
+Parodie a General majú tagy, ktorých skupiny a farby nastavuje správca v Nastaveniach › Stránka › Tagy; tag bez skupiny
+je sivý. Farba je na skupine, nie na tagu, aby niečo znamenala.
 
 ## Písmo
 
@@ -105,7 +105,7 @@ Atkinson má len preškrtnutú nulu. V bežnom texte ostáva, v ovládačoch a t
   pieseň nemá žiadnu značku, je to bežný stav. Potom riadok so zhodou a farebné tagy.
 - **18+** je plná tónerová značka s bielym textom: nie je to tag ani stav, je to upozornenie na obsah, preto sa
   nepodobá ani na čip tagu, ani na prerušovaný stav.
-- **Editor piesne:** Názov, Interpret (s „bez interpreta“), Kategória, Obtiažnosť, Nástroje, Tagy, YouTube a tri
+- **Editor piesne:** Názov, Interpret (s „bez interpreta“), Kategória, Obtiažnosť, Nástroje, Tagy (na duchovnom Zaradenie, bez Kategórie), YouTube a tri
   prepínače vedľa seba: Verejná, Obsah 18+, Bez kontroly. Pôvodný interpret, Prekladateľ a Pôvod akordov Karol
   31. 10. zrušil, v Partsheete nie sú.
 - **Tlačidlo do iného módu** nesie záložku toho módu, napr. modrá pri Upraviť v Akordoch.

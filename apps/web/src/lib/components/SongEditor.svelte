@@ -1,7 +1,10 @@
 <script lang="ts" module>
+	import type { Zaradenie } from '#lib/program/typy.ts';
 	export type EditedSong = {
 		title: string; artist: string | null; content: string; visibility: Visibility;
 		difficulty: 'easy' | 'normal' | 'hard' | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
+		/** where it fits, on a site of Christian songs instead of tags */
+		zaradenie?: Zaradenie | null;
 	};
 	// the old site's three: seen by everyone, seen but not finished yet, seen only by whoever added it (and an admin)
 	export type Visibility = 'public' | 'review' | 'private';
@@ -12,6 +15,9 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { isChordLine, isRoleLine } from '@partsheet/engine';
+	import { PRACOVNE } from '#lib/kontrola.ts';
+	import { SITE } from '#lib/web.ts';
+	import ZaradeniePolia, { NEZARADENA } from '#lib/components/ZaradeniePolia.svelte';
 	import Difficulty from '#lib/components/Difficulty.svelte';
 	import { INSTRUMENTS, type InstrumentName } from '#lib/components/Icon.ts';
 	import type { BookSource } from '#lib/server/songSources.ts';
@@ -32,7 +38,7 @@
 	let visibility = $state(start.visibility);
 	let difficulty = $state(start.difficulty);
 	let instruments = $state([...start.instruments]);
-	let tags = $state([...start.tags]);
+	let tags = $state(SITE.duchovne ? start.tags.filter((t) => PRACOVNE.includes(t)) : [...start.tags]);
 	let youtube = $state(start.youtube ?? '');
 	let nsfw = $state(start.nsfw);
 	let capo = $state(start.capo);
@@ -84,6 +90,7 @@
 				<input name="artist" bind:value={artist} maxlength="200" autocomplete="off" aria-label="Interpret" />
 			{/if}
 		</div>
+		{#if !SITE.duchovne || (choices.categories?.length ?? 0) > 1}
 		<label class="f">
 			<span>Kategória</span>
 			{#if choices.categories?.length}
@@ -94,6 +101,7 @@
 				<input name="category" bind:value={pickedCategory} readonly />
 			{/if}
 		</label>
+		{/if}
 		<div class="f">
 			<span>Obtiažnosť</span>
 			<div class="seg dseg" role="radiogroup" aria-label="Obtiažnosť" tabindex="-1"
@@ -118,6 +126,11 @@
 			</div>
 			{#each instruments as name}<input type="hidden" name="instruments" value={name} />{/each}
 		</div>
+		{#if SITE.duchovne}
+			<ZaradeniePolia zaradenie={song.zaradenie ?? NEZARADENA} />
+			{#if !song.zaradenie}<small class="help">Keď nič nevyberieš, pieseň zaradí počítač podľa textu.</small>{/if}
+		{/if}
+		{#if !SITE.duchovne || tags.length}
 		<div class="f">
 			<span>Tagy</span>
 			<div class="tagbox">
@@ -125,11 +138,12 @@
 					<button type="button" class="tg" style:--tg={colorOf(t)} onclick={() => (tags = tags.filter((x) => x !== t))} aria-label="Odobrať tag {t}">{t} ×</button>
 					<input type="hidden" name="tags" value={t} />
 				{/each}
-				<input list="song-tags" bind:value={tagText} placeholder="pridaj tag" aria-label="Pridaj tag" autocomplete="off"
-					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} onchange={addTag} />
+				{#if !SITE.duchovne}<input list="song-tags" bind:value={tagText} placeholder="pridaj tag" aria-label="Pridaj tag" autocomplete="off"
+					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }} onchange={addTag} />{/if}
 				<datalist id="song-tags">{#each free as t}<option value={t.name}></option>{/each}</datalist>
 			</div>
 		</div>
+		{/if}
 		<label class="f"><span>YouTube</span><input name="youtube" bind:value={youtube} maxlength="300" placeholder="youtube.com/watch?v=…" autocomplete="off" inputmode="url" /></label>
 		<div class="f">
 			<span>Viditeľnosť</span>

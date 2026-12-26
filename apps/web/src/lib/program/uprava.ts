@@ -1,5 +1,5 @@
 import type { Piesen, Polozka, Zadanie } from './typy.ts';
-import { ORD } from './typy.ts';
+import { nehodiSa, ORD } from './typy.ts';
 import { bez } from './den.ts';
 import { bodyCast, kandidati, miesta, naPolozku, zakaz, zJks, zostav, zPiesne, type Kandidat, type Kniha, type Miesto } from './navrh.ts';
 import { MODLITBY } from './modlitby.ts';
@@ -75,7 +75,7 @@ function pozor(kniha: Kniha, k: Kandidat, m: Miesto | undefined, z: Zadanie): { 
 	const den = zakaz(p, z.den);
 	if (p.sukromna) return { zle: 'je súkromná, ostatní ju v programe neuvidia', inde: '' };
 	if (den) return { zle: den, inde: '' };
-	if (!p.omsa) return { zle: `do kostola sa nehodí${p.poznamka ? `: ${p.poznamka}` : ''}`, inde: '' };
+	if (nehodiSa(p)) return { zle: `do kostola sa nehodí${p.poznamka ? `: ${p.poznamka}` : ''}`, inde: '' };
 	if (m?.ord) return { zle: '', inde: p.ord === m.ord ? '' : `nie je to ${ORD[m.ord]}` };
 	if (m?.cast) return { zle: '', inde: bodyCast(kniha, p, m.cast, z, new Set()).nie };
 	return { zle: '', inde: m?.rola && !p.chvaly.includes(m.rola) ? inde : '' };

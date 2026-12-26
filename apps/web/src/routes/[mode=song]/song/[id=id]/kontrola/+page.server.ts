@@ -4,8 +4,10 @@ import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '
 import { checked, nextAfter, queueOf } from '#lib/server/kontrola.ts';
 import { unchecked, waiting } from '#lib/kontrola.ts';
 import { song } from '#lib/server/songs.ts';
+import { ulozSPiesnou, zaradeniePiesne } from '#lib/server/zaradenie.ts';
 import { sourcesOf } from '#lib/server/songSources.ts';
 import { ytId } from '#lib/zoznam.ts';
+import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function allowed(locals: App.Locals, url: URL, id: number) {
@@ -26,7 +28,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 		// review: also a song „bez kontroly“ whose words the import was sure of, which Zoznam and the song's page send here
 		waiting: waiting(s), review: unchecked(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
-			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
+			zaradenie: SITE.duchovne ? zaradeniePiesne(s.id, locals.user) : null, tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
 };
 
@@ -48,6 +50,7 @@ export const actions: Actions = {
 		const done = form.get('overene') === 'on';
 		const next = done ? nextAfter(user, params.id) : null;
 		saveSong(user, done ? checked(edit) : edit, params.id);
+		ulozSPiesnou(user, params.id, form);
 		if (!done) redirect(303, `/${params.mode}/song/${params.id}/kontrola`);
 		redirect(303, next ? `/${params.mode}/song/${next}/kontrola` : '/kontrola');
 	}

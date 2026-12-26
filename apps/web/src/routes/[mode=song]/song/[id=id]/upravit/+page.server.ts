@@ -2,7 +2,9 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { canEdit } from '#lib/server/auth.ts';
 import { cleanEdit, deleteSong, editChoices, ownerOf, ownSong, saveSong } from '#lib/server/edit.ts';
 import { song } from '#lib/server/songs.ts';
+import { ulozSPiesnou, zaradeniePiesne } from '#lib/server/zaradenie.ts';
 import { sourcesOf } from '#lib/server/songSources.ts';
+import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function allowed(locals: App.Locals, url: URL, id: number) {
@@ -20,7 +22,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	return {
 		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id),
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,
-			tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
+			zaradenie: SITE.duchovne ? zaradeniePiesne(s.id, locals.user) : null, tags: s.tags.map((t) => t.name), youtube: s.youtube, nsfw: s.nsfw, capo: s.capo }
 	};
 };
 
@@ -37,6 +39,7 @@ export const actions: Actions = {
 		const edit = cleanEdit(form);
 		if (typeof edit === 'string') return fail(400, { error: edit });
 		saveSong(user, edit, params.id);
+		ulozSPiesnou(user, params.id, form);
 		redirect(303, `/${params.mode}/song/${params.id}`);
 	}
 };

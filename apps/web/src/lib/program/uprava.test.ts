@@ -7,10 +7,10 @@ import jks from './jks.json' with { type: 'json' };
 
 const piesen = (id: number, x: Partial<Piesen> = {}): Piesen => ({
 	id, title: `Pieseň ${id}`, artist: 'Zbor', key: 'G', ord: null, casti: ['vstup', 'prijimanie', 'zaver'], obdobia: [], temy: ['laska'], chvaly: ['chvala', 'otvorenie', 'poklona', 'odovzdanie'], zivost: 3,
-	omsa: true, adoracia: true, liturgicka: false, poznamka: '', potvrdene: true, naKontrolu: false, zaciatok: `Prvý riadok ${id}`, aleluja: false, dvojniky: [], ...x
+	adoracia: true, poznamka: '', potvrdene: true, naKontrolu: false, zaciatok: `Prvý riadok ${id}`, aleluja: false, dvojniky: [], ...x
 });
 const kniha: Kniha = {
-	piesne: [...Array.from({ length: 24 }, (_, i) => piesen(i + 1, { key: ['G', 'C#', 'F', 'D'][i % 4] })), piesen(50, { title: 'Tichá noc', obdobia: ['vianoce'] }), piesen(51, { title: 'Moja súkromná', sukromna: true }), piesen(52, { title: 'Lyžička', omsa: false, poznamka: 'hravá pieseň' })],
+	piesne: [...Array.from({ length: 24 }, (_, i) => piesen(i + 1, { key: ['G', 'C#', 'F', 'D'][i % 4] })), piesen(50, { title: 'Tichá noc', obdobia: ['vianoce'] }), piesen(51, { title: 'Moja súkromná', sukromna: true }), piesen(52, { title: 'Lyžička', casti: [], chvaly: [], adoracia: false, poznamka: 'hravá pieseň' })],
 	jks: jks as Jks[], minule: []
 };
 const omsa: Zadanie = { typ: 'omsa', den: den('2026-12-20')!, druh: 'mladeznicke', dlzka: 60, tema: '' };

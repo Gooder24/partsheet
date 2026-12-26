@@ -71,7 +71,8 @@ export function odhad(s: NaOdhad): Zaradenie {
 
 	// the themes its words name most
 	const kolko = TEMY_SLOVA.map(([t, re]) => [t, ((text.match(new RegExp(re, 'g'))?.length ?? 0) + (re.test(nazov) ? 3 : 0)) * (BEZNE[t] ?? 1)] as const).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
-	const temy = kolko.slice(0, 3).map(([t]) => t);
+	const temy = kolko.slice(0, detska ? 2 : 3).map(([t]) => t);
+	if (detska) temy.push('detska');
 	const obdobia: Obdobie[] = [];
 	if (je('vianočná') || je('božie dieťa') || /betlehem.*(jasl|narod|pastier)|jaslick/.test(text)) obdobia.push('vianoce');
 	else if (je('adventná') || je('adventné')) obdobia.push('advent');
@@ -91,10 +92,9 @@ export function odhad(s: NaOdhad): Zaradenie {
 	else if (zivost <= 2) { plus(casti, 'prijimanie', 1); plus(roly, 'poklona', 1); }
 	if (worship) plus(roly, 'chvala', 1);
 	const chvaly = ord || detska ? [] : najlepsie(roly, 2);
-	const omsa = !detska && (!!ord || s.tags.length > 0 || temy.length > 0);
 	return {
-		ord, casti: ord ? [] : najlepsie(casti, 2), obdobia, temy, chvaly, zivost, omsa,
+		ord, casti: ord || detska ? [] : najlepsie(casti, 2), obdobia, temy: ord ? [] : temy, chvaly, zivost,
 		adoracia: !ord && !detska && zivost <= 3 && chvaly.some((r) => r === 'poklona' || r === 'odovzdanie' || r === 'prosba'),
-		liturgicka: !!ord || je('liturgické') || /taiz/i.test(s.artist ?? ''), poznamka: detska ? 'detská pieseň' : ''
+		poznamka: ''
 	};
 }

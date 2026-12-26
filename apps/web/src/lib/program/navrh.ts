@@ -41,9 +41,10 @@ export function zakaz(p: Piesen, den: Den): string {
 
 // songs for children, for one occasion or not whole: never proposed by themselves, the picker finds them and says why
 const PRILEZITOST: [RegExp, RegExp | null][] = [
-	[/Kvetnú/, /Kvetn/], [/Alžbet/, /Alžbet/], [/kňazov|národné|páry|púť|hymna mládežníckeho/i, null], [/detsk|zviera|slabik|humor|ukazov|ukazuj/i, null], [/útržok|úryvok|len začiatok|neúplný/i, null]
+	[/Kvetnú/, /Kvetn/], [/Alžbet/, /Alžbet/], [/kňazov|národné|páry|púť|hymna mládežníckeho/i, null], [/zviera|slabik|humor|žartov|ukazov|ukazuj/i, null], [/útržok|úryvok|len začiatok|neúplný/i, null]
 ];
-function zvlastna(p: Piesen, den: Den): { b: number; preco: string } | null {
+function zvlastna(p: Piesen, { den, tema }: Zadanie): { b: number; preco: string } | null {
+	if (p.temy.includes('detska') && tema !== 'detska') return { b: -60, preco: 'detská pieseň' };
 	for (const [z, d] of PRILEZITOST) if (z.test(p.poznamka)) return { b: d?.test(den.nazov) ? 30 : -60, preco: p.poznamka };
 	return /anglick/i.test(p.poznamka) ? { b: -15, preco: p.poznamka } : null;
 }
@@ -66,7 +67,7 @@ function spolocne(kniha: Kniha, p: Piesen, z: Zadanie, pouzite: Set<number>, pre
 	if (p.potvrdene) b += 6;
 	if (p.naKontrolu) b -= 5;
 	if (!p.key) b -= 5;
-	const zv = zvlastna(p, den);
+	const zv = zvlastna(p, z);
 	if (zv) { b += zv.b; preco.push(zv.preco); }
 	if (uzJe(p, pouzite)) b -= 1000;
 	return b + 6 * nahoda(`${den.d}:${p.id}`);
@@ -78,7 +79,7 @@ const ZIVOST: Record<Cast, [number, number]> = { vstup: [3, 5], obetovanie: [1, 
 /** Points of a song at a place in the Mass; `nie` says why it is not proposed there. */
 export function bodyCast(kniha: Kniha, p: Piesen, cast: Cast, z: Zadanie, pouzite: Set<number>): { b: number; preco: string[]; nie: string } {
 	const pr = pravidla(z.den), preco: string[] = [], i = p.casti.indexOf(cast), maria = p.temy.includes('maria');
-	let nie = !p.omsa ? `do omše sa nehodí${p.poznamka ? `: ${p.poznamka}` : ''}` : p.ord ? 'je to časť omšového poriadku' : zakaz(p, z.den);
+	let nie = p.ord ? 'je to časť omšového poriadku' : !p.casti.length ? `do omše sa nehodí${p.poznamka ? `: ${p.poznamka}` : ''}` : zakaz(p, z.den);
 	if (!nie && i < 0) nie = 'je zaradená inam';
 	// Our Lady at the entrance when the day speaks of her, at the other places only on her feasts, after communion never
 	if (!nie && maria && cast !== 'zaver' && !(pr.maria && (cast === 'vstup' || (z.den.stupen !== 'SUNDAY' && cast !== 'podakovanie')))) nie = 'mariánska pieseň patrí na záver';
@@ -90,7 +91,7 @@ export function bodyCast(kniha: Kniha, p: Piesen, cast: Cast, z: Zadanie, pouzit
 	if (cast === 'obetovanie' && p.temy.includes('obeta')) pridaj('obeta', 'obeta a dary', 10);
 	const [od, po] = z.den.obdobie === 'post' ? [1, 3] : ZIVOST[cast];
 	b -= 6 * Math.max(0, od - p.zivost, p.zivost - po);
-	if (z.druh === 'liturgicke' && !p.liturgicka) b -= 40;
+	if (z.druh === 'jks') b -= 40;
 	return { b, preco, nie };
 }
 
@@ -144,7 +145,7 @@ const oCom = (p: Piesen) => (p.ord ? [] : p.temy.length ? [p.temy.slice(0, 2).ma
 export const zPiesne = (p: Piesen, b = 0, preco: string[] = []): Kandidat => ({ druh: 'piesen', id: p.id, t: p.title, a: p.artist, k: p.key, preco, b, p });
 export const zJks = (j: Jks, b = 0, preco: string[] = []): Kandidat => ({ druh: 'jks', id: -j.n, t: j.t, a: `JKS ${j.n}`, k: null, preco, b });
 const zoradene = (l: Kandidat[]) => l.sort((a, b) => b.b - a.b);
-const doJks = (n: number, druh: Druh) => (druh === 'liturgicke' ? 12 : JKS_K_MLADEZNICKYM.has(n) ? 0 : -60);
+const doJks = (n: number, druh: Druh) => (druh === 'jks' ? 12 : JKS_K_MLADEZNICKYM.has(n) ? 0 : -60);
 
 export function kandidatiCast(kniha: Kniha, cast: Cast, z: Zadanie, pouzite: Set<number>): Kandidat[] {
 	const l: Kandidat[] = [];
@@ -188,7 +189,7 @@ export function kandidatiRola(kniha: Kniha, rola: Rola, z: Zadanie, pouzite: Set
 	const l: Kandidat[] = [], ticha = z.typ === 'adoracia';
 	for (const p of kniha.piesne) {
 		const i = p.chvaly.indexOf(rola);
-		if (i < 0 || p.sukromna || !p.omsa || p.ord || zakaz(p, z.den) || (ticha && rola !== 'maria' && !p.adoracia)) continue;
+		if (i < 0 || p.sukromna || p.ord || zakaz(p, z.den) || (ticha && rola !== 'maria' && !p.adoracia)) continue;
 		const preco: string[] = [];
 		let b = (VAHA[i] ?? VAHA[2]) + spolocne(kniha, p, z, pouzite, preco) - 4 * Math.abs(p.zivost - (ticha ? 2 : CIEL[rola]));
 		if (p.temy.includes('maria') && rola !== 'maria') b -= 30;

@@ -119,7 +119,7 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 	}
 	const dlzka = Number(raw.dlzka);
 	return {
-		typ, den: klucDna(d), druh: raw.druh === 'liturgicke' ? 'liturgicke' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '',
+		typ, den: klucDna(d), druh: raw.druh === 'jks' ? 'jks' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '',
 		meno: veta(raw.meno, 120), polozky, tony
 	};
 }

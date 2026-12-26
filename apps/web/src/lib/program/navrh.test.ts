@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import zaklad from '#lib/server/zaradenie.json' with { type: 'json' };
 import { den, dniMedzi } from '#lib/server/kalendar.ts';
 import type { Den, Jks, Minuly, Piesen, Polozka, Typ, Zadanie } from './typy.ts';
-import { DLZKY } from './typy.ts';
+import { DLZKY, nehodiSa } from './typy.ts';
 import { denTyzdna, pravidla } from './den.ts';
 import { kandidatiCast, zakaz, zostav, type Kniha } from './navrh.ts';
 import { posun } from './ton.ts';
@@ -37,14 +37,14 @@ function chyby(l: Polozka[], z: Zadanie): string[] {
 		if (den.obdobie === 'post' && p.aleluja) out.push(`${x.t}: aleluja v pôste`);
 		if (p.obdobia.includes('vianoce') && den.obdobie !== 'vianoce' && p.obdobia.length === 1) out.push(`${x.t}: koleda mimo Vianoc`);
 		if (p.ord && p.zhoda !== undefined && p.zhoda < 90 && !/Agnus|Sanctus/.test(p.title)) out.push(`${x.t}: iný text ako misál`);
-		if (!p.omsa) out.push(`${x.t}: nehodí sa do omše`);
-		if (/detsk|slabik|zviera|úryvok|útržok|páry|kňazov|národné/i.test(p.poznamka)) out.push(`${x.t}: sama sa navrhnúť nemá (${p.poznamka})`);
+		if (nehodiSa(p)) out.push(`${x.t}: nehodí sa do omše`);
+		if (p.temy.includes('detska') || /slabik|zviera|úryvok|útržok|páry|kňazov|národné/i.test(p.poznamka)) out.push(`${x.t}: sama sa navrhnúť nemá (${p.poznamka})`);
 	}
 	return out;
 }
 
 describe('a Mass on every Sunday and feast of a year, each remembered', { timeout: 30_000 }, () => {
-	for (const druh of ['mladeznicke', 'liturgicke'] as const) it(druh, () => {
+	for (const druh of ['mladeznicke', 'jks'] as const) it(druh, () => {
 		expect.hasAssertions();
 		const minule: Minuly[] = [], zle: string[] = [];
 		let prazdne = 0, blizko = 0, poziciaJks = 0;
@@ -61,7 +61,7 @@ describe('a Mass on every Sunday and feast of a year, each remembered', { timeou
 		// a few places with nobody to sing for them are honest, most of a year is not
 		expect(prazdne).toBeLessThan(hlavne.length * 0.15);
 		expect(blizko).toBeLessThan(hlavne.length * 0.5);
-		if (druh === 'liturgicke') expect(poziciaJks).toBeGreaterThan(hlavne.length * 3);
+		if (druh === 'jks') expect(poziciaJks).toBeGreaterThan(hlavne.length * 3);
 		if (process.env.KONTROLA_DB) console.log(druh, { dni: hlavne.length, prazdne, blizko, poziciaJks });
 	});
 

@@ -82,15 +82,15 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 // programme for offline.spec.ts, an evening three days from now with a hymn and prayers
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
-	const kam = (z: object) => ({ ord: null, casti: [], obdobia: [], temy: [], chvaly: [], zivost: 3, omsa: true, adoracia: false, liturgicka: false, poznamka: '', kto: 'tester', kedy: '2026-12-16 10:00:00', ...z });
+	const kam = (z: object) => ({ ord: null, casti: [], obdobia: [], temy: [], chvaly: [], zivost: 3, adoracia: false, poznamka: '', kto: 'tester', kedy: '2026-12-16 10:00:00', ...z });
 	const l: [number, string, string, string, object][] = [
 		[990101, 'Príď k nám, Duchu', 'D', 'Príď k nám, Duchu, obnov tvár zeme', { casti: ['vstup'], obdobia: ['duch'], temy: ['duch'], zivost: 4 }],
 		[990102, 'Vchádzame s radosťou', 'G', 'Vchádzame s radosťou do tvojho domu', { casti: ['vstup', 'zaver'], temy: ['radost'], chvaly: ['otvorenie'], zivost: 4 }],
-		[990103, 'Pane, zmiluj sa zo skúšky', 'Am', 'Pane, zmiluj sa. Kriste, zmiluj sa.', { ord: 'kyrie', liturgicka: true }],
-		[990104, 'Glória zo skúšky', 'G', 'Glória, glória, spieva nebo aj zem', { ord: 'gloria', liturgicka: true }],
-		[990105, 'Aleluja zo skúšky', 'C', 'Aleluja, aleluja, aleluja', { ord: 'aleluja', liturgicka: true }],
-		[990106, 'Svätý zo skúšky', 'D', 'Svätý, svätý, svätý Pán Boh všetkých svetov. Plné sú nebesia i zem tvojej slávy. Hosana na výsostiach. Požehnaný, ktorý prichádza v mene Pánovom. Hosana na výsostiach.', { ord: 'svaty', liturgicka: true }],
-		[990107, 'Baránok zo skúšky', 'Em', 'Baránok Boží, ty snímaš hriechy sveta, zmiluj sa nad nami. Baránok Boží, ty snímaš hriechy sveta, daruj nám pokoj.', { ord: 'baranok', liturgicka: true }],
+		[990103, 'Pane, zmiluj sa zo skúšky', 'Am', 'Pane, zmiluj sa. Kriste, zmiluj sa.', { ord: 'kyrie' }],
+		[990104, 'Glória zo skúšky', 'G', 'Glória, glória, spieva nebo aj zem', { ord: 'gloria' }],
+		[990105, 'Aleluja zo skúšky', 'C', 'Aleluja, aleluja, aleluja', { ord: 'aleluja' }],
+		[990106, 'Svätý zo skúšky', 'D', 'Svätý, svätý, svätý Pán Boh všetkých svetov. Plné sú nebesia i zem tvojej slávy. Hosana na výsostiach. Požehnaný, ktorý prichádza v mene Pánovom. Hosana na výsostiach.', { ord: 'svaty' }],
+		[990107, 'Baránok zo skúšky', 'Em', 'Baránok Boží, ty snímaš hriechy sveta, zmiluj sa nad nami. Baránok Boží, ty snímaš hriechy sveta, daruj nám pokoj.', { ord: 'baranok' }],
 		[990108, 'Prijmi naše dary', 'F', 'Prijmi naše dary, chlieb a víno', { casti: ['obetovanie'], temy: ['obeta'], zivost: 2 }],
 		[990109, 'Chlieb života', 'D', 'Ty si chlieb života pre nás', { casti: ['prijimanie'], temy: ['eucharistia'], chvaly: ['poklona'], adoracia: true, zivost: 2 }],
 		[990110, 'Zostaň so mnou', 'G', 'Zostaň so mnou, keď sa zvečerieva', { casti: ['prijimanie', 'podakovanie'], temy: ['dovera'], chvaly: ['odovzdanie'], adoracia: true, zivost: 2 }],

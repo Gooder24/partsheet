@@ -4,6 +4,9 @@
 export const TAG = 'overiť s nahrávkou';
 /** The parodies' import was not sure of the words (dvoriste-f3 scripts/f3.ts). */
 export const UNSURE = ['Veľa neistých slov', 'Neopravené modelom'];
+/** The tags that say what is still to be done with a song. On a site of Christian songs the only ones a person sees: the
+ *  rest is said by where the song fits (lib/program/typy.ts). */
+export const PRACOVNE = [TAG, ...UNSURE];
 /** How the import writes a word it is not sure of: [word?] */
 export const DOUBT = '?]';
 

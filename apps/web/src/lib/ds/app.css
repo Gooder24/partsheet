@@ -161,6 +161,23 @@ a.tg:hover{background:color-mix(in srgb,var(--tg,var(--sivy)) 22%,white)}
 .facet .pick:hover{background:rgba(255,255,255,.55)}
 .facet .pick[aria-current]{box-shadow:0 0 0 1.5px var(--toner)}
 .facet .pick .c{font-size:12.5px;color:var(--sivy);padding-right:4px}
+.facet details{margin:4px 6px 0}
+.facet summary{font-size:14px;color:var(--sivy);cursor:pointer;padding:6px 4px}
+.facet details .tgs{margin:0}
+/* the two lists of the library: ordinary songs and the parts of the Mass */
+.druhy{display:inline-flex;gap:2px;padding:3px;margin:0 0 16px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier)}
+.druhy a{height:40px;padding:0 16px;border-radius:7px;display:flex;align-items:center;gap:8px;font-size:16px;color:var(--toner);text-decoration:none;transition:background var(--pohyb)}
+.druhy a:hover{background:var(--stol)}
+.druhy a[aria-current]{background:var(--toner);color:var(--papier);font-weight:700}
+.druhy .num{font-size:14px;font-weight:400;opacity:.75}
+.hits .cast h3{font:800 19px/1.1 var(--display);margin:18px 0 2px}
+.hits .cast:first-child h3{margin-top:4px}
+/* a phone has no lists at the side, so when a song is sung stands above the list and goes sideways */
+.kedy{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 14px;padding:2px 14px}
+.kedy .pick{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 2px;min-height:40px;border-radius:9px;text-decoration:none}
+.kedy .pick .tg{height:32px;padding:0 11px;font-size:15px}
+.kedy .pick .c{font-size:13px;color:var(--sivy)}
+.kedy .pick[aria-current]{box-shadow:inset 0 0 0 1.5px var(--toner)}
 .chosen{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 
 /* the song between the list it came from and everything else about it (out/obr-02-texty) */

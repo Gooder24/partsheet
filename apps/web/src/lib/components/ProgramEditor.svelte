@@ -220,7 +220,7 @@
 		daj(hodnoty[(hodnoty.indexOf(teraz) + o + hodnoty.length) % hodnoty.length]);
 		tick().then(() => skupina.querySelector<HTMLElement>('[aria-checked=true]')?.focus());
 	}
-	const TYPY_L = Object.keys(TYPY) as Typ[], DRUHY: [Druh, string][] = [['mladeznicke', 'Mládežnícke'], ['liturgicke', 'Liturgické']];
+	const TYPY_L = Object.keys(TYPY) as Typ[], DRUHY: [Druh, string][] = [['mladeznicke', 'Mládežnícke'], ['jks', 'Z JKS']];
 	const nastavTyp = (t: Typ) => { if (t !== typ) odznova(() => { typ = t; if (DLZKY[t].length && !DLZKY[t].includes(dlzka)) dlzka = 60; }); };
 	const nastavDruh = (d: Druh) => { if (d !== druh) odznova(() => (druh = d)); };
 	// a phone would open its keyboard over the programme
@@ -263,7 +263,7 @@
 				<div class="seg vyb" role="radiogroup" aria-labelledby="lp" tabindex="-1" onkeydown={(e) => sipky(e, DRUHY.map(([k]) => k), druh, nastavDruh)}>
 					{#each DRUHY as [k, t]}<button type="button" role="radio" aria-checked={druh === k} tabindex={druh === k ? 0 : -1} onclick={() => nastavDruh(k)}>{t}</button>{/each}
 				</div>
-				<span class="help">{druh === 'liturgicke' ? 'Čísla z JKS a piesne označené v spevníku ako liturgické.' : 'Piesne zo spevníka, ktoré sa hodia k časti omše a ku dňu.'}</span>
+				<span class="help">{druh === 'jks' ? 'Čísla z JKS, liturgické časti omše sú zo spevníka.' : 'Piesne zo spevníka, ktoré sa hodia k časti omše a ku dňu.'}</span>
 			</div>
 		{:else}
 			<div class="f"><span class="l" id="ld">Dĺžka v minútach</span>

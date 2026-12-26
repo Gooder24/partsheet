@@ -2,10 +2,12 @@
 // The hidden parts live in the `hide` cookie, so the server renders the cards right on the first paint;
 // hooks.server.ts copies them to <html data-hide> and app.css hides the matching `.p-*` parts.
 
+import { SITE } from './web.ts';
+
 export const LIST_PARTS = [
 	['artist', 'Interpret'],
 	['difficulty', 'Obtiažnosť'],
-	['tags', 'Tagy'],
+	['tags', SITE.duchovne ? 'Zaradenie' : 'Tagy'],
 	['instruments', 'Nástroje'],
 	['views', 'Zobrazenia'],
 	['category', 'Kategória']

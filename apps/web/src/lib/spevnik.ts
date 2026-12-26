@@ -16,7 +16,7 @@ import type { BookSource } from './server/songSources.ts';
 
 /** The shape of what the phone keeps. Another number makes every phone download the songbook again. A build from before
  *  24. 12. 2026 reads the words of a song, which are no longer kept: going back to one, give it another number too. */
-export const FORMAT = 1;
+export const FORMAT = 2;
 
 /** Its words alone (lyrics) are worked out from its text in the phone. */
 export type WholeSong = Omit<ReturnType<typeof songs>[number], 'lyrics'> & { sources: BookSource[]; hodiSa: { na: string; potvrdene: boolean } | null; notes: Notes | null };
@@ -49,8 +49,8 @@ export type State = { v: string; me: Me | null; songs?: [id: number, v: string][
 export type Songbook = { songs: WholeSong[]; byId: Map<number, WholeSong>; frame: Frame };
 export const songbookOf = (songs: WholeSong[], frame: Frame): Songbook => ({ songs, byId: new Map(songs.map((s) => [s.id, s])), frame });
 
-const listed = ({ id, title, artist, category, public: seen, nsfw, needsReview, difficulty, views, tags, instruments, tempo }: WholeSong): SongListItem =>
-	({ id, title, artist, category, public: seen, nsfw, needsReview, difficulty, views, tags, instruments, tempo, line: null });
+const listed = ({ id, title, artist, category, public: seen, nsfw, needsReview, difficulty, views, tags, ord, instruments, tempo }: WholeSong): SongListItem =>
+	({ id, title, artist, category, public: seen, nsfw, needsReview, difficulty, views, tags, ...(ord ? { ord } : {}), instruments, tempo, line: null });
 
 function bookOf(s: Songbook, id: number) {
 	const b = s.frame.books.find((x) => x.id === id);

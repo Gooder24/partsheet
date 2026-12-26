@@ -3,4 +3,4 @@
 	let { name, color = null, href }: { name: string; color?: string | null; href?: string } = $props();
 </script>
 
-{#if href}<a class="tg" style:--tg={color} {href} title="Piesne s tagom {name}">{name}</a>{:else}<span class="tg" style:--tg={color}>{name}</span>{/if}
+{#if href}<a class="tg" style:--tg={color} {href} title="Všetky piesne: {name}">{name}</a>{:else}<span class="tg" style:--tg={color}>{name}</span>{/if}

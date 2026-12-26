@@ -118,7 +118,7 @@ try {
 	await p.getByRole('button', { name: 'Vrátiť moje zmeny' }).click();
 	rovne(await riadky(), pripravene, 'presun piesne sa nevrátil');
 	// the other mode makes a new proposal: leaving a saved programme with it asks too
-	await p.getByRole('radio', { name: 'Liturgické' }).click();
+	await p.getByRole('radio', { name: 'Z JKS' }).click();
 	await p.locator('.prg .rd.jks').nth(1).waitFor();
 	pyta = '';
 	p.once('dialog', (d) => { pyta = d.message(); void d.dismiss(); });
@@ -201,7 +201,7 @@ try {
 
 	// ---- a Mass with liturgical songs takes hymns by number ----
 	await novy();
-	await p.getByRole('radio', { name: 'Liturgické' }).click();
+	await p.getByRole('radio', { name: 'Z JKS' }).click();
 	await p.locator('.prg .rd.jks').first().waitFor();
 	ok((await p.locator('.prg .rd.jks').count()) >= 3, 'liturgická omša nemá aspoň tri čísla JKS');
 	ok(/^JKS \d+$/.test((await p.locator('.prg .rd.jks .aut').first().textContent())!.trim()), 'číslo JKS nie je vidieť');
@@ -270,7 +270,7 @@ try {
 	ok((await piesen('Záver')) === 'Idem do sveta', `pred opravou je na záver ${await piesen('Záver')}`);
 	await p.goto(`${base}/lyrics/song/990112`);
 	await p.locator('dd').filter({ hasText: 'omša (záver), chvály (poslanie)' }).getByRole('link', { name: 'Opraviť' }).click();
-	await p.getByRole('heading', { name: 'Na čo sa hodí Idem do sveta' }).waitFor();
+	await p.getByRole('heading', { name: 'Zaradenie piesne Idem do sveta' }).waitFor();
 	await p.waitForTimeout(800);
 	await p.getByRole('button', { name: /záver/ }).click();
 	await p.getByRole('button', { name: 'obetovanie' }).click();

@@ -114,9 +114,12 @@ describe('where a song fits', () => {
 	it('is guessed until a person says it, and can go back', () => {
 		expect(zaradeniePiesne(10, null)).toMatchObject({ potvrdene: false, clovek: false, key: 'C' });
 		const f = new FormData();
-		for (const [k, v] of Object.entries({ ord: '', casti: 'zaver,vstup,hocico,zaver', obdobia: 'advent', temy: 'maria', chvaly: '', zivost: '9', omsa: 'on', poznamka: ' len  v decembri ' })) f.set(k, v);
+		for (const [k, v] of Object.entries({ ord: '', casti: 'zaver,vstup,hocico,zaver', obdobia: 'advent', temy: 'maria', chvaly: '', zivost: '9', poznamka: ' len  v decembri ' })) f.set(k, v);
 		saveZaradenie(anna, 10, cleanZaradenie(f));
-		expect(zaradeniePiesne(10, null)).toMatchObject({ ord: null, casti: ['zaver', 'vstup'], obdobia: ['advent'], zivost: 3, omsa: true, adoracia: false, poznamka: 'len v decembri', potvrdene: true, clovek: true });
+		expect(zaradeniePiesne(10, null)).toMatchObject({ ord: null, casti: ['zaver', 'vstup'], obdobia: ['advent'], zivost: 3, adoracia: false, poznamka: 'len v decembri', potvrdene: true, clovek: true });
+		// a liturgical song is its part of the Mass and nothing else
+		f.set('ord', 'svaty');
+		expect(cleanZaradenie(f)).toMatchObject({ ord: 'svaty', casti: [], temy: [], chvaly: [], adoracia: false });
 		saveZaradenie(anna, 10, null);
 		expect(zaradeniePiesne(10, null)).toMatchObject({ potvrdene: false, clovek: false });
 	});

@@ -7,7 +7,7 @@ Program omše, adorácie, večerných alebo ranných chvál. Na **Spevníky** (P
   cirkevnom kalendári, jeho farbu, čítania a pravidlá (Glória, Krédo, Aleluja), a podľa nich navrhne piesne na každé
   miesto omše. Žiadna pieseň nie je v programe dvakrát a pieseň z iného obdobia sa nenavrhne.
 - Na **Veľký piatok** a Bielu sobotu povie, že sa omša neslávi, a nič neuloží.
-- Omša má dva módy: **Mládežnícke** (piesne zo spevníka) a **Liturgické** (čísla z JKS). V oboch sa dá ručne vybrať
+- Omša má dva módy: **Mládežnícke** (piesne zo spevníka) a **Z JKS** (čísla z JKS; liturgické časti omše sú zo spevníka). V oboch sa dá ručne vybrať
   hocijaká pieseň aj hocijaké číslo JKS.
 - Na riadku programu: **medzera** dá inú pieseň, **Enter** otvorí výber (názov, interpret alebo číslo JKS), **Delete**
   riadok vynechá a „Vrátiť: …“ ho vráti. Ostatné riadky pritom ostanú, aké boli; len pieseň, ktorú už má iný
@@ -21,5 +21,6 @@ Program omše, adorácie, večerných alebo ranných chvál. Na **Spevníky** (P
 - Uložený program je na Prehľade, najbližší hore. Dá sa znova otvoriť na úpravu s tým istým obsahom, vytlačiť (Texty,
   Akordy; s modlitbami a číslami JKS v poradí, ako idú) a premietať (číslo JKS je na plátne ako číslo a názov,
   modlitba po častiach).
-- Na stránke piesne je **Hodí sa na**; kto smie pieseň upravovať, to opraví a ďalší návrh sa tým riadi.
+- Na stránke piesne je **Zaradenie**; kto smie pieseň upravovať, to opraví tam alebo v úprave piesne a ďalší návrh sa tým
+  riadi (zaradenie.md).
 - **Odstrániť program** ho po potvrdení zmaže, piesne ostanú.

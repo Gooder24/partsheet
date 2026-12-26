@@ -54,6 +54,16 @@ describe('searchOffline', () => {
 		expect(find('?kategoria=Duchovn%C3%A9').songs.map((s) => s.id)).toEqual([7, 3]);
 	});
 
+	it('keeps the liturgical songs in a list of their own, in the order of the Mass', () => {
+		const songs = [song(1, 'Baránok', 'Baránok Boží', { ord: 'baranok' }), song(2, 'Pieseň o baránkovi', 'Baránok náš'), song(3, 'Kyrie', 'Pane, zmiluj sa', { ord: 'kyrie' })];
+		const go = (search: string) => { const p = searchOffline({ ...index, songs }, new URL(`https://x/chords${search}`)); return [p.druh, p.songs.map((s) => s.id), p.pocty]; };
+		expect(go('')).toEqual(['piesne', [2], { piesne: 1, liturgicke: 2 }]);
+		expect(go('?druh=liturgicke')).toEqual(['liturgicke', [3, 1], { piesne: 1, liturgicke: 2 }]);
+		// what is only among the liturgical is not hidden behind an empty list
+		expect(go('?q=zmiluj')).toEqual(['liturgicke', [3], { piesne: 0, liturgicke: 1 }]);
+		expect(go('?q=zmiluj&druh=piesne')).toEqual(['piesne', [], { piesne: 0, liturgicke: 1 }]);
+	});
+
 	it('keeps the query for Späť and the filter chips', () => {
 		const page = find('?q=noc&tag=om%C5%A1a');
 		expect(page.q).toBe('noc');

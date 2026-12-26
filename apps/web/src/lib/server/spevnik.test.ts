@@ -72,7 +72,7 @@ describe('Spevník v telefóne', () => {
 
 	it('searches and filters as the server does', () => {
 		const s = phone();
-		for (const q of ['', '?q=slava', '?q=pr', '?q=a', '?tag=om%C5%A1a', '?tempo=rychle', '?nastroj=Guitar&q=bohu', '?q=nic']) {
+		for (const q of ['', '?q=slava', '?q=pr', '?q=a', '?tag=om%C5%A1a', '?tag=chv%C3%A1ly', '?druh=liturgicke', '?druh=piesne&q=pr', '?tempo=rychle', '?nastroj=Guitar&q=bohu', '?q=nic']) {
 			const url = new URL(`/chords${q}`, 'https://x');
 			expect(JSON.parse(JSON.stringify(libraryOf(s, url))), q).toEqual(JSON.parse(JSON.stringify(libraryPage(url, null))));
 		}

@@ -1,11 +1,14 @@
 import { lyricsOf } from '@partsheet/engine';
 import { all, one } from './db.ts';
 import type { ListedSong } from '#lib/songList.ts';
-import { termsOf, matchedLine, filterOf, NO_FILTER, type Filter } from '#lib/search.ts';
+import { termsOf, matchedLine, filterOf, NO_FILTER, rozdel, type Filter } from '#lib/search.ts';
 import { TEMPOS, tempoBand, tempoRange } from '#lib/notes/tempo.ts';
 import { tempos } from './songNotes.ts';
 import { programy } from './programStore.ts';
 import { SITE } from '#lib/web.ts';
+import { PRACOVNE } from '#lib/kontrola.ts';
+import { PORADIE, SKUPINY, znacky, type Ord } from '#lib/program/typy.ts';
+import { zaradenia } from './zaradenie.ts';
 
 export { filterOf, NO_FILTER, type Filter };
 
@@ -28,7 +31,10 @@ export type SongListItem = {
 	dark?: true;
 	difficulty: Difficulty | null;
 	views: number;
+	/** on a site of Christian songs where it fits (lib/program/typy.ts znacky), elsewhere its tags */
 	tags: Tag[];
+	/** the part of the Ordinary a liturgical song is */
+	ord?: Ord;
 	instruments: string[];
 	/** beats a minute from the song's notes (Q:), null without notes or tempo */
 	tempo: number | null;
@@ -42,6 +48,7 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 	const tags = Map.groupBy(all<{ song_id: number; name: string; color: string | null }>(
 		`SELECT st.song_id, t.name, g.color FROM song_tags st JOIN tags t ON t.id = st.tag_id LEFT JOIN tag_groups g ON g.id = t.group_id
 		 WHERE st.song_id IN (${marks}) ORDER BY g.position IS NULL, g.position, t.name`, ...ids), (r) => r.song_id);
+	const kam = SITE.duchovne ? zaradenia(ids) : null;
 	const bpm = tempos();
 	const instr = Map.groupBy(all<{ song_id: number; name: string }>(
 		`SELECT si.song_id, i.name FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE si.song_id IN (${marks}) ORDER BY i.id`, ...ids), (r) => r.song_id);
@@ -56,7 +63,9 @@ function decorate(rows: Record<string, unknown>[], terms: string[]): SongListIte
 		...(r.dark ? { dark: true as const } : {}),
 		difficulty: (r.difficulty as Difficulty | null) ?? null,
 		views: Number(r.views),
-		tags: (tags.get(Number(r.id)) ?? []).map(({ name, color }) => ({ name, color })),
+		...(kam?.get(Number(r.id))?.ord ? { ord: kam.get(Number(r.id))!.ord! } : {}),
+		// of the old tags only the ones that say what is still to be done show beside the sorting
+		tags: [...(kam?.has(Number(r.id)) ? znacky(kam.get(Number(r.id))!) : []), ...(tags.get(Number(r.id)) ?? []).filter((t) => !kam || PRACOVNE.includes(t.name))].map(({ name, color }) => ({ name, color })),
 		instruments: (instr.get(Number(r.id)) ?? []).map((i) => i.name),
 		tempo: bpm.get(Number(r.id)) ?? null,
 		line: terms.length ? matchedLine(lyricsOf(String(r.content)), terms) : null
@@ -79,6 +88,8 @@ export function decorateIds(ids: number[], viewer: Viewer): SongListItem[] {
 	return decorate(all(`${LIST} WHERE s.id IN (${ids.map(() => '?').join(',')}) AND ${seenBy(viewer)}`, ...ids), []);
 }
 
+const seenIds = (viewer: Viewer) => all<{ id: number }>(`SELECT s.id FROM songs s WHERE ${seenBy(viewer)}`).map((r) => r.id);
+
 /** The FROM tail and its parameters for a search and filter. */
 function narrowed(q: string, f: Filter, viewer: Viewer) {
 	const terms = termsOf(q);
@@ -86,7 +97,10 @@ function narrowed(q: string, f: Filter, viewer: Viewer) {
 	const params: string[] = [];
 	if (terms.length) { where.push('songs_fts MATCH ?'); params.push(matchOf(terms)); }
 	if (f.category) { where.push('s.category_id IN (SELECT id FROM categories WHERE name = ?)'); params.push(f.category); }
-	if (f.tag) { where.push('s.id IN (SELECT st.song_id FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE t.name = ?)'); params.push(f.tag); }
+	if (f.tag && SITE.duchovne && !PRACOVNE.includes(f.tag)) {
+		const ids = [...zaradenia(seenIds(viewer))].filter(([, z]) => znacky(z).some((t) => t.name === f.tag)).map(([id]) => Math.trunc(id));
+		where.push(`s.id IN (${ids.join(',') || 'NULL'})`);
+	} else if (f.tag) { where.push('s.id IN (SELECT st.song_id FROM song_tags st JOIN tags t ON t.id = st.tag_id WHERE t.name = ?)'); params.push(f.tag); }
 	if (f.difficulty) { where.push('s.difficulty = ?'); params.push(f.difficulty); }
 	if (f.instrument) {
 		where.push('s.id IN (SELECT si.song_id FROM song_instruments si JOIN instruments i ON i.id = si.instrument_id WHERE i.name = ?)');
@@ -107,21 +121,14 @@ export const libraryOrder = (viewer: Viewer) => all<ListedSong>(`SELECT s.id, s.
 export function library(viewer: Viewer, q: string, f = NO_FILTER) {
 	const n = narrowed(q, f, viewer);
 	const rows = all(`${n.terms.length ? TEXTS : LIST} ${n.sql}`, ...n.params);
-	return { total: rows.length, songs: decorate(rows, n.terms) };
+	const { druh, pocty, songs } = rozdel(decorate(rows, n.terms), f.druh);
+	return { total: songs.length, songs, druh, pocty };
 }
 
 /** Every tag, difficulty and instrument with its number of songs, for the filters beside the library. */
 export function facets(viewer: Viewer) {
 	const seen = seenBy(viewer);
-	const tags = all<{ name: string; color: string | null; grp: string | null; n: number }>(
-		`SELECT t.name, g.color, g.name AS grp, count(*) AS n FROM song_tags st JOIN tags t ON t.id = st.tag_id
-		 JOIN songs s ON s.id = st.song_id LEFT JOIN tag_groups g ON g.id = t.group_id WHERE ${seen} GROUP BY t.id ORDER BY g.position IS NULL, g.position, n DESC, t.name`);
-	const groups: { name: string; tags: { name: string; color: string | null; n: number }[] }[] = [];
-	for (const t of tags) {
-		const name = t.grp ?? 'Ostatné';
-		if (groups.at(-1)?.name !== name) groups.push({ name, tags: [] });
-		groups.at(-1)!.tags.push({ name: t.name, color: t.color, n: t.n });
-	}
+	const groups = SITE.duchovne ? skupinyZaradenia(viewer) : skupinyTagov(seen);
 	return {
 		tags: groups,
 		difficulties: all<{ name: Difficulty; n: number }>(
@@ -132,6 +139,31 @@ export function facets(viewer: Viewer) {
 			 WHERE ${seen} GROUP BY i.id ORDER BY n DESC`),
 		tempos: temposCount(viewer)
 	};
+}
+
+type Skupina = { name: string; tags: { name: string; color: string | null; n: number }[] };
+/** The marks of the sorting by group: the parts of the Mass in its order, the themes by how many songs have them. */
+function skupinyZaradenia(viewer: Viewer): Skupina[] {
+	const pocty = new Map<string, { group: string; color: string; n: number }>();
+	for (const z of zaradenia(seenIds(viewer)).values()) for (const t of znacky(z)) {
+		const p = pocty.get(t.name) ?? { group: t.group, color: t.color, n: 0 };
+		pocty.set(t.name, { ...p, n: p.n + 1 });
+	}
+	return SKUPINY.map(({ name }) => ({ name, tags: [...pocty].filter(([, p]) => p.group === name).map(([name, { color, n }]) => ({ name, color, n }))
+		.sort((a, b) => PORADIE.indexOf(a.name) - PORADIE.indexOf(b.name) || b.n - a.n || a.name.localeCompare(b.name, 'sk')) })).filter((g) => g.tags.length);
+}
+
+function skupinyTagov(seen: string): Skupina[] {
+	const tags = all<{ name: string; color: string | null; grp: string | null; n: number }>(
+		`SELECT t.name, g.color, g.name AS grp, count(*) AS n FROM song_tags st JOIN tags t ON t.id = st.tag_id
+		 JOIN songs s ON s.id = st.song_id LEFT JOIN tag_groups g ON g.id = t.group_id WHERE ${seen} GROUP BY t.id ORDER BY g.position IS NULL, g.position, n DESC, t.name`);
+	const groups: Skupina[] = [];
+	for (const t of tags) {
+		const name = t.grp ?? 'Ostatné';
+		if (groups.at(-1)?.name !== name) groups.push({ name, tags: [] });
+		groups.at(-1)!.tags.push({ name: t.name, color: t.color, n: t.n });
+	}
+	return groups;
 }
 
 /** The tempo bands that some song's notes fall in, slow to fast, with how many songs. */
@@ -209,7 +241,7 @@ export type SearchIndex = ReturnType<typeof searchIndex>;
 /** The song Nastavenia shows as the example card: the most opened public one that has every part a card can hide. */
 export function previewSong(): SongListItem | null {
 	const rows = all(`${LIST} WHERE ${seenBy(null)} AND s.artist IS NOT NULL AND s.difficulty IS NOT NULL AND s.category_id IS NOT NULL
-		AND EXISTS (SELECT 1 FROM song_tags st WHERE st.song_id = s.id) AND EXISTS (SELECT 1 FROM song_instruments si WHERE si.song_id = s.id)
+		${SITE.duchovne ? '' : 'AND EXISTS (SELECT 1 FROM song_tags st WHERE st.song_id = s.id)'} AND EXISTS (SELECT 1 FROM song_instruments si WHERE si.song_id = s.id)
 		${ORDER} LIMIT 1`);
 	return decorate(rows, [])[0] ?? null;
 }

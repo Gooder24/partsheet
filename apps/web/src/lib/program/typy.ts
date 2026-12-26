@@ -5,10 +5,10 @@
 export const ROLY = { otvorenie: 'otvorenie', duch: 'k Duchu Svätému', chvala: 'chvála', vdaka: 'vďaka', poklona: 'poklona', odovzdanie: 'odovzdanie', prosba: 'prosba', maria: 'k Panne Márii', poslanie: 'poslanie' } as const;
 export type Rola = keyof typeof ROLY;
 /** A place in the Mass a song fits. */
-export const CASTI = { vstup: 'vstup', obetovanie: 'obetovanie', prijimanie: 'prijímanie', podakovanie: 'poďakovanie', zaver: 'záver' } as const;
+export const CASTI = { vstup: 'úvod', obetovanie: 'obetovanie', prijimanie: 'prijímanie', podakovanie: 'poďakovanie', zaver: 'záver' } as const;
 export type Cast = keyof typeof CASTI;
-/** A part of the Ordinary: its words are the missal's. */
-export const ORD = { kyrie: 'Pane, zmiluj sa', gloria: 'Glória', aleluja: 'Aleluja', kredo: 'Krédo', svaty: 'Svätý', otcenas: 'Otče náš', baranok: 'Baránok' } as const;
+/** A part of the Ordinary: its words are the missal's. These and no others are the liturgical songs, in the order of the Mass. */
+export const ORD = { kyrie: 'Pane, zmiluj sa', gloria: 'Sláva Bohu', aleluja: 'Aleluja', kredo: 'Verím v Boha', svaty: 'Svätý', otcenas: 'Otče náš', baranok: 'Baránok Boží' } as const;
 export type Ord = keyof typeof ORD;
 /** A song bound to a season is sung only in it. */
 export const OBDOBIA = { advent: 'advent', vianoce: 'Vianoce', post: 'pôst', velka_noc: 'Veľká noc', duch: 'Turíce', cez_rok: 'cez rok' } as const;
@@ -17,11 +17,12 @@ export const TEMY = {
 	eucharistia: 'Eucharistia', duch: 'Duch Svätý', maria: 'Mária', kriz: 'kríž', vzkriesenie: 'vzkriesenie', narodenie: 'narodenie', prichod: 'príchod Pána',
 	milosrdenstvo: 'milosrdenstvo', pokanie: 'pokánie', dovera: 'dôvera', laska: 'láska', chvala: 'chvála', vdaka: 'vďaka', poslanie: 'poslanie', povolanie: 'povolanie',
 	svetlo: 'svetlo', pokoj: 'pokoj', radost: 'radosť', rodina: 'rodina', jednota: 'jednota', stvorenie: 'stvorenie', kral: 'Kristus Kráľ', pastier: 'dobrý pastier',
-	svati: 'svätí', modlitba: 'modlitba', sluzba: 'služba', nadej: 'nádej', uzdravenie: 'uzdravenie', krst: 'krst', slovo: 'Božie slovo', obeta: 'obeta', tuzba: 'túžba po Bohu'
+	svati: 'svätí', modlitba: 'modlitba', sluzba: 'služba', nadej: 'nádej', uzdravenie: 'uzdravenie', krst: 'krst', slovo: 'Božie slovo', obeta: 'obeta', tuzba: 'túžba po Bohu', detska: 'detská'
 } as const;
 export type Tema = keyof typeof TEMY;
 
-/** Where a song fits. `casti`, `temy` and `chvaly` go from the best fit to the last. */
+/** Where a song fits, the only sorting of songs there is: the marks on a card, the filters, the two lists of the library
+ *  and the proposals all come from it. A song is either liturgical (`ord`) or an ordinary one. `casti`, `temy` and `chvaly` go from the best fit to the last. */
 export interface Zaradenie {
 	ord: Ord | null;
 	casti: Cast[];
@@ -30,19 +31,34 @@ export interface Zaradenie {
 	chvaly: Rola[];
 	/** 1 very quiet to 5 very lively */
 	zivost: number;
-	/** fit for Mass */
-	omsa: boolean;
 	/** fit before the Blessed Sacrament */
 	adoracia: boolean;
-	/** a liturgical song, for a Mass with liturgical ones */
-	liturgicka: boolean;
 	poznamka: string;
 }
-/** Where a song fits, as its page says it: "omša (vstup, záver), advent, chvály (poklona)". */
+/** Whether nothing in church is a place for it: a song about anything else, for fun, or not whole. */
+export const nehodiSa = (z: Zaradenie) => !z.ord && !z.casti.length && !z.chvaly.length && !z.adoracia;
+
+// colours of docs/DESIGN.md: a mark has the colour of its group
+const LITURGICKE = { name: 'Liturgické', color: '#6A3FA5' }, KEDY = { name: 'Kedy', color: '#1F57B5' }, OBDOBIE = { name: 'Obdobie', color: '#56661A' }, TEMA = { name: 'Téma', color: '#8A5A00' };
+export const SKUPINY = [LITURGICKE, KEDY, OBDOBIE, TEMA];
+/** Almost every song has some place in worship, so „chvály“ marks only the ones that are praise first of all. */
+const CHVALY: (Rola | undefined)[] = ['otvorenie', 'chvala', 'vdaka', 'poklona'];
+/** The marks a song carries: the part of the Ordinary alone, or when it is sung, its season and what it is about. The
+ *  theme „chvála“ would stand beside „chvály“ and say the same, so it stays out. */
+export function znacky(z: Zaradenie): { name: string; color: string; group: string }[] {
+	const v = (g: { name: string; color: string }, l: string[]) => l.map((name) => ({ name, color: g.color, group: g.name }));
+	if (z.ord) return v(LITURGICKE, [ORD[z.ord]]);
+	return [...v(KEDY, [...z.casti.map((c) => CASTI[c]), ...(z.adoracia ? ['adorácia'] : []), ...(CHVALY.includes(z.chvaly[0]) ? ['chvály'] : [])]),
+		...v(OBDOBIE, z.obdobia.map((o) => OBDOBIA[o])), ...v(TEMA, z.temy.filter((t) => t !== 'chvala').map((t) => TEMY[t]))];
+}
+/** The order the marks of the first two groups stand in beside the library. */
+export const PORADIE = [...Object.values(ORD), ...Object.values(CASTI), 'adorácia', 'chvály', ...Object.values(OBDOBIA)] as string[];
+
+/** Where a song fits, as its page says it: "omša (úvod, záver), advent, chvály (poklona)". */
 export function kamSaHodi(z: Zaradenie): string {
 	const v = (co: Record<string, string>, l: string[]) => (l.length ? ` (${l.map((x) => co[x]).join(', ')})` : '');
-	const l = [z.ord ? `časť omše ${ORD[z.ord]}` : z.omsa && z.casti.length ? `omša${v(CASTI, z.casti)}` : '', ...z.obdobia.map((x) => OBDOBIA[x]), z.chvaly.length ? `chvály${v(ROLY, z.chvaly)}` : '', z.adoracia ? 'adorácia' : ''];
-	return l.filter(Boolean).join(', ') || 'zatiaľ na nič z omše ani chvál';
+	const l = [z.ord ? `liturgická, ${ORD[z.ord]}` : z.casti.length ? `omša${v(CASTI, z.casti)}` : '', ...z.obdobia.map((x) => OBDOBIA[x]), z.chvaly.length ? `chvály${v(ROLY, z.chvaly)}` : '', z.adoracia ? 'adorácia' : ''];
+	return l.filter(Boolean).join(', ') || 'na nič z omše ani chvál';
 }
 export interface Piesen extends Zaradenie {
 	id: number;
@@ -87,7 +103,8 @@ export interface Den {
 }
 export const TYPY = { omsa: 'Omša', adoracia: 'Adorácia', vecerne: 'Večerné chvály', ranne: 'Ranné chvály' } as const;
 export type Typ = keyof typeof TYPY;
-export type Druh = 'mladeznicke' | 'liturgicke';
+/** With the choir's songs, or with hymns of the JKS. */
+export type Druh = 'mladeznicke' | 'jks';
 /** The lengths worship and adoration are offered in, in minutes; a Mass has none. */
 export const DLZKY: Record<Typ, number[]> = { omsa: [], adoracia: [30, 45, 60, 90], vecerne: [30, 45, 60, 90], ranne: [30, 45, 60] };
 
