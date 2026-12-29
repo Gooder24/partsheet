@@ -1,3 +1,6 @@
+import type { VyberCitania } from '#lib/biblia/citania.ts';
+import type { Telo } from './telo.ts';
+
 // The programme of a Mass, an adoration or an evening of worship: the shapes shared by the server, the editor and the
 // pages that show it. The words are the ones the editor uses, so a label in a data file reads the same everywhere.
 
@@ -113,10 +116,16 @@ export interface Polozka {
 	/** its place, unique in the programme: "vstup", "chvala2" */
 	miesto: string;
 	nazov: string;
-	druh: 'piesen' | 'jks' | 'modlitba' | 'text' | 'ticho' | 'prazdne';
+	/** `slovo` is a reading or a place in the Bible (`odkaz`), `vlastny` a text someone wrote (`text`) */
+	druh: 'piesen' | 'jks' | 'modlitba' | 'slovo' | 'vlastny' | 'text' | 'ticho' | 'prazdne';
 	/** a song's id, a hymn's number with a minus */
 	id?: number;
 	modlitba?: string;
+	/** "b:Jn 1, 1-18" from the Bible, "c:2027-01-03:0" a reading of that day at Mass, "a:…" outside of it */
+	odkaz?: string;
+	text?: string;
+	/** the words of `odkaz`, where they are shown */
+	telo?: Telo;
 	t: string;
 	a?: string;
 	/** the key it is played in; `pk` is the key it is written in, when the programme moves it */
@@ -134,7 +143,15 @@ export interface Polozka {
 	/** can be swapped for another song */
 	mozno?: true;
 }
-export interface Zadanie { typ: Typ; den: Den; druh: Druh; dlzka: number; tema: string }
+export interface Zadanie {
+	typ: Typ; den: Den; druh: Druh; dlzka: number; tema: string;
+	/** a Mass with the readings, the prayers, the petitions and the answers of the people, not the songs alone */
+	texty?: boolean;
+	/** the readings of the day, once they are here */
+	citania?: VyberCitania[];
+	/** whether the Bible is here, which stands in for them */
+	biblia?: boolean;
+}
 /** A programme saved before: what it sang, so the next one does not repeat it and keeps the month's Ordinary. */
 export interface Minuly { id: number; d: string; piesne: number[] }
 
@@ -143,7 +160,7 @@ const sklon = (n: number, jedna: string, dve: string, pat: string) => `${n} ${n 
 /** What a programme holds, in a few words: "9 piesní, 2 čísla JKS". */
 export function suhrn(l: Pick<Polozka, 'druh' | 'min'>[], typ: Typ): string {
 	const pocet = (d: Polozka['druh']) => l.filter((x) => x.druh === d).length;
-	const p = pocet('piesen'), j = pocet('jks'), m = pocet('modlitba');
-	return [p && sklon(p, 'pieseň', 'piesne', 'piesní'), j && sklon(j, 'číslo JKS', 'čísla JKS', 'čísel JKS'), m && sklon(m, 'modlitba', 'modlitby', 'modlitieb'),
+	const p = pocet('piesen'), j = pocet('jks'), m = pocet('modlitba'), c = pocet('slovo');
+	return [p && sklon(p, 'pieseň', 'piesne', 'piesní'), j && sklon(j, 'číslo JKS', 'čísla JKS', 'čísel JKS'), c && sklon(c, 'čítanie', 'čítania', 'čítaní'), m && sklon(m, 'modlitba', 'modlitby', 'modlitieb'),
 		typ !== 'omsa' && `${l.reduce((a, x) => a + x.min, 0)} minút`].filter(Boolean).join(', ');
 }

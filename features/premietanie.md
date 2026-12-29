@@ -11,7 +11,8 @@ Slová piesní na plátne alebo televízore v kostole, ovládané z tabletu aleb
 - Plátno môže patriť **miestu** (kostol, klubovňa): potom ide s miestom, nie s jedným zariadením, a **Premietať** pri
   jeho spevníku ide rovno naň (spolocenstva.md). Keď sú na plátne práve slová, iný program sa načíta až po potvrdení.
 - **Program** je rad piesní. Načíta sa zo spevníka (Program zo spevníka, alebo **Premietať** na stránke spevníka), dá
-  sa v ňom meniť poradie, vyradiť pieseň a pridať pieseň z knižnice.
+  sa v ňom meniť poradie, vyradiť pieseň a **pridať** pieseň z knižnice, úryvok z Biblie, čítanie dňa alebo desiatok
+  ruženca (slovo.md); pridané ide hneď za to, čo je práve na plátne.
 - Pieseň je rad **dlaždíc**, jedna na každé stlačenie **Ďalej**, v poradí, ako sa spieva: opakovaný refrén či bridge
   je tam toľkokrát, koľkokrát zaznie. Ťuknutie na dlaždicu ju dá na plátno do sekundy. Dlaždica na plátne je tmavá s
   nápisom „na plátne“, tá, na ktorú pôjde Ďalej, má nápis „ďalej“. Na mobile, kde sa dlaždice nezmestia naraz, sa

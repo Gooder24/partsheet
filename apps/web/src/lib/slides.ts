@@ -23,7 +23,8 @@ import { isChordLine, isMarkLine } from '@partsheet/engine';
 export type Section = { label: string; note: string; slides: string[][] };
 export type Parsed = { sections: Section[]; order: string[]; problems: string[] };
 /** One press of Ďalej: a slide of a section, or a section without words. `part` of `of` counts within the section. */
-export type Step = { label: string; note: string; lines: string[]; part: number; of: number };
+/** `lud`: which of the lines the people say (a reading, an answer at Mass), `pocet`: which bead of how many it is. */
+export type Step = { label: string; note: string; lines: string[]; part: number; of: number; lud?: number[]; pocet?: [number, number] };
 
 // a label has no colon, so a repeat written as [: Glória :] stays a line of words
 const HEAD = /^\[([^\]\s:][^\]:]*)\]\s*(.*)$/;

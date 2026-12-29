@@ -7,7 +7,10 @@ import { den, dniMedzi, dnes } from './kalendar.ts';
 import { programy, zapisProgram, type Ulozena, type Ulozeny } from './programStore.ts';
 import { piesne, slovenskaTonina } from './zaradenie.ts';
 import { datum, denTyzdna, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
-import { MODLITBY } from '#lib/program/modlitby.ts';
+import { VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
+import { mameBibliu } from './biblia.ts';
+import { citaniaTu, naVyber } from './citania.ts';
+import { cistyText, slovo } from './texty.ts';
 import { DLZKY, jeKluc, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 
@@ -38,6 +41,7 @@ export function program(id: number, viewer: Viewer): Program | null {
 	return {
 		...p, id, name: b.name, den: d, ownerId: b.owner_id, owner: (b.owner ?? '').trim().split(/\s+/)[0] || null,
 		polozky: p.polozky.map((x): Polozka => {
+			if (x.druh === 'slovo') { const s = slovo(x.odkaz ?? ''); return { ...x, preco: [], ...(s ? { telo: s.telo } : {}) }; }
 			if (x.druh !== 'piesen' || !x.id) return { ...x, preco: [], ...(x.druh === 'jks' || x.druh === 'prazdne' ? { mozno: true as const } : {}) };
 			const s = vidi.get(x.id);
 			if (!s) return { ...x, druh: 'prazdne', id: undefined, t: tony.has(x.id) ? CUDZIA : ZMAZANA, a: '', preco: [], mozno: true };
@@ -71,7 +75,9 @@ export function prePripravu(user: User, id?: number) {
 	const minule: Minuly[] = [...programy()].filter(([i, p]) => i !== id && p.den >= plusDni(teraz, -130) && p.den <= po)
 		.map(([i, p]) => ({ id: i, d: p.den.slice(0, 10), piesne: p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [x.id] : [])) }));
 	const l: Piesen[] = piesne(user);
-	return { dnes: teraz, dni, minule, piesne: l };
+	// the readings of the saved day, when they are here; the editor asks for those of another day itself
+	const tu = upravovany && citaniaTu(upravovany.den.d), kluc = upravovany ? klucDna(upravovany.den) : '';
+	return { dnes: teraz, dni, minule, piesne: l, biblia: mameBibliu(), citania: tu ? { [kluc]: naVyber(kluc, tu) } : {} };
 }
 
 export interface ProgramEdit extends Ulozeny { tony: Record<number, string> }
@@ -112,14 +118,20 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 			if (!nazov) return `Číslo JKS ${-cislo} nepoznám.`;
 			polozky.push({ ...spolu, druh: 'jks', id: cislo, t: nazov, a: `JKS ${-cislo}` });
 		} else if (x.druh === 'modlitba') {
-			if (!jeKluc(MODLITBY, x.modlitba)) return CELY;
-			polozky.push({ ...spolu, druh: 'modlitba', modlitba: x.modlitba, t: MODLITBY[x.modlitba].t });
+			if (!jeKluc(VSETKY_MODLITBY, x.modlitba)) return CELY;
+			polozky.push({ ...spolu, druh: 'modlitba', modlitba: x.modlitba, t: VSETKY_MODLITBY[x.modlitba].t, ...(a ? { a } : {}) });
+		} else if (x.druh === 'slovo') {
+			const s = slovo(String(x.odkaz ?? '').slice(0, 200));
+			if (!s) return `Text ${t || 'čítania'} sa nenašiel, vyber iný.`;
+			polozky.push({ ...spolu, druh: 'slovo', odkaz: s.odkaz, t: s.t, a: s.a.slice(0, 200) });
+		} else if (x.druh === 'vlastny') {
+			polozky.push({ ...spolu, druh: 'vlastny', t: veta(x.t, 60), text: cistyText(x.text) });
 		} else if (x.druh === 'text' || x.druh === 'ticho' || x.druh === 'prazdne') polozky.push({ ...spolu, druh: x.druh, t, a });
 		else return CELY;
 	}
 	const dlzka = Number(raw.dlzka);
 	return {
-		typ, den: klucDna(d), druh: raw.druh === 'jks' ? 'jks' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '',
+		typ, den: klucDna(d), druh: raw.druh === 'jks' ? 'jks' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '', ...(typ === 'omsa' && raw.texty === true ? { texty: true } : {}),
 		meno: veta(raw.meno, 120), polozky, tony
 	};
 }

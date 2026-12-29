@@ -10,9 +10,10 @@ import { programy } from './programStore.ts';
 import { songbookKeys } from './songbookKeys.ts';
 import { keyOf, stepsTo } from '#lib/key.ts';
 import type { ProgAkordy } from '#lib/akordy.ts';
-import { breakLine, draftSlides, parseSlides, stepsOf, textSteps } from '#lib/slides.ts';
+import { breakLine, draftSlides, parseSlides, stepsOf } from '#lib/slides.ts';
 import { datum } from '#lib/program/den.ts';
-import { MODLITBY } from '#lib/program/modlitby.ts';
+import { krokyModlitby, VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
+import { cistyText, cisloTextu, slovo, textCisla } from './texty.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
 import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
@@ -215,17 +216,18 @@ export function subscribe(code: string, role: Role, send: (s: Stav) => void): ((
 // ---- the program ----
 
 // A program of a Mass or of worship also holds hymns of the JKS and prayers: in the queue, where a song is its id, a
-// hymn is its number with a minus and a prayer -(10000 + its number), so a queue stays a list of numbers.
+// hymn is its number with a minus, a prayer -(10000 + its number) and a reading or someone's own text the number texty.ts
+// gives it, so a queue stays a list of numbers.
 const MODLITBA = 10_000;
 let hymnsMap: Map<number, string> | null = null;
 const getHymns = () => (hymnsMap ??= new Map((JSON.parse(jksRaw) as { n: number; t: string }[]).map((j) => [-j.n, j.t])));
-const PRAYERS = new Map(Object.values(MODLITBY).map((m) => [-(MODLITBA + m.cislo), m]));
+const PRAYERS = new Map(Object.entries(VSETKY_MODLITBY).map(([kluc, m]) => [-(MODLITBA + m.cislo), { ...m, kluc }]));
 function unsung(id: number): ProgSong | null {
 	const hymn = getHymns().get(id), prayer = PRAYERS.get(id);
 	const of = { id, drafted: false, problems: [] };
 	// the words of a hymn are in the book people hold, the screen says which one to open
 	if (hymn) return { ...of, title: hymn, artist: `JKS ${-id}`, steps: [{ label: 'JKS', note: '', lines: [`JKS ${-id}`, ...breakLine(hymn)], part: 1, of: 1 }] };
-	return prayer ? { ...of, title: prayer.t, artist: 'modlitba', steps: textSteps('Modlitba', prayer.text) } : null;
+	return prayer ? { ...of, title: prayer.t, artist: prayer.omsa ? 'omša' : prayer.cislo > 100 ? 'ruženec' : 'modlitba', steps: krokyModlitby(prayer.kluc) } : textCisla(id);
 }
 
 /** The songs of a screen's program with their slides, as the screen's owner sees them (their private songs too). */
@@ -258,12 +260,13 @@ function poradie(id: number): { name: string; ids: number[] } | null {
 	if (!b) return null;
 	const p = programy().get(id);
 	// a programme goes as it was put together; of a songbook each song once, in its order, as its own page walks it
-	const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + MODLITBY[x.modlitba]?.cislo)] : x.id ? [x.id] : []))
+	const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + VSETKY_MODLITBY[x.modlitba]?.cislo)]
+		: x.druh === 'slovo' && x.odkaz ? [cisloTextu({ odkaz: x.odkaz })] : x.druh === 'vlastny' ? (x.text ? [cisloTextu({ t: x.t, text: x.text })] : []) : x.id ? [x.id] : []))
 		: [...new Set(b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1])))];
 	const known = exists(ids);
 	return { name: b.name, ids: ids.filter((x) => known.has(x)).slice(0, MAX_QUEUE) };
 }
-const exists = (ids: number[]) => new Set([...ids.filter((id) => id < 0 && (PRAYERS.has(id) || getHymns().has(id))),
+const exists = (ids: number[]) => new Set([...ids.filter((id) => id < 0 && (PRAYERS.has(id) || getHymns().has(id) || !!textCisla(id))),
 	...(ids.length ? all<{ id: number }>(`SELECT id FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).map((r) => r.id) : [])]);
 
 // the song on the screen stays the song on the screen when the program around it changes
@@ -331,7 +334,11 @@ export type Op =
 	| { op: 'set'; pos?: Pos; co?: Kopia; blank?: boolean; od?: string }
 	| { op: 'book'; id: number; od?: string }
 	| { op: 'queue'; ids: number[] }
+	/** a song, a hymn or a prayer by its number, else a reading or a text of one's own */
 	| { op: 'add'; id: number }
+	| { op: 'add'; odkaz: string }
+	| { op: 'add'; t: string; text: string }
+	| { op: 'add'; modlitba: string }
 	| { op: 'look'; bg?: Background; url?: string; tma?: number; pismo?: number }
 	| { op: 'name'; name: string }
 	/** `pred`: how many ms ago it was asked for, on a device that had no signal till now */
@@ -399,7 +406,10 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		s.kniha = null;
 		changed(s, true);
 	} else if (o.op === 'add') {
-		const id = int(o.id) ?? 0;
+		const txt = typeof o.odkaz === 'string' ? slovo(o.odkaz.slice(0, 200)) : null, text = cistyText(o.text);
+		if (typeof o.odkaz === 'string' && !txt) return 'Taký text nemáme.';
+		const m = typeof o.modlitba === 'string' && Object.hasOwn(VSETKY_MODLITBY, o.modlitba) ? VSETKY_MODLITBY[o.modlitba] : null;
+		const id = txt ? cisloTextu({ odkaz: txt.odkaz }) : m ? -(MODLITBA + m.cislo) : text ? cisloTextu({ t: String(o.t ?? '').replace(/\s+/g, ' ').trim().slice(0, 60), text }) : (int(o.id) ?? 0);
 		if (!exists([id]).has(id)) return 'Takú pieseň nemáme.';
 		// right after the song that is on now: that is where someone adds a song during the mass
 		const ids = s.queue.slice();

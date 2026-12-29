@@ -17,12 +17,13 @@ try {
 	/** the programme as the page shows it: place, title, key */
 	const riadky = (page: Page = p) => page.locator('.prg .rd').evaluateAll((l) => l.map((r) => ['.kde', '.tit b', '.ton .key-i'].map((s) => r.querySelector(s)?.textContent?.trim() ?? '')));
 	const piesen = (kde: string) => rd(kde).locator('.tit b').textContent();
-	/** a new programme, once the page answers to keys: on a computer the day is ready to be typed */
+	/** a new programme with songs alone (slovo.spec.ts has the readings), once the page answers to keys: on a computer the day is ready to be typed */
 	const novy = async () => {
 		await p.goto(`${base}/manager`);
 		await p.getByRole('link', { name: 'Nová omša alebo chvály' }).click();
 		await p.locator('.prg .rd').first().waitFor();
 		await p.waitForFunction(() => document.activeElement?.id === 'den');
+		await p.getByRole('radio', { name: 'Len piesne' }).click();
 	};
 	const den = async (co: string, h1: string) => {
 		await p.getByLabel('Deň alebo sviatok').fill(co);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { den } from '#lib/server/kalendar.ts';
+import type { VyberCitania } from '#lib/biblia/citania.ts';
 import type { Jks, Piesen, Zadanie } from './typy.ts';
 import type { Kniha } from './navrh.ts';
-import { BEZ_ZMENY, daj, dalsia, kdeJe, najdiPiesen, otvor, podrz, pridaj, riadky, type Uprava } from './uprava.ts';
+import { BEZ_ZMENY, bezCitani, daj, dajObsah, dalsia, kdeJe, najdiPiesen, otvor, podrz, pridaj, riadky, type Uprava } from './uprava.ts';
 import jks from './jks.json' with { type: 'json' };
 
 const piesen = (id: number, x: Partial<Piesen> = {}): Piesen => ({
@@ -181,5 +182,43 @@ describe('a saved programme opened again', () => {
 	it('keeps a song this person cannot see', () => {
 		const pred = riadky(kniha, omsa, BEZ_ZMENY).map((x) => (x.miesto === 'vstup' ? { ...x, id: 999, t: 'Cudzia súkromná', a: 'Niekto' } : x));
 		expect(miesto(riadky(kniha, omsa, otvor(kniha, omsa, pred), pred), 'vstup')).toMatchObject({ id: 999, t: 'Cudzia súkromná' });
+	});
+});
+
+describe('what is read and answered', () => {
+	const c = (i: number, co: VyberCitania['co'], odkaz: string, x: Partial<VyberCitania> = {}): VyberCitania => ({ i, co, odkaz, veta: `o čom ${i}`, zaciatok: 'Začiatok', sekcia: 'Deň', ...x });
+	const citania = [c(0, 'citanie', 'Iz 1, 1'), c(1, 'zalm', 'Ž 23'), c(2, 'citanie', 'Rim 1, 1'), c(3, 'evanjelium', 'Mt 1, 18-24'), c(4, 'evanjelium', 'Mt 1, 18', { alebo: true })];
+	const cela: Zadanie = { ...omsa, texty: true, biblia: true, citania }, adoracia: Zadanie = { ...cela, typ: 'adoracia', texty: false, dlzka: 60 };
+	it('a whole Mass has every part in its order', () => {
+		const l = riadky(kniha, cela, BEZ_ZMENY);
+		expect(l.map((x) => x.miesto).join(' ')).toBe('vstup uvod kyrie citanie1 zalm citanie2 aleluja evanjelium kredo prosby obetovanie dary prefacia svaty tajomstvo otcenas baranok hoden prijimanie prijimanie2 podakovanie rozchod zaver');
+		expect(['citanie1', 'zalm', 'citanie2', 'evanjelium'].map((m) => miesto(l, m).odkaz)).toEqual(['c:2026-12-20:0', 'c:2026-12-20:1', 'c:2026-12-20:2', 'c:2026-12-20:3']);
+		expect(miesto(l, 'zalm').a).toBe('Začiatok');
+		expect(miesto(l, 'prosby').text).toContain('R.: Prosíme ťa, vyslyš nás.');
+		expect(riadky(kniha, omsa, BEZ_ZMENY).some((x) => x.druh === 'slovo' || x.druh === 'vlastny')).toBe(false);
+	});
+	it('without the readings the same places come from the Bible, without the Bible only where they are', () => {
+		const e = (z: Zadanie) => miesto(riadky(kniha, z, BEZ_ZMENY), 'evanjelium');
+		expect(e({ ...cela, citania: undefined })).toMatchObject({ druh: 'slovo', odkaz: expect.stringMatching(/^b:(Mt|Lk) 1, /) });
+		expect(e({ ...cela, citania: undefined, biblia: false }).druh).toBe('text');
+	});
+	it('adoration has the psalm, the Gospel, a reflection and a decade', () => {
+		const l = riadky(kniha, adoracia, BEZ_ZMENY).map((x) => x.miesto);
+		for (const m of ['zalm', 'slovo', 'zamyslenie', 'desiatok']) expect(l).toContain(m);
+		expect(miesto(riadky(kniha, adoracia, BEZ_ZMENY), 'slovo').odkaz).toBe('a:2026-12-20:3');
+	});
+	it('opened again is the same, and only what a person changed stays on another day', () => {
+		let u = dajObsah(BEZ_ZMENY, 'evanjelium', { odkaz: 'c:2026-12-20:4', t: 'Mt 1, 18', a: '', min: 3 });
+		u = dajObsah(u, 'prosby', { t: 'Prosby', text: 'K.: Naše.\nR.: Prosíme.', min: 3 });
+		u = dajObsah(u, 'tajomstvo', { modlitba: 'tajomstvo2' });
+		u = pridaj(kniha, pridaj(kniha, u, { miesto: 'pridane1', po: 'podakovanie', odkaz: 'b:Jn 3, 16', t: 'Jn 3, 16', a: 'Ján', min: 2 }), { miesto: 'pridane2', po: 'pridane1', odkaz: 'c:2026-12-20:0', t: 'Iz 1, 1', min: 2 });
+		const pred = riadky(kniha, cela, u), znova = otvor(kniha, cela, pred);
+		const co = (l: typeof pred) => l.map(({ miesto, nazov, druh, id, t, a, modlitba, odkaz, text, min }) => ({ miesto, nazov, druh, id, t, a: a ?? '', modlitba, odkaz, text, min }));
+		expect(co(riadky(kniha, cela, znova))).toEqual(co(pred));
+		expect([...znova.rucne].filter(([, v]) => !v.id).map(([m]) => m)).toEqual(['evanjelium', 'prosby', 'tajomstvo']);
+		const inde = bezCitani(znova, '2026-12-27');
+		expect([...inde.rucne.keys()]).not.toContain('evanjelium');
+		expect([...inde.rucne.keys()]).toContain('prosby');
+		expect(inde.pridane.map((p) => p.miesto)).toEqual(['pridane1']);
 	});
 });

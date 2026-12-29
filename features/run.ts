@@ -10,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { lyricsOf } from '../packages/engine/src/index.js';
+import { KNIHY } from '../apps/web/src/lib/biblia/knihy.ts';
+import { SCHEMA } from '../apps/web/src/lib/biblia/schema.ts';
 import { naplnKatalog, otvorZoznam, type Piesen } from '../apps/web/src/lib/server/zoznamDb.ts';
 
 const root = path.join(import.meta.dirname, '..');
@@ -131,6 +133,30 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		miesta: [], spevniky: { 9902: { spolocenstvo: 1, miesto: null } }
 	}));
 }
+// slovo.spec.ts: a Bible of a few made-up verses and made-up readings for every day (the real texts are not in git, and the
+// app under test asks no other site for them)
+{
+	const b = new DatabaseSync(path.join(dir, 'biblia.sqlite'));
+	b.exec(`BEGIN;${SCHEMA}`);
+	const vers = b.prepare('INSERT INTO vers (kniha, kap, vers, pism, odsek, nadpis, text) VALUES (?, ?, ?, ?, ?, ?, ?)');
+	const daj = (zn: string, kap: number, v: number, text: string, nadpis = '') => vers.run(KNIHY.find((k) => k.zn === zn)!.cislo, kap, v, '', nadpis ? 1 : 0, nadpis, text);
+	for (let v = 1; v <= 20; v++) daj('Jn', 3, v, v === 16 ? 'Skúšobný verš o svetle, ktoré svieti každému.' : `Toto je ${v}. verš skúšobnej kapitoly.`, v === 1 ? 'Rozhovor v noci' : v === 14 ? 'O svetle' : '');
+	for (let v = 1; v <= 6; v++) daj('Ž', 23, v, `Prvý riadok ${v}. verša,\ndruhý riadok ${v}. verša.`, v === 1 ? 'Skúšobný žalm' : '');
+	daj('Gn', 1, 1, 'Na začiatku skúšky bolo svetlo.', 'Začiatok');
+	b.exec("INSERT INTO vers_fts (vers_fts) VALUES ('rebuild'); COMMIT;");
+	b.close();
+	const proza = (...l: string[]) => l.map((t) => ({ proza: true, r: [{ t }] })), slohy = (...l: string[][]) => l.map((r) => ({ r: r.map((t) => ({ t })) }));
+	const dlhy = Array.from({ length: 9 }, (_, i) => `Toto je ${['prvá', 'druhá', 'tretia', 'štvrtá', 'piata', 'šiesta', 'siedma', 'ôsma', 'deviata'][i]} veta skúšobného čítania o ceste domov.`).join(' ');
+	const citania = JSON.stringify([{ meno: 'Skúšobný deň', l: [
+		{ co: 'citanie', nadpis: 'Čítanie z Knihy proroka Izaiáša', odkaz: 'Iz 60, 1-6', veta: 'Svetlo svieti nad mestom', odseky: proza(dlhy) },
+		{ co: 'zalm', nadpis: 'Responzóriový žalm', odkaz: 'Ž 23, 1-3. 4', veta: '', refren: 'Pane, veď nás svojou cestou.', odseky: slohy(['Prvý riadok prvej strofy,', 'druhý riadok prvej strofy.'], ['Prvý riadok druhej strofy,', 'druhý riadok druhej strofy.']) },
+		{ co: 'citanie', nadpis: 'Čítanie z Prvého listu Korinťanom', odkaz: '1 Kor 12, 3-7', veta: 'Rozličné dary, jeden dom', odseky: proza('Krátke druhé čítanie zo skúšky.') },
+		{ co: 'evanjelium', nadpis: 'Čítanie zo svätého Evanjelia podľa Jána', odkaz: 'Jn 3, 14-17', veta: 'Svetlo prišlo na svet', vers: 'Aleluja, aleluja. Skúšobný verš pred evanjeliom. Aleluja.', odseky: proza('V tom čase prišiel človek po ceste.', 'Potom odišiel domov.') },
+		{ co: 'evanjelium', nadpis: 'Čítanie zo svätého Evanjelia podľa Jána', odkaz: 'Jn 3, 14-15', veta: 'Svetlo prišlo na svet', alebo: true, odseky: proza('V tom čase prišiel človek.') }
+	] }]);
+	fs.mkdirSync(path.join(dir, 'citania'));
+	for (let i = -70; i < 450; i++) fs.writeFileSync(path.join(dir, 'citania', `${new Date(Date.now() + i * 864e5).toISOString().slice(0, 10)}.json`), citania);
+}
 // offline.spec.ts: enough songs that the phone downloads the songbook in more than one part; kniznica.spec.ts: a library longer than its first rows
 if (specs.includes('offline.spec.ts') || specs.includes('kniznica.spec.ts')) {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
@@ -186,7 +212,7 @@ const audioPort = await new Promise<number>((resolve) => audio.listen(0, '127.0.
 const server = spawn(process.execPath, ['serve.js'], {
 	cwd: web,
 	// the real recordings service and the old site for passwords stay out of it
-	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9' },
+	env: { ...process.env, PARTSHEET_DB: db, PORT: String(port), HOST: '127.0.0.1', ORIGIN: base, PARTSHEET_AUDIO_URL: `http://127.0.0.1:${audioPort}`, SPEVNIK_URL: 'http://127.0.0.1:9', PARTSHEET_CITANIA: 'nie' },
 	stdio: ['ignore', 'ignore', 'inherit']
 });
 let failed = 0;

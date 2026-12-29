@@ -7,7 +7,7 @@ import type { Druh, Polozka, Typ } from '#lib/program/typy.ts';
 // and silence, is in data/programy.json next to the database, { "<songbook id>": Ulozeny }, which the sync never
 // touches. An entry counts only while its songbook is on the site.
 /** A line of a saved programme. Titles of songs and keys are read from the database when it is shown. */
-export type Ulozena = Pick<Polozka, 'miesto' | 'nazov' | 'druh' | 'id' | 'modlitba' | 't' | 'a' | 'min'>;
+export type Ulozena = Pick<Polozka, 'miesto' | 'nazov' | 'druh' | 'id' | 'modlitba' | 'odkaz' | 'text' | 't' | 'a' | 'min'>;
 export interface Ulozeny {
 	typ: Typ;
 	/** "2026-12-20", an evening Mass with texts of its own "2026-12-24v" */
@@ -15,6 +15,8 @@ export interface Ulozeny {
 	druh: Druh;
 	dlzka: number;
 	tema: string;
+	/** a Mass with its readings, prayers and answers (Zadanie) */
+	texty?: boolean;
 	/** the name a person gave it, '' while it has the one of its day */
 	meno: string;
 	polozky: Ulozena[];

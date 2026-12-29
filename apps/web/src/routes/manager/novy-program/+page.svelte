@@ -11,4 +11,4 @@
 <svelte:head><title>Nová omša alebo chvály, {SITE.nazov}</title></svelte:head>
 
 <Header mode="manager" />
-<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} error={form?.error} cancel="/manager" kde={data.kde} />
+<ProgramEditor dnes={data.dnes} dni={data.dni} minule={data.minule} piesne={data.piesne} biblia={data.biblia} citania={data.citania} error={form?.error} cancel="/manager" kde={data.kde} />

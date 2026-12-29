@@ -2,14 +2,17 @@ import type { Piesen, Polozka, Zadanie } from './typy.ts';
 import { nehodiSa, ORD } from './typy.ts';
 import { bez } from './den.ts';
 import { bodyCast, kandidati, miesta, naPolozku, zakaz, zJks, zostav, zPiesne, type Kandidat, type Kniha, type Miesto } from './navrh.ts';
-import { MODLITBY } from './modlitby.ts';
+import { DESIATKY, RUZENCE, VSETKY_MODLITBY } from './ruzenec.ts';
+import { zOdkazu } from '#lib/biblia/citania.ts';
 
 // What a person does with a proposal in the editor: picks another song, leaves a place out, adds a line. Only the
 // choices are kept; the titles, keys, reasons and warnings are worked out again for the day and the neighbours.
 
+/** What stands on a line instead of a song: a prayer, a reading or a place in the Bible, a text of one's own. */
+export interface Obsah { modlitba?: string; odkaz?: string; text?: string; t?: string; a?: string; min?: number }
 /** A song (its id) or a hymn (its number with a minus) picked for a place; `k` a key that stays whatever its neighbours. */
-interface Volba { id: number; k?: string | null }
-interface Pridany { miesto: string; po: string; id?: number; modlitba?: string }
+interface Volba extends Obsah { id?: number; k?: string | null }
+interface Pridany extends Obsah { miesto: string; po: string; id?: number }
 export interface Uprava {
 	rucne: ReadonlyMap<string, Volba>;
 	vynechane: ReadonlySet<string>;
@@ -51,6 +54,30 @@ export function daj(kniha: Kniha, u: Uprava, miesto: string, id: number): Uprava
 	const v = uvolni(kniha, u, id, miesto);
 	return v.pridane.some((p) => p.miesto === miesto) ? { ...v, pridane: v.pridane.map((p) => (p.miesto === miesto ? { ...p, id } : p)) } : { ...v, rucne: new Map(v.rucne).set(miesto, { id }) };
 }
+/** The words a person gave to a line: another prayer or reading, their own text. */
+export function dajObsah(u: Uprava, miesto: string, o: Obsah): Uprava {
+	return u.pridane.some((p) => p.miesto === miesto) ? { ...u, pridane: u.pridane.map((p) => (p.miesto === miesto ? { miesto, po: p.po, ...o } : p)) } : { ...u, rucne: new Map(u.rucne).set(miesto, o) };
+}
+/** Without the readings of another day than `d`: what someone wrote or took from the Bible stays. */
+export function bezCitani(u: Uprava, d: string): Uprava {
+	const ine = (o: Obsah) => { const c = o.odkaz && zOdkazu(o.odkaz); return !!c && c.d !== d; };
+	let v: Uprava = { ...u, rucne: new Map([...u.rucne].filter(([, x]) => !ine(x))) };
+	for (const p of u.pridane) if (ine(p)) v = bezRiadka(v, p.miesto, v.pridane.find((x) => x.miesto === p.miesto)!.po);
+	return v;
+}
+/** A line with words instead of a song. */
+export function slovny(miesto: string, nazov: string, o: Obsah): Polozka {
+	const spolu = { miesto, preco: [], rucne: true as const };
+	if (o.modlitba) {
+		const m = VSETKY_MODLITBY[o.modlitba], d = DESIATKY[o.modlitba];
+		return { ...spolu, nazov: nazov || (d ? 'Desiatok ruženca' : 'Modlitba'), druh: 'modlitba', modlitba: o.modlitba, t: m.t, min: m.min, ...(d ? { a: `${RUZENCE[d.ruzenec].t}, ${d.n}. desiatok` } : {}) };
+	}
+	if (o.odkaz) return { ...spolu, nazov: nazov || 'Božie slovo', druh: 'slovo', odkaz: o.odkaz, t: o.t ?? '', a: o.a ?? '', min: o.min ?? 2 };
+	return { ...spolu, nazov: nazov || 'Text', druh: 'vlastny', text: o.text ?? '', t: o.t ?? '', min: o.min ?? 2 };
+}
+const obsahom = (x: Obsah) => !!x.modlitba || !!x.odkaz || x.text !== undefined;
+const obsah = ({ modlitba, odkaz, text, t, a, min }: Polozka): Obsah => (modlitba ? { modlitba } : odkaz ? { odkaz, t, a, min } : { text: text ?? '', t, min });
+
 /** A line added under another one. */
 export function pridaj(kniha: Kniha, u: Uprava, novy: Pridany): Uprava {
 	const v = { ...u, pridane: [novy, ...u.pridane] };
@@ -86,14 +113,13 @@ function pozor(kniha: Kniha, k: Kandidat, m: Miesto | undefined, z: Zadanie): { 
 export function riadky(kniha: Kniha, z: Zadanie, u: Uprava, zname: readonly Polozka[] = []): Polozka[] {
 	const kde = new Map(miesta(z).map((m) => [m.miesto, m]));
 	const polozka = (miesto: string, nazov: string, v: Volba): Polozka => {
-		const k = kandidat(kniha, v.id), x = k ? naPolozku({ miesto, nazov }, k) : { ...(zname.find((y) => y.id === v.id) ?? naPolozku({ miesto, nazov }, undefined, 'Pieseň už nie je v spevníku')), miesto, nazov, preco: [] };
+		if (obsahom(v)) return slovny(miesto, nazov, v);
+		const k = kandidat(kniha, v.id!), x = k ? naPolozku({ miesto, nazov }, k) : { ...(zname.find((y) => y.id === v.id) ?? naPolozku({ miesto, nazov }, undefined, 'Pieseň už nie je v spevníku')), miesto, nazov, preco: [] };
 		return { ...x, rucne: true, ...(v.k !== undefined ? { k: v.k, pk: x.k } : {}) };
 	};
 	const l = zostav(kniha, z, {
 		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute,
-		pridane: u.pridane.map((p) => ({ po: p.po, x: p.modlitba
-			? { miesto: p.miesto, nazov: 'Modlitba', druh: 'modlitba' as const, modlitba: p.modlitba, t: MODLITBY[p.modlitba].t, preco: [], min: MODLITBY[p.modlitba].min, rucne: true as const }
-			: polozka(p.miesto, 'Pieseň', { id: p.id! }) }))
+		pridane: u.pridane.map((p) => ({ po: p.po, x: polozka(p.miesto, obsahom(p) ? '' : 'Pieseň', p) }))
 	});
 	return l.map((x, i) => {
 		if (!x.rucne || !x.id) return x;
@@ -113,7 +139,7 @@ export function moznosti(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto
 }
 
 /** The next song for a place, round and round its twelve best. */
-export function dalsia(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string): Volba | null {
+export function dalsia(kniha: Kniha, z: Zadanie, l: readonly Polozka[], miesto: string): { id: number } | null {
 	const k = moznosti(kniha, z, l, miesto).slice(0, 12), teraz = l.find((x) => x.miesto === miesto)?.id;
 	const i = k.findIndex((x) => x.id === teraz), n = k[(i + 1) % k.length];
 	return n && n.id !== teraz ? { id: n.id } : null;
@@ -159,14 +185,19 @@ export function najdiPiesen(kniha: Kniha, z: Zadanie, l: readonly Polozka[], mie
 	return out.slice(0, KOLKO).map(({ k, preco, zle }) => ({ k, preco, zle }));
 }
 
+const SLOVNE: ReadonlySet<Polozka['druh']> = new Set(['modlitba', 'slovo', 'vlastny']);
 /** The choices that make a saved programme again: every song it has stays, and what it lacks was left out. */
 export function otvor(kniha: Kniha, z: Zadanie, polozky: readonly Polozka[]): Uprava {
 	const kde = new Map(miesta(z).map((m) => [m.miesto, m])), rucne = new Map<string, Volba>(), pridane: Pridany[] = [];
 	for (const [i, x] of polozky.entries()) {
-		if (!kde.has(x.miesto)) pridane.push({ miesto: x.miesto, po: polozky[i - 1]?.miesto ?? '', ...(x.modlitba ? { modlitba: x.modlitba } : { id: x.id }) });
-		else if (x.id && !kde.get(x.miesto)!.pevne) rucne.set(x.miesto, { id: x.id });
+		if (!kde.has(x.miesto)) pridane.push({ miesto: x.miesto, po: polozky[i - 1]?.miesto ?? '', ...(SLOVNE.has(x.druh) ? obsah(x) : { id: x.id }) });
+		else if (SLOVNE.has(x.druh)) {
+			// what the place would have by itself nobody picked: it goes on changing with the day
+			const p = kde.get(x.miesto)!.pevne;
+			if (!p || p.modlitba !== x.modlitba || p.odkaz !== x.odkaz || p.text !== x.text || (x.druh === 'vlastny' && p.t !== x.t)) rucne.set(x.miesto, obsah(x));
+		} else if (x.id && !kde.get(x.miesto)!.pevne) rucne.set(x.miesto, { id: x.id });
 	}
-	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || p.modlitba), navrhnute: new Map() };
+	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || obsahom(p)), navrhnute: new Map() };
 	// a key the proposal would not give was set by a person on the song's page: it stays
 	for (const x of polozky) {
 		const v = rucne.get(x.miesto);

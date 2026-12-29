@@ -2,7 +2,10 @@ import type { Cast, Den, Druh, Jks, Minuly, Obdobie, Ord, Piesen, Polozka, Rola,
 import { TEMY } from './typy.ts';
 import { PIESEN_OBDOBIA, pravidla } from './den.ts';
 import { nadviaz, skok } from './ton.ts';
-import { MODLITBY } from './modlitby.ts';
+import { DESIATKY, desiatokDna, RUZENCE, VSETKY_MODLITBY } from './ruzenec.ts';
+import { navrhnuteProsby, navrhnuteZamyslenie } from './prosby.ts';
+import { MINUTY, naMiesta, odkazCitania, popisCitania, type VyberCitania } from '#lib/biblia/citania.ts';
+import { citajOdkaz, pisOdkaz } from '#lib/biblia/odkaz.ts';
 
 // The proposal: every place of the programme takes the song with the most points among those the day allows. No
 // network and no AI, the same day and songs always give the same programme.
@@ -231,23 +234,53 @@ export interface Miesto {
 }
 const CTIME = { druh: 'jks', id: -317, t: 'Ctíme túto Sviatosť slávnu', a: 'JKS 317' } as const;
 
+type Pevne = NonNullable<Miesto['pevne']>;
+const modlitba = (id: string): Pevne => ({ druh: 'modlitba', modlitba: id, t: VSETKY_MODLITBY[id].t, min: VSETKY_MODLITBY[id].min, ...(DESIATKY[id] ? { a: `${RUZENCE[DESIATKY[id].ruzenec].t}, ${DESIATKY[id].n}. desiatok` } : {}) });
+/** A reading of the day: its words as they are read, else the same place in the Bible, else only where it is. */
+function citanie(z: Zadanie, co: VyberCitania['co'], c: VyberCitania | undefined, ref = '', inak = ''): Pevne {
+	if (c) return { druh: 'slovo', odkaz: odkazCitania(z.den.d, c.i, z.typ === 'omsa'), ...popisCitania(c), min: MINUTY[co] };
+	const o = z.biblia ? citajOdkaz(ref) : null;
+	return o ? { druh: 'slovo', odkaz: `b:${pisOdkaz(o)}`, t: ref, a: inak, min: MINUTY[co] } : { druh: 'text', t: ref || 'Podľa lekcionára', a: inak, min: MINUTY[co] };
+}
+
 /** The places of the Mass of that day, in order. */
-export function miestaOmse({ den }: Zadanie): Miesto[] {
-	const pr = pravidla(den), l: Miesto[] = [];
+export function miestaOmse(z: Zadanie): Miesto[] {
+	const { den, texty } = z, pr = pravidla(den), l: Miesto[] = [];
 	const text = (miesto: string, nazov: string, t: string, a = '') => l.push({ miesto, nazov, pevne: { druh: 'text', t, a, min: 1 } });
+	// with the texts a Mass has the whole of what is read and answered, without them the songs alone
+	const m = (miesto: string, nazov: string, id: string) => { if (texty) l.push({ miesto, nazov, pevne: modlitba(id) }); };
+	const c = texty && z.citania?.length ? naMiesta(z.citania) : {}, ref = den.citania;
+	const slovo = (miesto: 'citanie1' | 'zalm' | 'citanie2' | 'sekvencia' | 'evanjelium', nazov: string, r?: string, a = '') => l.push({ miesto, nazov, pevne: citanie(z, c[miesto]?.co ?? (miesto === 'evanjelium' || miesto === 'zalm' ? miesto : 'citanie'), c[miesto], r, a) });
 	l.push({ miesto: 'vstup', nazov: 'Vstup', cast: 'vstup' });
+	m('uvod', 'Úvod', pr.kyrie ? 'uvod_omse' : 'pozdrav_omse');
 	if (pr.kyrie) l.push({ miesto: 'kyrie', nazov: 'Pane, zmiluj sa', ord: 'kyrie' });
 	else text('kyrie', 'Pane, zmiluj sa', 'Vynecháva sa', 'namiesto úkonu kajúcnosti je popol');
 	if (pr.gloria) l.push({ miesto: 'gloria', nazov: 'Glória', ord: 'gloria' });
-	text('zalm', 'Žalm', den.citania?.z || 'Podľa lekcionára', 'spieva žalmista');
-	if (pr.sekvencia) text('sekvencia', 'Sekvencia', pr.sekvencia === 'povinna' ? 'Dnes je povinná' : 'Dnes je ľubovoľná', 'pred aklamáciou, z lekcionára');
+	if (texty) slovo('citanie1', 'Prvé čítanie', ref?.c[0]);
+	if (texty) slovo('zalm', 'Žalm', ref?.z, 'spieva žalmista');
+	else text('zalm', 'Žalm', ref?.z || 'Podľa lekcionára', 'spieva žalmista');
+	if (texty && (c.citanie2 || (!c.citanie1 && ref?.c[1]))) slovo('citanie2', 'Druhé čítanie', ref?.c[1]);
+	if (texty && c.sekvencia) slovo('sekvencia', 'Sekvencia');
+	else if (pr.sekvencia) text('sekvencia', 'Sekvencia', pr.sekvencia === 'povinna' ? 'Dnes je povinná' : 'Dnes je ľubovoľná', 'pred aklamáciou, z lekcionára');
 	if (pr.aleluja) l.push({ miesto: 'aleluja', nazov: 'Aleluja', ord: 'aleluja' });
 	else text('aleluja', 'Pred evanjeliom', 'Verš bez Aleluja', 'v pôste sa Aleluja nespieva');
-	if (pr.kredo) text('kredo', 'Krédo', 'Verím v Boha', 'modlia sa všetci');
+	if (texty) slovo('evanjelium', 'Evanjelium', ref?.e, den.evanjelium);
+	if (pr.kredo && texty) m('kredo', 'Krédo', 'kredo');
+	else if (pr.kredo) text('kredo', 'Krédo', 'Verím v Boha', 'modlia sa všetci');
+	if (texty) l.push({ miesto: 'prosby', nazov: 'Prosby', pevne: { druh: 'vlastny', t: 'Prosby veriacich', text: navrhnuteProsby('omsa', den), min: 3 } });
+	l.push({ miesto: 'obetovanie', nazov: 'Obetovanie', cast: 'obetovanie' });
+	m('dary', 'Nad darmi', 'dary');
+	m('prefacia', 'Prefácia', 'prefacia');
+	l.push({ miesto: 'svaty', nazov: 'Svätý', ord: 'svaty' });
+	m('tajomstvo', 'Tajomstvo viery', 'tajomstvo');
+	m('otcenas', 'Otče náš', 'otcenas_omsa');
+	l.push({ miesto: 'baranok', nazov: 'Baránok', ord: 'baranok' });
+	m('hoden', 'Pred prijímaním', 'hoden');
 	l.push(
-		{ miesto: 'obetovanie', nazov: 'Obetovanie', cast: 'obetovanie' }, { miesto: 'svaty', nazov: 'Svätý', ord: 'svaty' }, { miesto: 'baranok', nazov: 'Baránok', ord: 'baranok' },
 		{ miesto: 'prijimanie', nazov: 'Prijímanie', cast: 'prijimanie' }, { miesto: 'prijimanie2', nazov: 'Prijímanie, druhá', cast: 'prijimanie' }, { miesto: 'podakovanie', nazov: 'Poďakovanie', cast: 'podakovanie' }
 	);
+	// on Holy Thursday the Mass ends without the blessing, with the Sacrament carried away
+	if (den.id !== 'holy_thursday_v') m('rozchod', 'Požehnanie', 'zaver_omse');
 	if (den.id === 'holy_thursday_v') l.push({ miesto: 'zaver', nazov: 'Prenesenie Sviatosti', pevne: { ...CTIME, min: 4, preco: ['omša sa dnes nekončí piesňou na záver'] } });
 	else l.push({ miesto: 'zaver', nazov: 'Záver', cast: 'zaver' });
 	return l;
@@ -256,16 +289,19 @@ export function miestaOmse({ den }: Zadanie): Miesto[] {
 /** The places of adoration and of evening or morning worship, cut to the length. */
 export function miestaChval(z: Zadanie): Miesto[] {
 	const { den } = z, velkaNoc = den.obdobie === 'velka_noc';
-	const m = (miesto: string, id: string, prio = 1): Miesto => ({ miesto, nazov: 'Modlitba', prio, pevne: { druh: 'modlitba', modlitba: id, t: MODLITBY[id].t, min: MODLITBY[id].min } });
+	const m = (miesto: string, id: string, prio = 1): Miesto => ({ miesto, nazov: 'Modlitba', prio, pevne: modlitba(id) });
 	const p = (miesto: string, nazov: string, rola: Rola, prio = 1): Miesto => ({ miesto, nazov, rola, prio });
 	const t = (miesto: string, nazov: string, text: string, min: number, a = '', prio = 1): Miesto => ({ miesto, nazov, prio, pevne: { druh: 'text', t: text, a, min } });
 	const ticho = (miesto: string, min: number, prio = 1): Miesto => ({ miesto, nazov: 'Ticho', prio, pevne: { druh: 'ticho', t: 'Ticho', min } });
-	const slovo = t('slovo', 'Božie slovo', den.citania?.e ?? 'Evanjelium dňa', 3, den.evanjelium || 'text na lc.kbs.sk');
+	const c = z.citania?.length ? naMiesta(z.citania) : {};
+	const slovo: Miesto = { miesto: 'slovo', nazov: 'Božie slovo', prio: 1, pevne: citanie(z, 'evanjelium', c.evanjelium, den.citania?.e ?? 'Evanjelium dňa', den.evanjelium || 'text na lc.kbs.sk') };
+	const zalm: Miesto = { miesto: 'zalm', nazov: 'Žalm', prio: 2, pevne: citanie(z, 'zalm', c.zalm, den.citania?.z ?? 'Žalm dňa', 'zo svätej omše') };
+	const vlastny = (miesto: string, nazov: string, text: string, min: number, prio: number, t = nazov): Miesto => ({ miesto, nazov, prio, pevne: { druh: 'vlastny', t, text, min } });
 	const VSETKO: Record<Exclude<Typ, 'omsa'>, Miesto[]> = {
 		adoracia: [
-			t('vylozenie', 'Vyloženie', 'Vyloženie Sviatosti', 2, 'kňaz alebo diakon'), p('poklona', 'Poklona', 'poklona'), m('fatima', 'fatima'), ticho('ticho1', 4),
-			p('poklona2', 'Poklona', 'poklona', 2), slovo, ticho('ticho2', 4), p('odovzdanie', 'Odovzdanie', 'odovzdanie'), m('dusa', 'dusa'), ticho('ticho3', 4, 2), p('poklona3', 'Poklona', 'poklona', 4),
-			t('prosby', 'Prosby', 'Prosby vlastnými slovami', 4, '', 2), p('prosba', 'Prosba', 'prosba', 3), p('odovzdanie2', 'Odovzdanie', 'odovzdanie', 4), ticho('ticho4', 4, 5),
+			t('vylozenie', 'Vyloženie', 'Vyloženie Sviatosti', 2, 'kňaz alebo diakon'), p('poklona', 'Poklona', 'poklona'), m('fatima', 'fatima'), ticho('ticho1', 3),
+			p('poklona2', 'Poklona', 'poklona', 2), zalm, slovo, vlastny('zamyslenie', 'Zamyslenie', navrhnuteZamyslenie, 2, 1), ticho('ticho2', 3), p('odovzdanie', 'Odovzdanie', 'odovzdanie'), m('dusa', 'dusa'), ticho('ticho3', 4, 2), { miesto: 'desiatok', nazov: 'Desiatok ruženca', prio: 3, pevne: modlitba(desiatokDna(den)) }, p('poklona3', 'Poklona', 'poklona', 4),
+			vlastny('prosby', 'Prosby', navrhnuteProsby('adoracia', den), 4, 2), p('prosba', 'Prosba', 'prosba', 3), p('odovzdanie2', 'Odovzdanie', 'odovzdanie', 4), ticho('ticho4', 4, 5),
 			{ miesto: 'ctime', nazov: 'Pred požehnaním', prio: 1, pevne: { ...CTIME, min: 3, preco: ['patrí pred eucharistické požehnanie'] } }, t('pozehnanie', 'Požehnanie', 'Eucharistické požehnanie', 2, 'kňaz alebo diakon; bez neho sa vynechá'),
 			m('zvelebeny', 'zvelebeny'), p('maria', 'Na záver', 'maria', 3)
 		],

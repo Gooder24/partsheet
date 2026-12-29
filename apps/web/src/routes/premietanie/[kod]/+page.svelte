@@ -12,6 +12,11 @@
 	import Header from '#lib/components/Header.svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { LAYOUTS, nextPos, stepAt, upcoming, type Background, type Stav } from '#lib/premietanie.ts';
+	import { odkazCitania, popisCitania, type VyberCitania } from '#lib/biblia/citania.ts';
+	import { citajOdkaz } from '#lib/biblia/odkaz.ts';
+	import { celyRuzenec, DESIATKY, ruzenecDna, RUZENCE, type Ruzenec } from '#lib/program/ruzenec.ts';
+	import { bez } from '#lib/program/den.ts';
+	import type { NajdenyText } from '#lib/server/biblia.ts';
 	import { vystupAdresa, type VystupAko, type VystupPozadie } from '#lib/vystup.ts';
 	import type { PageProps } from './$types';
 	import { SITE } from '#lib/web.ts';
@@ -62,23 +67,43 @@
 	};
 	const dropSong = (i: number) => reorder(stav!.queue.filter((_, k) => k !== i));
 
-	// a song from the library, added right after the one that is on
+	// a song, a reading or a decade of the rosary, added right after what is on now
+	type Zdroj = 'piesen' | 'biblia' | 'ruzenec';
+	type Najdene = { kluc: string; t: string; s: string; op?: Record<string, unknown>; hladaj?: string };
+	const ZDROJE: [Zdroj, string, string][] = [['piesen', 'Pieseň', 'názov alebo slová'], ['biblia', 'Biblia', 'Jn 3, 16 alebo slová'], ['ruzenec', 'Ruženec', 'tajomstvo']];
+	let zdroj = $state<Zdroj>('piesen');
 	let q = $state('');
-	let found = $state<{ id: number; title: string; artist: string | null }[]>([]);
+	let found = $state.raw<Najdene[]>([]);
+	let hladane = $state('');
 	let asked = 0;
+	const dnes = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Bratislava' });
+	const json = <T,>(url: string) => fetch(url).then((r) => (r.ok ? (r.json() as Promise<T>) : null), () => null);
+	const desiatky = (words: string): Najdene[] => {
+		const dnesny = ruzenecDna(dnes), rady = words ? [dnesny, ...(Object.keys(RUZENCE) as Ruzenec[]).filter((r) => r !== dnesny)] : [dnesny];
+		return rady.flatMap(celyRuzenec).map((id) => ({ kluc: id, t: DESIATKY[id].t, s: `${RUZENCE[DESIATKY[id].ruzenec].t}, ${DESIATKY[id].n}. desiatok`, op: { modlitba: id } })).filter((x) => bez(`${x.t} ${x.s}`).includes(bez(words)));
+	};
+	async function najdi(words: string): Promise<Najdene[]> {
+		if (zdroj === 'ruzenec') return desiatky(words);
+		if (zdroj === 'biblia') {
+			if (!words) return ((await json<{ citania: VyberCitania[] | null }>(`/citania.json?den=${dnes}`))?.citania ?? []).map((c) => { const p = popisCitania(c); return { kluc: `c${c.i}`, t: p.t, s: p.a, op: { odkaz: odkazCitania(dnes, c.i, false) } }; });
+			const miesto = !!citajOdkaz(words);
+			return ((await json<{ najdene: NajdenyText[] }>(`/biblia.json?q=${encodeURIComponent(words)}`))?.najdene ?? []).map((n) => ({ kluc: `b${n.odkaz || n.t}`, t: n.t, s: n.ukazka, ...(miesto && n.odkaz ? { op: { odkaz: `b:${n.odkaz}` } } : { hladaj: n.odkaz || `${n.t} ` }) }));
+		}
+		if (words.length < 2) return [];
+		return ((await json<{ songs: { id: number; title: string; artist: string | null }[] }>(`/library.json?q=${encodeURIComponent(words)}`))?.songs ?? []).slice(0, 6).map((x) => ({ kluc: `p${x.id}`, t: x.title, s: x.artist ?? '', op: { id: x.id } }));
+	}
 	async function search() {
-		const mine = ++asked;
-		const words = q.trim();
-		if (words.length < 2) { found = []; return; }
-		try {
-			const res = await fetch(`/library.json?q=${encodeURIComponent(words)}`);
-			const body: { songs: { id: number; title: string; artist: string | null }[] } = await res.json();
-			if (mine === asked) found = body.songs.slice(0, 6);
-		} catch { if (mine === asked) found = []; }
+		const mine = ++asked, words = q.trim(), l = await najdi(words);
+		if (mine === asked) { found = l; hladane = words; }
 	}
-	async function addSong(id: number) {
-		if (await live.ask({ op: 'add', id })) { q = ''; found = []; }
+	const prepni = (na: Zdroj) => { zdroj = na; q = ''; found = []; hladane = ''; void search(); };
+	async function pridaj(f: Najdene) {
+		if (f.hladaj !== undefined) { q = f.hladaj; void search(); hladat?.focus(); return; }
+		if (await live.ask({ op: 'add', ...f.op })) prepni('piesen');
 	}
+	let hladat = $state<HTMLInputElement>();
+	/** Which slide of how many: of a decade it is the bead that counts. */
+	const kolky = (s: { part: number; of: number; pocet?: [number, number] }) => (s.pocet ? `${s.pocet[0]}/${s.pocet[1]}` : s.of > 1 ? `${s.part}/${s.of}` : '');
 
 	let panel = $state(false);
 	let url = $state('');
@@ -194,16 +219,20 @@
 			<p class="note">Program je prázdny. Vyber spevník, alebo pridaj pieseň.</p>
 		{/if}
 
-		<label class="f hladat"><span>Pridať pieseň</span>
-			<input bind:value={q} oninput={search} placeholder="názov alebo slová" autocomplete="off" enterkeyhint="search" />
-		</label>
+		<div class="f hladat"><span id="lpr">Pridať do programu</span>
+			<div class="seg tri" role="group" aria-labelledby="lpr">
+				{#each ZDROJE as [id, label] (id)}<button aria-pressed={zdroj === id} onclick={() => prepni(id)}>{label}</button>{/each}
+			</div>
+			<input bind:this={hladat} bind:value={q} oninput={search} placeholder={ZDROJE.find(([id]) => id === zdroj)?.[2]} aria-label="Hľadať, čo pridať" autocomplete="off" enterkeyhint="search" />
+		</div>
+		{#if zdroj === 'biblia' && !hladane && found.length}<p class="note">Dnešné čítania:</p>{/if}
 		{#if found.length}
 			<ul class="najdene">
-				{#each found as f (f.id)}
-					<li><button onclick={() => addSong(f.id)}><b>{f.title}</b>{#if f.artist}<span>{f.artist}</span>{/if}</button></li>
+				{#each found as f (f.kluc)}
+					<li><button onclick={() => pridaj(f)}><b>{f.t}</b>{#if f.s}<span>{f.s}</span>{/if}</button></li>
 				{/each}
 			</ul>
-		{:else if q.trim().length >= 2}<p class="note">Nič také v knižnici.</p>{/if}
+		{:else if hladane.length >= 2}<p class="note">{zdroj === 'biblia' ? 'V Biblii nič také nie je.' : zdroj === 'ruzenec' ? 'Také tajomstvo ruženec nemá.' : 'Nič také v knižnici.'}</p>{/if}
 		{#if live.error}<p class="err" role="alert">{live.error}</p>{/if}
 	</aside>
 
@@ -302,8 +331,8 @@
 					<li>
 						<button class="slajd" class:bez={!s.lines.length} class:dalej={i === nextStep} aria-current={i === pos.step ? 'true' : undefined}
 							onclick={() => live.go({ song: pos.song, step: i })}>
-							<span class="lab"><b>{s.label}</b>{#if s.of > 1}<span class="num">{s.part}/{s.of}</span>{/if}{#if i === pos.step}<em>{stav?.blank ? 'skryté' : 'na plátne'}</em>{:else if i === nextStep}<em>ďalej</em>{/if}</span>
-							{#if s.lines.length}<span class="riadky">{#each s.lines as l}<span>{l}</span>{/each}</span>
+							<span class="lab"><b>{s.label}</b>{#if kolky(s)}<span class="num">{kolky(s)}</span>{/if}{#if i === pos.step}<em>{stav?.blank ? 'skryté' : 'na plátne'}</em>{:else if i === nextStep}<em>ďalej</em>{/if}</span>
+							{#if s.lines.length}<span class="riadky">{#each s.lines as l, r}<span class:lud={s.lud?.includes(r)}>{l}</span>{/each}</span>
 							{:else}<span class="riadky">bez slov{#if s.note}, {s.note}{/if}</span>{/if}
 						</button>
 					</li>
@@ -323,7 +352,7 @@
 		<button class="btn pri dalej" onclick={live.next} disabled={!program.length}>
 			<b>Ďalej</b>
 			<span>
-				{#if then.step}{then.step.label}{then.step.of > 1 ? ` ${then.step.part}/${then.step.of}` : ''}: {then.step.lines.length ? short(then.step.lines) : `bez slov${then.step.note ? ', ' + then.step.note : ''}`}
+				{#if then.step}{then.step.label} {kolky(then.step)}: {then.step.lines.length ? short(then.step.lines) : `bez slov${then.step.note ? ', ' + then.step.note : ''}`}
 				{:else if then.song}pieseň {then.song.title}
 				{:else if then.end}koniec piesne
 				{:else}koniec programu{/if}
@@ -357,6 +386,8 @@
 	.najdene button{width:100%;text-align:left;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:8px 10px;min-height:44px;cursor:pointer;font:400 15px/1.25 var(--text);color:var(--toner)}
 	.najdene button:hover{border-color:var(--sivy)}
 	.najdene span{display:block;font-size:13.5px;color:var(--sivy)}
+	.najdene{max-height:44vh;overflow:auto}
+	.hladat .seg button{height:38px;font-size:14.5px}
 	.program .note{margin:0}
 
 	.hore{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
@@ -379,6 +410,8 @@
 	.slajd .lab .num{font-size:15px;color:var(--sivy)}
 	.slajd .lab em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700}
 	.slajd .riadky{display:flex;flex-direction:column}
+	/* what the people say is bold here, as it stands out on the plátno */
+	.slajd .riadky .lud{font-weight:700}
 	.slajd.bez{border-style:dashed;background:none}
 	.slajd.bez .riadky{color:var(--sivy)}
 	.slajd.dalej{box-shadow:inset 0 0 0 2px var(--toner)}

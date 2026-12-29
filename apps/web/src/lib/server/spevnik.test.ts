@@ -58,7 +58,7 @@ describe('Spevník v telefóne', () => {
 		const s = phone();
 		const pages: [keyof typeof loads, string][] = [
 			['song', '/chords/song/1'], ['song', '/lyrics/song/2'], ['song', '/chords/song/12'], ['song', '/chords/song/1?spevnik=5'], ['song', '/chords/song/12?spevnik=6'], ['song', '/notes/song/2?spevnik=5'],
-			['manager', '/manager'], ['book', '/manager/5'], ['book', '/manager/6'], ['print', '/manager/5/tlac?mod=chords'], ['print', '/manager/5/tlac?mod=lyrics&poradie=spevnik'], ['print', '/manager/6/tlac?mod=chords'],
+			['manager', '/manager'], ['book', '/manager/5'], ['book', '/manager/6'], ['print', '/manager/5/tlac?mod=chords'], ['print', '/manager/5/tlac?mod=lyrics&poradie=spevnik'], ['print', '/manager/6/tlac?mod=chords'], ['print', '/manager/6/tlac?mod=lyrics&co=piesne'],
 			['settings', '/nastavenia?od=lyrics']
 		];
 		for (const user of [null, boris]) {

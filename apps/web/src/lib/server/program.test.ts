@@ -88,6 +88,28 @@ describe('a saved programme', () => {
 		expect(programOf(kod)!.songs.map((s) => s.id)).toEqual([-250, 900011, 10]);
 		expect(songbooksToLoad()).toEqual([{ id, name: '4. adventná nedeľa', kedy: '20. 12. 2026' }, { id: 5, name: 'Tábor' }]);
 	});
+	it('keeps readings, prayers and texts of its own, and projects them with who says what', () => {
+		const riadok = { min: 2, a: '' }, cely = uloz({ ...omsa, texty: true, polozky: [omsa.polozky[0], { ...riadok, miesto: 'uvod', nazov: 'Úvod', druh: 'modlitba', modlitba: 'pozdrav_omse', t: 'x' },
+			{ ...riadok, miesto: 'prosby', nazov: 'Prosby', druh: 'vlastny', t: 'Prosby veriacich', text: ' K.:  Za nás. \r\nR.: Prosíme ťa.\n\n\n\nKoniec ' }, { ...riadok, miesto: 'pridane1', nazov: 'Text', druh: 'vlastny', t: '', text: '' },
+			{ ...riadok, miesto: 'pridane2', nazov: 'Desiatok ruženca', druh: 'modlitba', modlitba: 'r_svetla_2', t: 'x' }] });
+		const p = program(cely, null)!;
+		expect(p.texty).toBe(true);
+		expect(p.polozky[2]).toMatchObject({ t: 'Prosby veriacich', text: 'K.: Za nás.\nR.: Prosíme ťa.\n\nKoniec' });
+		const kod = newScreen();
+		claim(kod, anna, 'Kaplnka');
+		apply(kod, { op: 'book', id: cely }, anna);
+		// an empty text has nothing to show
+		expect(programOf(kod)!.songs.map((s) => s.title)).toEqual(['Príď, Pane', 'Začiatok omše', 'Prosby veriacich', 'Ktorý zjavil seba samého na svadbe v Káne']);
+		expect(programOf(kod)!.songs[2].steps[0]).toMatchObject({ lines: ['Za nás.', 'Prosíme ťa.'], lud: [1] });
+		// something said in the middle of it, by its words alone
+		expect(apply(kod, { op: 'add', t: 'Zamyslenie', text: 'Buď ticho.' }, null)).toMatch(/prihlásiť/);
+		apply(kod, { op: 'add', t: 'Zamyslenie', text: 'Buď ticho.' }, anna);
+		apply(kod, { op: 'add', modlitba: 'r_svetla_1' }, anna);
+		expect(programOf(kod)!.songs.map((s) => s.title).slice(1, 3)).toEqual(['Ktorý bol pokrstený v Jordáne', 'Zamyslenie']);
+		expect(apply(kod, { op: 'add', odkaz: 'b:Jn 3, 16' }, anna)).toBe('Taký text nemáme.');
+		expect(cleanProgram(zapis({ ...omsa, polozky: [{ ...riadok, miesto: 'slovo', nazov: 'x', druh: 'slovo', odkaz: 'b:Jn 3, 16', t: 'Jn 3, 16' }] }), anna)).toMatch(/Jn 3, 16 sa nenašiel/);
+		removeSongbook(anna, cely);
+	});
 	it('changes in place: another day, another song, a name of its own, and the old key goes', () => {
 		uloz({ ...omsa, den: '2026-12-24v', meno: 'Polnočná', polozky: [{ ...omsa.polozky[0], id: 13, t: 'Nová', k: 'D', pk: 'D' }, omsa.polozky[1]] }, anna, id);
 		const p = program(id, null)!;

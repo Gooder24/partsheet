@@ -7,7 +7,7 @@
 	import { tick } from 'svelte';
 	import { columns } from '#lib/columns.ts';
 	import { packPages } from '#lib/pages.ts';
-	import Modlitba from '#lib/components/Modlitba.svelte';
+	import Slova from '#lib/components/Slova.svelte';
 	import type { PageProps } from './$types';
 
 	// the songbook on A4: what you see here is what the printer, or a saved PDF, gets
@@ -24,6 +24,8 @@
 		return { parts, n: Math.max(...parts.flatMap((c) => c.split('\n').map((l) => l.trimEnd().length)), 1) };
 	};
 	const sheets = $derived(book.songs.map((s) => ({ s, c: cols(s) })));
+	// the readings and the prayers of a Mass are left out for whoever prints the songs (?co=piesne): only their line stays
+	const slovne = (x: { modlitba?: string; telo?: unknown; text?: string }) => !data.lenPiesne && !!(x.modlitba || x.telo || x.text);
 	// a programme line by line; a song that comes twice is written out the first time
 	const riadky = $derived(data.polozky?.map((x, i, l) => ({ x, list: x.druh === 'piesen' && l.findIndex((y) => y.id === x.id) === i ? sheets.find((y) => y.s.id === x.id) : undefined })));
 
@@ -35,7 +37,7 @@
 	let paper: HTMLElement;
 	let order = $state<number[] | null>(null);
 	const printed = $derived(!data.keep && order ? order.map((i) => sheets[i]) : sheets);
-	const link = (q: Record<string, string>) => '?' + new URLSearchParams({ mod: data.chords ? 'chords' : 'lyrics', ...(data.keep && !data.polozky ? { poradie: 'spevnik' } : {}), ...q });
+	const link = (q: Record<string, string>) => '?' + new URLSearchParams({ mod: data.chords ? 'chords' : 'lyrics', ...(data.keep && !data.polozky ? { poradie: 'spevnik' } : {}), ...(data.lenPiesne ? { co: 'piesne' } : {}), ...q });
 	// again after every switch between Texty, Akordy and the order: those are client-side navigations
 	$effect(() => {
 		const keep = data.keep;
@@ -88,6 +90,12 @@
 			<a href={link({ poradie: 'spevnik' })} aria-current={data.keep ? 'page' : undefined}>Ako v spevníku</a>
 		</span>
 	{/if}
+	{#if data.polozky?.some((x) => x.modlitba || x.telo || x.text)}
+		<span class="seg" role="group" aria-label="Čo sa tlačí">
+			<a href={link({ co: 'vsetko' })} aria-current={data.lenPiesne ? undefined : 'page'}>Všetko</a>
+			<a href={link({ co: 'piesne' })} aria-current={data.lenPiesne ? 'page' : undefined}>Len piesne</a>
+		</span>
+	{/if}
 	<button class="btn pri" onclick={() => print()}>Tlačiť alebo uložiť PDF</button>
 </div>
 {#snippet slova({ s, c }: (typeof sheets)[number])}
@@ -117,13 +125,13 @@
 	</header>
 	{#if riadky}
 		{#each riadky as { x, list } (x.miesto)}
-			<section class="psong" class:riadok={!list && !x.modlitba}>
+			<section class="psong" class:riadok={!list && !slovne(x)}>
 				<h2><span class="no">{x.nazov}</span> {x.t}{#if !list && x.a}{' '}<small>{x.druh === 'piesen' ? 'slová sú vyššie' : x.a}</small>{/if}</h2>
 				{#if list}
 					{@const pod = [byline(list.s), data.chords && x.k && `tónina ${x.k}`].filter(Boolean).join(' · ')}
 					{#if pod}<p class="by">{pod}</p>{/if}
 					{@render slova(list)}
-				{:else if x.modlitba}<Modlitba id={x.modlitba} />{/if}
+				{:else if slovne(x)}<Slova {x} cele />{/if}
 			</section>
 		{/each}
 	{:else}

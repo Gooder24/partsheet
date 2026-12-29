@@ -4,12 +4,12 @@
 	import '#lib/ds/program.css';
 	import { denTyzdna, datum, FARBY } from '#lib/program/den.ts';
 	import { suhrn, TYPY, type Den, type Polozka, type Typ } from '#lib/program/typy.ts';
-	import Modlitba from './Modlitba.svelte';
+	import Slova from './Slova.svelte';
 
 	// a saved programme on its page: every place in its order, a song opens with the keys of this programme
 	let { program, editable, kam = null }: { program: { id: number; name: string; typ: Typ; den: Den; polozky: Polozka[]; owner: string | null }; editable: boolean; kam?: Kam } = $props();
 	const piesne = $derived(program.polozky.some((x) => x.druh === 'piesen'));
-	const premietat = $derived(piesne || program.polozky.some((x) => x.druh === 'jks' || x.druh === 'modlitba'));
+	const premietat = $derived(piesne || program.polozky.some((x) => x.druh === 'jks' || x.druh === 'modlitba' || x.druh === 'slovo' || x.druh === 'vlastny'));
 </script>
 
 <div class="denh">
@@ -32,13 +32,13 @@
 {/if}
 <ol class="sheet prg hotovy">
 	{#each program.polozky as x (x.miesto)}
-		<li class="rd {x.druh}" class:slaby={x.druh === 'modlitba' || x.druh === 'text' || x.druh === 'ticho'}>
+		<li class="rd {x.druh}" class:slaby={['modlitba', 'slovo', 'vlastny', 'text', 'ticho'].includes(x.druh)}>
 			<span class="kde">{x.nazov}</span>
 			<div class="co">
 				<div class="tit">
-					{#if x.druh === 'piesen'}<a href="/lyrics/song/{x.id}?spevnik={program.id}"><b>{x.t}</b></a>{:else}<b>{x.t}</b>{/if}{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk bez">bez kontroly</span>{/if}
+					{#if x.druh === 'piesen'}<a href="/lyrics/song/{x.id}?spevnik={program.id}"><b>{x.t}</b></a>{:else}<b>{x.t || (x.druh === 'vlastny' ? 'Vlastný text' : '')}</b>{/if}{#if x.a}{' '}<span class="aut">{x.a}</span>{/if}{#if x.naKontrolu}{' '}<span class="mk bez">bez kontroly</span>{/if}
 				</div>
-				{#if x.modlitba}<Modlitba id={x.modlitba} />{/if}
+				{#if x.modlitba || x.telo || x.text}<Slova {x} />{/if}
 			</div>
 			<span class="ton">{#if x.k}<span class="key-i" title={x.pk && x.pk !== x.k ? `zapísaná v ${x.pk}` : 'tónina piesne'}>{x.k}</span>{/if}</span>
 		</li>

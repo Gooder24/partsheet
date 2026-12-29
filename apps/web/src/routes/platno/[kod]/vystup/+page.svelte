@@ -6,6 +6,7 @@
 	// default is the lower third), ?pozadie=cierna or zelena paints the background.
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import Snimka from '#lib/components/Snimka.svelte';
 	import { connect, sirkaTextu } from '#lib/premietanie.svelte.ts';
 	import { stepAt, wordSize } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
@@ -40,7 +41,7 @@
 <div class="vystup {ako} {pozadie}" bind:clientWidth={w} bind:clientHeight={h} data-pozadie={pozadie}>
 	{#key slova}
 		<div class="slova" style="font-size:{size}px" transition:fade={{ duration: 160 }}>
-			{#if step}{#each step.lines as l}<p>{l}</p>{/each}{/if}
+			{#if step}<Snimka {step} />{/if}
 		</div>
 	{/key}
 </div>
@@ -53,7 +54,6 @@
 	.vystup.zelena{background:#00B140}
 	.slova{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
 		font-weight:700;line-height:1.22;padding:0 5vw}
-	.slova p{white-space:nowrap}
 	/* over a picture the words need a shadow; a key would cut it out of black or green, and leave a dark edge */
 	.priehladne .slova{text-shadow:0 .04em 0 rgba(0,0,0,.6),0 0 .5em rgba(0,0,0,.65)}
 	.dole .slova{justify-content:flex-end;padding-bottom:5vh}

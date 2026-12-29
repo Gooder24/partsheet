@@ -12,5 +12,5 @@ export const load: PageServerLoad = ({ params, url, locals, setHeaders }) => {
 	// with a private song in it the phone keeps no copy (service-worker/index.ts)
 	if (book.private) setHeaders({ 'x-partsheet-private': '1' });
 	const polozky = program(params.id, locals.user)?.polozky ?? null;
-	return { book, polozky, chords: url.searchParams.get('mod') === 'chords', keep: !!polozky || url.searchParams.get('poradie') === 'spevnik' };
+	return { book, polozky, chords: url.searchParams.get('mod') === 'chords', lenPiesne: url.searchParams.get('co') === 'piesne', keep: !!polozky || url.searchParams.get('poradie') === 'spevnik' };
 };

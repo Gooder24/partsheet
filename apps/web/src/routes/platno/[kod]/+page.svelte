@@ -11,6 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import PlatnoMenu from '#lib/components/PlatnoMenu.svelte';
+	import Snimka from '#lib/components/Snimka.svelte';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import { budemPremietat, chcem, chcemOd, connect, premietam, sirkaTextu, toto } from '#lib/premietanie.svelte.ts';
 	import { isLayout, stepAt, upcoming, wordSize, type Layout } from '#lib/premietanie.ts';
@@ -259,7 +260,7 @@
 		{:else}
 			{#key slova}
 				<div class="slova" style="font-size:{size}px" transition:fade={{ duration: 160 }}>
-					{#if step}{#each step.lines as l}<p>{l}</p>{/each}{/if}
+					{#if step}<Snimka {step} />{/if}
 				</div>
 			{/key}
 			{#if !stav.queue.length}<p class="pripravene">Plátno „{stav.name}“ je pripravené. {stav.miesto ? 'Vyber, čo sa má premietať.' : 'V ovládači mu načítaj program.'}</p>{/if}

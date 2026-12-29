@@ -124,7 +124,7 @@ export function pageOf(s: Songbook, me: Me | null, url: URL): { data: object | n
 		const x = bookOf(s, Number(p[1]));
 		if (!x) return null;
 		const polozky = x.program?.polozky ?? null;
-		return { data: { book: sheetsOf(x.book, s.byId), polozky, chords: url.searchParams.get('mod') === 'chords', keep: !!polozky || url.searchParams.get('poradie') === 'spevnik' }, uses: { params: ['id'], search_params: ['mod', 'poradie'] } };
+		return { data: { book: sheetsOf(x.book, s.byId), polozky, chords: url.searchParams.get('mod') === 'chords', lenPiesne: url.searchParams.get('co') === 'piesne', keep: !!polozky || url.searchParams.get('poradie') === 'spevnik' }, uses: { params: ['id'], search_params: ['mod', 'poradie', 'co'] } };
 	}
 	if (path === '/nastavenia') {
 		const od = url.searchParams.get('od') ?? undefined, preview = s.frame.preview === null ? undefined : s.byId.get(s.frame.preview);
