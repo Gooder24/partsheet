@@ -225,6 +225,9 @@ describe('what is read and answered', () => {
 	it('has the readings of another Mass, and says which reading a song goes with', () => {
 		const ine = [c(0, 'citanie', 'Iz 9, 1', { sekcia: 'V noci' }), c(1, 'evanjelium', 'Lk 2, 1', { sekcia: 'V noci', temy: ['narodenie'] }), c(2, 'citanie', 'Iz 52, 7', { sekcia: 'Cez deň', temy: ['pokoj'] }), c(3, 'evanjelium', 'Jn 1, 1', { sekcia: 'Cez deň', temy: ['laska'] })];
 		expect(sady(ine)).toEqual([{ i: 0, meno: 'V noci' }, { i: 2, meno: 'Cez deň' }]);
+		const vianoce = ['Počas dňa', 'Na úsvite'].map((m, i) => c(i, 'citanie', 'Iz 1, 1', { sekcia: `PRIKÁZANÁ SLÁVNOSŤ: Narodenie Pána (slávnosť), ${m}` }));
+		expect(sady(vianoce).map((s) => s.meno)).toEqual(['Počas dňa', 'Na úsvite']);
+		expect(sady(vianoce.slice(0, 1))[0].meno).toBe('Narodenie Pána (slávnosť), Počas dňa');
 		const z: Zadanie = { ...cela, citania: odSady(ine, 2), citaniaZ: den('2026-12-25')! }, l = riadky(kniha, z, BEZ_ZMENY);
 		expect(['citanie1', 'evanjelium'].map((m) => miesto(l, m).odkaz)).toEqual(['c:2026-12-25:2', 'c:2026-12-25:3']);
 		expect(temyCitani(z, BEZ_ZMENY)).toEqual([['laska', 'evanjelium'], ['pokoj', 'prvé čítanie']]);

@@ -34,8 +34,13 @@ export function naMiesta(l: readonly VyberCitania[]): { citanie1?: VyberCitania;
 	return { citanie1: citania[0], zalm: h.find((c) => c.co === 'zalm'), citanie2: citania[1], sekvencia: h.find((c) => c.co === 'sekvencia'), evanjelium: h.filter((c) => c.co === 'evanjelium').at(-1) };
 }
 
-/** The Masses these readings are of, each by its first reading. */
-export const sady = (l: readonly VyberCitania[]) => l.filter((c, i) => l.findIndex((x) => x.sekcia === c.sekcia) === i).map((c) => ({ i: c.i, meno: c.sekcia }));
+/** The Masses these readings are of, each by its first reading. The calendar calls them "PRIKÁZANÁ SLÁVNOSŤ: Narodenie Pána
+ *  (slávnosť), Na úsvite": what they have in common is said above them, so only what tells them apart stays. */
+export function sady(l: readonly VyberCitania[]): { i: number; meno: string }[] {
+	const s = l.filter((c, i) => l.findIndex((x) => x.sekcia === c.sekcia) === i), spolu = s[0]?.sekcia.replace(/[^,]*$/, '') ?? '';
+	const kolko = s.length > 1 && spolu && s.every((c) => c.sekcia.startsWith(spolu)) ? spolu.length : 0;
+	return s.map((c) => ({ i: c.i, meno: c.sekcia.slice(kolko).replace(/^[\p{Lu} ]+: /u, '').trim() || c.sekcia }));
+}
 /** The readings with those of the Mass that starts at the reading `i` first. */
 export function odSady(l: readonly VyberCitania[], i: number): VyberCitania[] {
 	const s = l.find((c) => c.i === i)?.sekcia ?? l[0]?.sekcia;

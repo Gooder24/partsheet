@@ -275,10 +275,10 @@
 	const slovoBozie = $derived.by((): Slovna[] => {
 		if (vyber?.co !== 'biblia') return [];
 		const dna: [Den, VyberCitania[]][] = [[denCitani, vybrane ?? []], ...(denCitani === den ? [] : [[den, citaniaDni[klucDna(den)] ?? []] as [Den, VyberCitania[]]])];
-		const zDna = dna.flatMap(([d, l]) => l.filter((c) => sedi(DRUH_CITANIA[c.co], c.odkaz, c.veta, c.zaciatok)).map((c): Slovna => {
+		const zDna = dna.flatMap(([d, l]) => { const mena = new Map(sady(l).map((s) => [l.find((c) => c.i === s.i)!.sekcia, s.meno])); return l.filter((c) => sedi(DRUH_CITANIA[c.co], c.odkaz, c.veta, c.zaciatok)).map((c): Slovna => {
 			const p = popisCitania(c);
-			return { co: c.co, kluc: `c${d.d}${c.i}`, t: c.odkaz, a: [DRUH_CITANIA[c.co], c.alebo && 'iná možnosť', c.sekcia !== vybrane?.[0]?.sekcia && c.sekcia].filter(Boolean).join(', '), popis: p.a, obsah: { odkaz: odkazCitania(d.d, c.i, typ === 'omsa'), ...p, min: MINUTY[c.co] } };
-		}));
+			return { co: c.co, kluc: `c${d.d}${c.i}`, t: c.odkaz, a: [DRUH_CITANIA[c.co], c.alebo && 'iná možnosť', c.sekcia !== vybrane?.[0]?.sekcia && mena.get(c.sekcia)].filter(Boolean).join(', '), popis: p.a, obsah: { odkaz: odkazCitania(d.d, c.i, typ === 'omsa'), ...p, min: MINUTY[c.co] } };
+		}); });
 		// in the place of a reading of the Mass the Bible is read as one, with what the people answer
 		const druhMiesta = { citanie1: 'citanie', citanie2: 'citanie', zalm: 'zalm', evanjelium: 'evanjelium' }[vyber.miesto];
 		if (!vyber.pridat && druhMiesta) zDna.sort((a, b) => Number(b.co === druhMiesta) - Number(a.co === druhMiesta));
