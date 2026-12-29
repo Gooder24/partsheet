@@ -105,12 +105,16 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		[990116, 'Nech znie tvoja chvála', 'E', 'Nech znie tvoja chvála po celej zemi', { casti: ['vstup'], temy: ['chvala'], chvaly: ['chvala'], zivost: 4 }],
 		[990117, 'Noc v Betleheme', 'G', 'V tichej noci v Betleheme leží dieťa', { casti: ['vstup', 'prijimanie', 'zaver'], obdobia: ['vianoce'], temy: ['narodenie'], zivost: 4 }],
 		[990118, 'Vypočuj nás, Pane', 'D', 'Vypočuj nás, Pane, keď voláme', { temy: ['modlitba'], chvaly: ['prosba'], zivost: 2 }],
-		[990119, 'Matka naša, oroduj', 'G', 'Matka naša, oroduj za nás', { temy: ['maria'], chvaly: ['maria'], zivost: 2 }]
+		[990119, 'Matka naša, oroduj', 'G', 'Matka naša, oroduj za nás', { temy: ['maria'], chvaly: ['maria'], zivost: 2 }],
+		// priprava.spec.ts: liturgical songs of another author, so there is a kind to choose
+		[990120, 'Svätý od Jána', 'G', 'Svätý, svätý, svätý Pán Boh všetkých svetov. Plné sú nebesia i zem tvojej slávy. Hosana na výsostiach. Požehnaný, ktorý prichádza v mene Pánovom. Hosana na výsostiach.', { ord: 'svaty', zivost: 4 }],
+		[990121, 'Otče náš od Jána', 'G', 'Otče náš, ktorý si na nebesiach, posväť sa meno tvoje, príď kráľovstvo tvoje', { ord: 'otcenas', zivost: 2 }]
 	];
+	const autor = (id: number) => (id > 990119 ? 'Ján Skúšobný' : 'Zbor na skúšku');
 	for (const [id, title, chord, words] of l) {
 		d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, created, modified, content, views)
-			VALUES (?, ?, 'Zbor na skúšku', ?, 1, 0, '2026-12-16', '2026-12-16', ?, 0)`).run(id, title, tester, `${chord}\n1. ${words}`);
-		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, 'Zbor na skúšku', `1. ${words}`);
+			VALUES (?, ?, ?, ?, 1, 0, '2026-12-16', '2026-12-16', ?, 0)`).run(id, title, autor(id), tester, `${chord}\n1. ${words}`);
+		d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(id, title, autor(id), `1. ${words}`);
 	}
 	fs.writeFileSync(path.join(dir, 'zaradenie.json'), JSON.stringify(Object.fromEntries(l.map(([id, , , , z]) => [id, kam(z)]))));
 	d.prepare(`INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs, song_count)
@@ -136,15 +140,18 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 // slovo.spec.ts: a Bible of a few made-up verses and made-up readings for every day (the real texts are not in git, and the
 // app under test asks no other site for them)
 {
-	const b = new DatabaseSync(path.join(dir, 'biblia.sqlite'));
+	for (const [subor, meno, na] of [['biblia.sqlite', 'Prvý preklad', ''], ['biblia-skus.sqlite', 'Druhý preklad', 'inak: ']] as const) {
+	const b = new DatabaseSync(path.join(dir, subor));
 	b.exec(`BEGIN;${SCHEMA}`);
+	b.prepare('INSERT INTO preklad (meno) VALUES (?)').run(meno);
 	const vers = b.prepare('INSERT INTO vers (kniha, kap, vers, pism, odsek, nadpis, text) VALUES (?, ?, ?, ?, ?, ?, ?)');
-	const daj = (zn: string, kap: number, v: number, text: string, nadpis = '') => vers.run(KNIHY.find((k) => k.zn === zn)!.cislo, kap, v, '', nadpis ? 1 : 0, nadpis, text);
+	const daj = (zn: string, kap: number, v: number, text: string, nadpis = '') => vers.run(KNIHY.find((k) => k.zn === zn)!.cislo, kap, v, '', nadpis ? 1 : 0, nadpis, na + text);
 	for (let v = 1; v <= 20; v++) daj('Jn', 3, v, v === 16 ? 'Skúšobný verš o svetle, ktoré svieti každému.' : `Toto je ${v}. verš skúšobnej kapitoly.`, v === 1 ? 'Rozhovor v noci' : v === 14 ? 'O svetle' : '');
 	for (let v = 1; v <= 6; v++) daj('Ž', 23, v, `Prvý riadok ${v}. verša,\ndruhý riadok ${v}. verša.`, v === 1 ? 'Skúšobný žalm' : '');
 	daj('Gn', 1, 1, 'Na začiatku skúšky bolo svetlo.', 'Začiatok');
 	b.exec("INSERT INTO vers_fts (vers_fts) VALUES ('rebuild'); COMMIT;");
 	b.close();
+	}
 	const proza = (...l: string[]) => l.map((t) => ({ proza: true, r: [{ t }] })), slohy = (...l: string[][]) => l.map((r) => ({ r: r.map((t) => ({ t })) }));
 	const dlhy = Array.from({ length: 9 }, (_, i) => `Toto je ${['prvá', 'druhá', 'tretia', 'štvrtá', 'piata', 'šiesta', 'siedma', 'ôsma', 'deviata'][i]} veta skúšobného čítania o ceste domov.`).join(' ');
 	const citania = JSON.stringify([{ meno: 'Skúšobný deň', l: [
@@ -154,8 +161,18 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		{ co: 'evanjelium', nadpis: 'Čítanie zo svätého Evanjelia podľa Jána', odkaz: 'Jn 3, 14-17', veta: 'Svetlo prišlo na svet', vers: 'Aleluja, aleluja. Skúšobný verš pred evanjeliom. Aleluja.', odseky: proza('V tom čase prišiel človek po ceste.', 'Potom odišiel domov.') },
 		{ co: 'evanjelium', nadpis: 'Čítanie zo svätého Evanjelia podľa Jána', odkaz: 'Jn 3, 14-15', veta: 'Svetlo prišlo na svet', alebo: true, odseky: proza('V tom čase prišiel človek.') }
 	] }]);
+	// Christmas has more Masses, each with its own readings (priprava.spec.ts)
+	const omsa = (meno: string, prve: string, zalm: string, evanjelium: string, o: string) => ({ meno, l: [
+		{ co: 'citanie', nadpis: 'Čítanie z Knihy proroka Izaiáša', odkaz: prve, veta: 'Čítanie tejto omše', odseky: proza('Krátke prvé čítanie zo skúšky.') },
+		{ co: 'zalm', nadpis: 'Responzóriový žalm', odkaz: zalm, veta: '', refren: 'Refrén tejto omše.', odseky: slohy(['Prvý riadok,', 'druhý riadok.']) },
+		{ co: 'evanjelium', nadpis: 'Čítanie zo svätého Evanjelia podľa Lukáša', odkaz: evanjelium, veta: o, odseky: proza(`${o}. ${o}.`) }
+	] });
+	const vianoce = JSON.stringify([omsa('Omša v noci', 'Iz 9, 1-6', 'Ž 96, 1-3', 'Lk 2, 1-14', 'Neboj sa, dôveruj'), omsa('Omša cez deň', 'Iz 52, 7-10', 'Ž 98, 1-6', 'Lk 2, 15-20', 'Pán ťa posiela, choď do sveta')]);
 	fs.mkdirSync(path.join(dir, 'citania'));
-	for (let i = -70; i < 450; i++) fs.writeFileSync(path.join(dir, 'citania', `${new Date(Date.now() + i * 864e5).toISOString().slice(0, 10)}.json`), citania);
+	for (let i = -70; i < 450; i++) {
+		const d = new Date(Date.now() + i * 864e5).toISOString().slice(0, 10);
+		fs.writeFileSync(path.join(dir, 'citania', `${d}.json`), d.endsWith('-12-25') ? vianoce : citania);
+	}
 }
 // offline.spec.ts: enough songs that the phone downloads the songbook in more than one part; kniznica.spec.ts: a library longer than its first rows
 if (specs.includes('offline.spec.ts') || specs.includes('kniznica.spec.ts')) {

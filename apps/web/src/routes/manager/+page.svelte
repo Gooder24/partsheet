@@ -41,7 +41,7 @@
 						{#each programy as p (p.id)}
 							<tr>
 								<td class="nm"><a href="/manager/{p.id}"><i class="farba" style:--lit={FARBY[p.farba] ?? '#FFFFFF'} title={p.farba}></i><b>{p.name}</b></a>{#if !p.name.startsWith(TYPY[p.typ])}<span>{TYPY[p.typ]}</span>{/if}{#if p.kam}<span>{p.kam.miesto?.meno ?? PRENOSNY}</span>{/if}</td>
-								<td class="num">{datum(p.d)}</td>
+								<td class="num">{datum(p.d)}{p.cas ? ` ${p.cas}` : ''}</td>
 								<td class="wide">{p.obsah}</td>
 							</tr>
 						{/each}

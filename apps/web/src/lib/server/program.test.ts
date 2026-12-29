@@ -42,6 +42,15 @@ describe('a programme from the form', () => {
 		expect(typeof edit === 'string' ? [] : edit.polozky.map((x) => [x.druh, x.t, x.a])).toEqual([['piesen', 'Príď, Pane', 'Zbor'], ['text', 'Ž 89', 'spieva žalmista'],
 			['jks', expect.not.stringMatching('čokoľvek'), 'JKS 250'], ['modlitba', 'Anjel Pána', undefined], ['piesen', 'Ďakujeme ti', '']]);
 	});
+	it('keeps how it was made: the hour, the eve, the readings and the way songs were picked, and nothing else', () => {
+		const nove = { cas: '18:00', predvecer: true, citaniaZ: '2026-12-25:3', podla: 'nalada', nalada: 'pokojna', ordinar: 'a:krska' };
+		expect(cleanProgram(zapis({ ...omsa, ...nove }), anna)).toMatchObject(nove);
+		const zle = cleanProgram(zapis({ ...omsa, cas: '25:00', predvecer: 'ano', citaniaZ: '../../x:0', podla: 'constructor', nalada: 'x', ordinar: 'a:<b>' }), anna);
+		for (const k of Object.keys(nove)) expect(zle).not.toHaveProperty(k);
+		const vecerne = cleanProgram(zapis({ ...omsa, ...nove, typ: 'vecerne' }), anna);
+		expect(vecerne).toMatchObject({ cas: '18:00' });
+		for (const k of ['predvecer', 'citaniaZ', 'podla', 'ordinar']) expect(vecerne).not.toHaveProperty(k);
+	});
 	it('says what is wrong', () => {
 		const x = (zmena: object) => cleanProgram(zapis({ ...omsa, ...zmena }), anna);
 		expect(x({ den: '2027-03-26' })).toMatch(/omša neslávi/);
@@ -109,6 +118,20 @@ describe('a saved programme', () => {
 		expect(apply(kod, { op: 'add', odkaz: 'b:Jn 3, 16' }, anna)).toBe('Taký text nemáme.');
 		expect(cleanProgram(zapis({ ...omsa, polozky: [{ ...riadok, miesto: 'slovo', nazov: 'x', druh: 'slovo', odkaz: 'b:Jn 3, 16', t: 'Jn 3, 16' }] }), anna)).toMatch(/Jn 3, 16 sa nenašiel/);
 		removeSongbook(anna, cely);
+	});
+	it('says when it is, on the evening before its day, and what the screen says about its words', () => {
+		const vecer = uloz({ ...omsa, cas: '18:30', predvecer: true, polozky: [omsa.polozky[0], { miesto: 'prosby', nazov: 'Zamyslenie', druh: 'vlastny', t: 'Zamyslenie', text: 'Buď ticho.', zdroj: ' svätý  Augustín ', min: 2 }] });
+		expect(zoznamProgramov().find((x) => x.id === vecer)).toMatchObject({ d: '2026-12-19', cas: '18:30' });
+		expect(songbooksToLoad()[0]).toMatchObject({ id: vecer, kedy: '19. 12. 2026 18:30' });
+		const kod = newScreen();
+		claim(kod, anna, 'Kaplnka 2');
+		apply(kod, { op: 'book', id: vecer }, anna);
+		expect(programOf(kod)!.songs[1].steps.map((s) => s.zdroj)).toEqual(['svätý Augustín']);
+		expect(programOf(kod)!.songs[0].steps[0].zdroj).toBeUndefined();
+		// the songs of a saved programme are the ones this person plays
+		expect(prePripravu(anna).moje[10]).toBeGreaterThan(prePripravu(anna, vecer).moje[10]);
+		expect(prePripravu(boris).moje[10]).toBeUndefined();
+		removeSongbook(anna, vecer);
 	});
 	it('changes in place: another day, another song, a name of its own, and the old key goes', () => {
 		uloz({ ...omsa, den: '2026-12-24v', meno: 'Polnočná', polozky: [{ ...omsa.polozky[0], id: 13, t: 'Nová', k: 'D', pk: 'D' }, omsa.polozky[1]] }, anna, id);

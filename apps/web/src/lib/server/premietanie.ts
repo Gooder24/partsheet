@@ -11,7 +11,7 @@ import { songbookKeys } from './songbookKeys.ts';
 import { keyOf, stepsTo } from '#lib/key.ts';
 import type { ProgAkordy } from '#lib/akordy.ts';
 import { breakLine, draftSlides, parseSlides, stepsOf } from '#lib/slides.ts';
-import { datum } from '#lib/program/den.ts';
+import { datum, denSlavenia } from '#lib/program/den.ts';
 import { krokyModlitby, VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
 import { cistyText, cisloTextu, slovo, textCisla } from './texty.ts';
 import jksRaw from '#lib/program/jks.json?raw';
@@ -261,7 +261,7 @@ function poradie(id: number): { name: string; ids: number[] } | null {
 	const p = programy().get(id);
 	// a programme goes as it was put together; of a songbook each song once, in its order, as its own page walks it
 	const ids = p ? p.polozky.flatMap((x) => (x.druh === 'modlitba' && x.modlitba ? [-(MODLITBA + VSETKY_MODLITBY[x.modlitba]?.cislo)]
-		: x.druh === 'slovo' && x.odkaz ? [cisloTextu({ odkaz: x.odkaz })] : x.druh === 'vlastny' ? (x.text ? [cisloTextu({ t: x.t, text: x.text })] : []) : x.id ? [x.id] : []))
+		: x.druh === 'slovo' && x.odkaz ? [cisloTextu({ odkaz: x.odkaz, zdroj: x.zdroj })] : x.druh === 'vlastny' ? (x.text ? [cisloTextu({ t: x.t, text: x.text, zdroj: x.zdroj })] : []) : x.id ? [x.id] : []))
 		: [...new Set(b.songs.split(/[,;\s]+/).map((x) => x.match(/^\d+-(\d+)$/)).filter((m) => !!m).map((m) => Number(m[1])))];
 	const known = exists(ids);
 	return { name: b.name, ids: ids.filter((x) => known.has(x)).slice(0, MAX_QUEUE) };
@@ -499,8 +499,8 @@ export function songbooksToLoad(): { id: number; name: string; kedy?: string }[]
 	const vzdialeny = (d: string) => Math.abs(Date.parse(d.slice(0, 10)) - Date.parse(dnes));
 	return [
 		// the nearest day on top: that is the one being prepared or sung
-		...l.filter((b) => p.has(b.id)).map((b) => ({ ...b, d: p.get(b.id)!.den })).sort((a, b) => vzdialeny(a.d) - vzdialeny(b.d))
-			.map(({ id, name, d }) => ({ id, name, kedy: datum(d.slice(0, 10)) })),
+		...l.filter((b) => p.has(b.id)).map((b) => ({ ...b, d: denSlavenia(p.get(b.id)!), cas: p.get(b.id)!.cas ?? '' })).sort((a, b) => vzdialeny(a.d) - vzdialeny(b.d) || a.cas.localeCompare(b.cas))
+			.map(({ id, name, d, cas }) => ({ id, name, kedy: `${datum(d)}${cas ? ` ${cas}` : ''}` })),
 		...l.filter((b) => !p.has(b.id))
 	];
 }

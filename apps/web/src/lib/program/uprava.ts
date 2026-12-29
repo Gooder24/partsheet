@@ -1,17 +1,18 @@
-import type { Piesen, Polozka, Zadanie } from './typy.ts';
+import type { Piesen, Polozka, Tema, Zadanie } from './typy.ts';
 import { nehodiSa, ORD } from './typy.ts';
 import { bez } from './den.ts';
 import { bodyCast, kandidati, miesta, naPolozku, zakaz, zJks, zostav, zPiesne, type Kandidat, type Kniha, type Miesto } from './navrh.ts';
 import { DESIATKY, RUZENCE, VSETKY_MODLITBY } from './ruzenec.ts';
-import { zOdkazu } from '#lib/biblia/citania.ts';
+import { naMiesta, zOdkazu } from '#lib/biblia/citania.ts';
 
 // What a person does with a proposal in the editor: picks another song, leaves a place out, adds a line. Only the
 // choices are kept; the titles, keys, reasons and warnings are worked out again for the day and the neighbours.
 
 /** What stands on a line instead of a song: a prayer, a reading or a place in the Bible, a text of one's own. */
-export interface Obsah { modlitba?: string; odkaz?: string; text?: string; t?: string; a?: string; min?: number }
-/** A song (its id) or a hymn (its number with a minus) picked for a place; `k` a key that stays whatever its neighbours. */
-interface Volba extends Obsah { id?: number; k?: string | null }
+export interface Obsah { modlitba?: string; odkaz?: string; text?: string; t?: string; a?: string; min?: number; zdroj?: string }
+/** A song (its id) or a hymn (its number with a minus) picked for a place; `k` a key that stays whatever its neighbours,
+ *  `ulozena` it is there only because the programme was saved with it. */
+interface Volba extends Obsah { id?: number; k?: string | null; ulozena?: true }
 interface Pridany extends Obsah { miesto: string; po: string; id?: number }
 export interface Uprava {
 	rucne: ReadonlyMap<string, Volba>;
@@ -19,9 +20,40 @@ export interface Uprava {
 	pridane: readonly Pridany[];
 	/** what the places they did not touch showed at their last change (podrz): a change of one place leaves the others be */
 	navrhnute: ReadonlyMap<string, number>;
+	/** the places in the order a person gave them, empty while it is the usual one */
+	poradie: readonly string[];
 }
-export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [], navrhnute: new Map() };
-export const zmenene = (u: Uprava) => !!(u.rucne.size || u.vynechane.size || u.pridane.length);
+export const BEZ_ZMENY: Uprava = { rucne: new Map(), vynechane: new Set(), pridane: [], navrhnute: new Map(), poradie: [] };
+export const zmenene = (u: Uprava) => !!(u.rucne.size || u.vynechane.size || u.pridane.length || u.poradie.length);
+/** Moves a line of the programme `l` to another place in it; every other line keeps its order. */
+export function presun(u: Uprava, l: readonly Polozka[], miesto: string, na: number): Uprava {
+	const m = l.map((x) => x.miesto).filter((x) => x !== miesto);
+	if (na < 0 || na > m.length || m.length === l.length) return u;
+	m.splice(na, 0, miesto);
+	const pridane = new Map(u.pridane.map((p) => [p.miesto, p]));
+	// each added line stands under the one before it now
+	return { ...u, poradie: m.filter((x) => !pridane.has(x)), pridane: m.flatMap((x, i) => { const p = pridane.get(x); return p ? [{ ...p, po: m[i - 1] ?? '' }] : []; }) };
+}
+/** Opens these places to a new proposal, except where a person picked the song themselves. */
+export function nanovo(u: Uprava, kde: (miesto: string) => boolean): Uprava {
+	return { ...u, rucne: new Map([...u.rucne].filter(([m, v]) => !(kde(m) && v.id && v.ulozena))), navrhnute: new Map([...u.navrhnute].filter(([m]) => !kde(m))) };
+}
+/** The places of a Mass with its readings. */
+const CITANIA: Record<string, string> = { evanjelium: 'evanjelium', zalm: 'žalm', citanie1: 'prvé čítanie', citanie2: 'druhé čítanie' };
+/** Without the readings a person picked one by one: another Mass brings its own. */
+export const bezVybranych = (u: Uprava): Uprava => ({ ...u, rucne: new Map([...u.rucne].filter(([m]) => !(m in CITANIA || m === 'sekvencia'))) });
+/** What the readings of this Mass are about, those a person picked included, the Gospel first; each theme with the reading it comes from. */
+export function temyCitani(z: Zadanie, u: Uprava): [Tema, string][] {
+	if (!z.citania?.length) return [];
+	const d = (z.citaniaZ ?? z.den).d, dna = naMiesta(z.citania) as Record<string, (typeof z.citania)[number] | undefined>, out = new Map<Tema, string>();
+	for (const [m, meno] of Object.entries(CITANIA)) {
+		const o = u.rucne.get(m)?.odkaz, c = o ? zOdkazu(o) : null, x = !o ? dna[m] : c?.d === d ? z.citania.find((y) => y.i === c.i) : undefined;
+		// the calendar knows what the Gospel of its day is about better than its words do
+		const temy = [...(m === 'evanjelium' && !o && !z.citaniaZ && x ? (z.den.temy as Tema[]) : []), ...(x?.temy ?? [])];
+		for (const t of temy) if (!out.has(t)) out.set(t, meno);
+	}
+	return [...out];
+}
 /** The change `u` of the programme `l` on the screen, with the songs a person did not touch held where they are. */
 export function podrz(u: Uprava, l: readonly Polozka[]): Uprava {
 	// a place that is not on the screen (left out, or too long for the length) comes back with its song, unless another one has it now
@@ -72,11 +104,12 @@ export function slovny(miesto: string, nazov: string, o: Obsah): Polozka {
 		const m = VSETKY_MODLITBY[o.modlitba], d = DESIATKY[o.modlitba];
 		return { ...spolu, nazov: nazov || (d ? 'Desiatok ruženca' : 'Modlitba'), druh: 'modlitba', modlitba: o.modlitba, t: m.t, min: m.min, ...(d ? { a: `${RUZENCE[d.ruzenec].t}, ${d.n}. desiatok` } : {}) };
 	}
-	if (o.odkaz) return { ...spolu, nazov: nazov || 'Božie slovo', druh: 'slovo', odkaz: o.odkaz, t: o.t ?? '', a: o.a ?? '', min: o.min ?? 2 };
-	return { ...spolu, nazov: nazov || 'Text', druh: 'vlastny', text: o.text ?? '', t: o.t ?? '', min: o.min ?? 2 };
+	const zdroj = o.zdroj === undefined ? {} : { zdroj: o.zdroj };
+	if (o.odkaz) return { ...spolu, nazov: nazov || 'Božie slovo', druh: 'slovo', odkaz: o.odkaz, t: o.t ?? '', a: o.a ?? '', min: o.min ?? 2, ...zdroj };
+	return { ...spolu, nazov: nazov || 'Text', druh: 'vlastny', text: o.text ?? '', t: o.t ?? '', min: o.min ?? 2, ...zdroj };
 }
 const obsahom = (x: Obsah) => !!x.modlitba || !!x.odkaz || x.text !== undefined;
-const obsah = ({ modlitba, odkaz, text, t, a, min }: Polozka): Obsah => (modlitba ? { modlitba } : odkaz ? { odkaz, t, a, min } : { text: text ?? '', t, min });
+export const obsah = ({ modlitba, odkaz, text, t, a, min, zdroj }: Polozka): Obsah => (modlitba ? { modlitba } : { ...(odkaz ? { odkaz, t, a, min } : { text: text ?? '', t, min }), ...(zdroj === undefined ? {} : { zdroj }) });
 
 /** A line added under another one. */
 export function pridaj(kniha: Kniha, u: Uprava, novy: Pridany): Uprava {
@@ -118,7 +151,7 @@ export function riadky(kniha: Kniha, z: Zadanie, u: Uprava, zname: readonly Polo
 		return { ...x, rucne: true, ...(v.k !== undefined ? { k: v.k, pk: x.k } : {}) };
 	};
 	const l = zostav(kniha, z, {
-		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute,
+		rucne: new Map([...u.rucne].filter(([m]) => kde.has(m)).map(([m, v]) => [m, polozka(m, '', v)])), vynechane: u.vynechane, navrhnute: u.navrhnute, poradie: u.poradie,
 		pridane: u.pridane.map((p) => ({ po: p.po, x: polozka(p.miesto, obsahom(p) ? '' : 'Pieseň', p) }))
 	});
 	return l.map((x, i) => {
@@ -194,10 +227,11 @@ export function otvor(kniha: Kniha, z: Zadanie, polozky: readonly Polozka[]): Up
 		else if (SLOVNE.has(x.druh)) {
 			// what the place would have by itself nobody picked: it goes on changing with the day
 			const p = kde.get(x.miesto)!.pevne;
-			if (!p || p.modlitba !== x.modlitba || p.odkaz !== x.odkaz || p.text !== x.text || (x.druh === 'vlastny' && p.t !== x.t)) rucne.set(x.miesto, obsah(x));
-		} else if (x.id && !kde.get(x.miesto)!.pevne) rucne.set(x.miesto, { id: x.id });
+			if (!p || p.modlitba !== x.modlitba || p.odkaz !== x.odkaz || p.text !== x.text || (x.druh === 'vlastny' && p.t !== x.t) || x.zdroj !== undefined) rucne.set(x.miesto, obsah(x));
+		} else if (x.id && x.id !== kde.get(x.miesto)!.pevne?.id) rucne.set(x.miesto, { id: x.id, ulozena: true });
 	}
-	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || obsahom(p)), navrhnute: new Map() };
+	const ako = polozky.flatMap((x) => (kde.has(x.miesto) ? [x.miesto] : [])), zvycajne = [...kde.keys()].filter((m) => ako.includes(m));
+	const u: Uprava = { rucne, vynechane: new Set([...kde.keys()].filter((m) => !polozky.some((x) => x.miesto === m))), pridane: pridane.filter((p) => p.id || obsahom(p)), navrhnute: new Map(), poradie: ako.some((m, i) => m !== zvycajne[i]) ? ako : [] };
 	// a key the proposal would not give was set by a person on the song's page: it stays
 	for (const x of polozky) {
 		const v = rucne.get(x.miesto);

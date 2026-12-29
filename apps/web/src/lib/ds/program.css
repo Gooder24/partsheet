@@ -9,7 +9,9 @@
 .vyb button{height:34px;padding:0 13px;border-radius:7px;font:400 15px var(--text);color:var(--toner);transition:background var(--pohyb)}
 .vyb button:hover{background:var(--stol)}
 .vyb button[aria-checked=true]{background:var(--toner);color:var(--papier);font-weight:700}
-.kedy{position:relative}
+.zadanie .f select + select{margin-top:2px}
+.ps .zadanie .miesat{align-self:flex-start;margin-top:-8px}
+.vdni{position:relative}
 .dni{position:absolute;z-index:4;left:0;right:0;top:76px;list-style:none;background:var(--papier);border:1.5px solid var(--toner);border-radius:12px;padding:6px;box-shadow:6px 6px 0 rgba(21,24,28,.12);color:var(--toner)}
 .dni li{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;min-height:44px;padding:6px 10px;border-radius:8px;font-size:15px;line-height:1.25;cursor:pointer}
 .dni li[aria-selected=true],.dni li[role]:hover{background:var(--stol)}
@@ -25,6 +27,15 @@
 .denh .fakty{font-size:15.5px;line-height:1.5;margin-top:4px}
 .denh .cit{white-space:nowrap}
 .predvecer{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-4px 0 14px;font-size:15.5px}
+/* the readings of the Mass, to see whether they are the right ones and to change them */
+.citania{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;margin:0 0 16px;font-size:15.5px}
+.citania .f{flex:0 1 300px;color:var(--toner)}
+.citania .f select{height:44px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);color:var(--toner);font:400 16px var(--text);padding:0 10px;min-width:0}
+.citania > ul{list-style:none;display:flex;flex-wrap:wrap;gap:4px 22px}
+.citania > ul li{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.citania > ul li span{font-size:14px;color:var(--sivy)}
+.citania > ul li > :is(.lnk,b){font:700 15.5px/1.35 var(--text);min-height:26px;text-align:left}
+.citania > ul li > a.lnk{margin-top:auto}
 .prg{list-style:none}
 .rd{display:grid;grid-template-columns:148px minmax(0,1fr) auto auto;gap:2px 14px;align-items:baseline;padding:10px 14px 11px 18px;border-bottom:1px solid var(--linka);min-height:44px;transition:background var(--pohyb)}
 .rd:last-child{border-bottom:0}
@@ -57,6 +68,9 @@
 .rd.prazdne .tit b{color:var(--sivy);font-weight:400}
 .vyberac{grid-column:1/-1;margin:8px 0 4px;background:var(--papier);border:1.5px solid var(--toner);border-radius:12px;padding:8px;cursor:default}
 .vyberac .field input{flex:1;min-width:0;border:0;outline:0;background:none;height:38px;font:400 16px var(--text)}
+.preklad{flex:0 1 190px;min-width:0;height:34px;border:0;border-left:1.5px solid var(--linka);background:none;color:var(--toner);font:400 15px var(--text);padding:0 4px 0 10px}
+.zdrojr{border-top:1px solid var(--linka);margin-top:8px;padding:10px 10px 6px}
+.zdrojr input{max-width:420px}
 .vyberac ul{list-style:none;margin-top:6px;max-height:330px;overflow:auto}
 .vyberac li{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 10px;border-radius:8px;font-size:16px;line-height:1.3;cursor:pointer}
 .vyberac li > span:first-child{flex:1;min-width:0}
@@ -111,11 +125,16 @@
   .akcie{display:none;grid-column:1/-1;visibility:visible;margin:6px 0 0}
   .rd[aria-current] .akcie{display:flex}
   .ps .akcie .btn{height:42px;padding:0 16px;font-size:15.5px}
-  .ps .akcie .btn.ik{width:42px;padding:0;margin-left:auto}
+  .ps .akcie .btn.ik{width:42px;padding:0}
+  .ps .akcie .btn.ik:last-child{margin-left:auto}
+  .vyberac .field:has(.preklad){flex-wrap:wrap;height:auto;gap:0 10px}
+  .preklad{flex:1 1 100%;height:44px;border-left:0;border-top:1px solid var(--linka);padding:0}
+  .citania .f{flex:1 1 100%}
+  .citania > ul li > .lnk{min-height:44px;display:inline-flex;align-items:center}
   .sprava ~ .prg .rd,.sprava ~ .prg .vyberac{scroll-margin-top:166px}
   .prg-act .btn{height:48px}
   .prg-act kbd{display:none}
   .prg-act{flex-wrap:nowrap}
   .suhrn{flex:1;min-width:0;font-size:14px;line-height:1.3}
-  @media (max-width:359px){.suhrn{display:none}}
+  @media (max-width:359px){.suhrn{display:none}.akcie{gap:4px}.ps .akcie .btn{padding:0 10px}}
 }

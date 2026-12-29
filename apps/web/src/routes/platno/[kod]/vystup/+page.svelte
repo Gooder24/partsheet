@@ -7,6 +7,7 @@
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Snimka from '#lib/components/Snimka.svelte';
+	import Zdroj from '#lib/components/Zdroj.svelte';
 	import { connect, sirkaTextu } from '#lib/premietanie.svelte.ts';
 	import { stepAt, wordSize } from '#lib/premietanie.ts';
 	import type { PageProps } from './$types';
@@ -43,6 +44,7 @@
 		<div class="slova" style="font-size:{size}px" transition:fade={{ duration: 160 }}>
 			{#if step}<Snimka {step} />{/if}
 		</div>
+		<Zdroj zdroj={step?.zdroj} />
 	{/key}
 </div>
 
@@ -50,6 +52,7 @@
 	/* the page itself is see-through: vMix and OBS lay what is transparent over their own picture */
 	:global(html:has(.vystup)), :global(body:has(.vystup)), :global(.ps:has(.vystup)){background:transparent}
 	.vystup{position:fixed;inset:0;overflow:hidden;color:#fff;font-family:var(--text);cursor:none;user-select:none}
+	.vystup:not(.priehladne){--tien:none}
 	.vystup.cierna{background:#000}
 	.vystup.zelena{background:#00B140}
 	.slova{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;

@@ -37,6 +37,7 @@
 			<section>
 				<h3 class="sec">Spevníky</h3>
 				<KnihyKde knihy={data.spevniky} ukaz="spolocenstvo" prazdne="Z tohto miesta zatiaľ nie je žiadny spevník." premietat={p?.kod ?? null} />
+				{#if page.data.user && SITE.duchovne}<p class="add nova"><a class="btn pri sm" href="/manager/novy-program?miesto={data.id}">Nová omša alebo chvály</a></p>{/if}
 			</section>
 			{#if page.data.user}
 				<section>

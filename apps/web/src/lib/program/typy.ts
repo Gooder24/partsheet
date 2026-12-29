@@ -106,6 +106,16 @@ export interface Den {
 }
 export const TYPY = { omsa: 'Omša', adoracia: 'Adorácia', vecerne: 'Večerné chvály', ranne: 'Ranné chvály' } as const;
 export type Typ = keyof typeof TYPY;
+/** What the songs of a Mass are picked by, besides the part they are sung at and what the day forbids. */
+export const PODLA = { '': 'podľa dňa', citania: 'podľa čítaní', nalada: 'podľa nálady', hudobnik: 'podľa hudobníka' } as const;
+export type Podla = keyof typeof PODLA;
+/** A mood: the themes it looks for, and how much livelier than usual the songs are. */
+export const NALADY = {
+	radostna: { t: 'radostná', temy: ['radost', 'chvala', 'vdaka'], zivost: 1 }, slavnostna: { t: 'slávnostná', temy: ['kral', 'chvala', 'vzkriesenie'], zivost: 1 },
+	pokojna: { t: 'pokojná', temy: ['pokoj', 'dovera', 'eucharistia'], zivost: -1 }, kajuca: { t: 'kajúca', temy: ['pokanie', 'milosrdenstvo', 'kriz'], zivost: -1 },
+	prosebna: { t: 'prosebná', temy: ['modlitba', 'nadej', 'uzdravenie', 'dovera'], zivost: 0 }
+} satisfies Record<string, { t: string; temy: Tema[]; zivost: number }>;
+export type Nalada = keyof typeof NALADY;
 /** With the choir's songs, or with hymns of the JKS. */
 export type Druh = 'mladeznicke' | 'jks';
 /** The lengths worship and adoration are offered in, in minutes; a Mass has none. */
@@ -124,6 +134,8 @@ export interface Polozka {
 	/** "b:Jn 1, 1-18" from the Bible, "c:2027-01-03:0" a reading of that day at Mass, "a:…" outside of it */
 	odkaz?: string;
 	text?: string;
+	/** where a text is from, at the bottom right of the screen; a reading without it has its place in the Bible there, '' hides it */
+	zdroj?: string;
 	/** the words of `odkaz`, where they are shown */
 	telo?: Telo;
 	t: string;
@@ -149,8 +161,18 @@ export interface Zadanie {
 	texty?: boolean;
 	/** the readings of the day, once they are here */
 	citania?: VyberCitania[];
+	/** the day `citania` are of, when a person took those of another one */
+	citaniaZ?: Den;
+	/** what the readings of this Mass are about, and which of them (temyCitani) */
+	temyCitani?: [Tema, string][];
 	/** whether the Bible is here, which stands in for them */
 	biblia?: boolean;
+	podla?: Podla;
+	nalada?: Nalada;
+	/** another number is another proposal, just as good */
+	zamiesaj?: number;
+	/** which liturgical songs: '' the ones of the month, 'zive', 'pokojne', 'a:…' of one author (autoriOrd) */
+	ordinar?: string;
 }
 /** A programme saved before: what it sang, so the next one does not repeat it and keeps the month's Ordinary. */
 export interface Minuly { id: number; d: string; piesne: number[] }

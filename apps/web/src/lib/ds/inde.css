@@ -260,6 +260,7 @@ select{contain:paint} /* in WebKit a long option widens the whole page, and over
 .veci a span{font-size:14.5px;color:var(--sivy)}
 .spol .nove{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:16px}
 .spol .nove .f{flex:1 1 220px}
+.ps .add.nova{margin-top:12px}
 .spol .nove + form{margin-top:10px}
 .spol .nove .f.druh{flex:0 1 150px}
 .ps .spol .nove .btn,.ps .spol .polia .btn{height:46px}

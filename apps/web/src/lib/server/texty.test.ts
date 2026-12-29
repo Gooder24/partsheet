@@ -22,7 +22,15 @@ const { dir } = skusobnaDb('');
 	d.exec("INSERT INTO vers_fts (vers_fts) VALUES ('rebuild')");
 	d.close();
 }
-const { hladajVBiblii } = await import('./biblia.ts');
+{
+	const d = new DatabaseSync(path.join(dir, 'biblia-iny.sqlite'));
+	d.exec(SCHEMA);
+	d.prepare('INSERT INTO preklad (meno) VALUES (?)').run('Iný preklad');
+	d.prepare("INSERT INTO vers (kniha, kap, vers, pism, odsek, nadpis, text) VALUES (?, 3, 16, '', 1, '', 'Láska inými slovami.')").run(KNIHY.find((k) => k.zn === 'Jn')!.cislo);
+	d.exec("INSERT INTO vers_fts (vers_fts) VALUES ('rebuild')");
+	d.close();
+}
+const { hladajVBiblii, preklady } = await import('./biblia.ts');
 const { citaniaDna, naVyber, oprav, precitajStranku } = await import('./citania.ts');
 const { cisloTextu, slovo, textCisla } = await import('./texty.ts');
 
@@ -33,6 +41,28 @@ describe('the Bible', () => {
 		expect(hladajVBiblii('ján')[0]).toMatchObject({ odkaz: '', t: 'Jn' });
 		expect(hladajVBiblii('flm 9')[0].odkaz).toBe('Flm 9');
 		for (const q of ['', 'x', '"', 'Jn 99, 1', 'NOT', '* OR']) expect(() => hladajVBiblii(q)).not.toThrow();
+	});
+	it('has another translation as soon as its file is there', () => {
+		expect(preklady()).toEqual([{ k: '', meno: expect.any(String) }, { k: 'iny', meno: 'Iný preklad' }]);
+		expect(hladajVBiblii('jn 3, 16', 'iny')[0].ukazka).toBe('Láska inými slovami.');
+		expect(slovo('b@iny:jn 3,16')).toMatchObject({ odkaz: 'b@iny:Jn 3, 16', zdroj: 'Jn 3, 16, Iný preklad', telo: { odseky: [{ r: [{ t: 'Láska inými slovami.' }] }] } });
+		// a translation taken away: the main one stands in
+		expect(slovo('b@niet:Jn 3, 16')!.telo.odseky[0].r[0].t).toBe('Skúšobná láska, verš.');
+		for (const zly of ['b@../x:Jn 3, 16', 'b@:Jn 3, 16']) expect(slovo(zly)).toBeNull();
+	});
+	it('at Mass reads a place with the greeting and what the people answer', () => {
+		const lud = (o: string) => textCisla(cisloTextu({ odkaz: o }))!.steps.flatMap((s) => (s.lud ?? []).map((i) => s.lines[i]));
+		expect(lud('m:Jn 3, 16')).toEqual(['I s duchom tvojím.', 'Sláva tebe, Pane.', 'Chvála tebe, Kriste.']);
+		expect(lud('m:Gn 1, 1')).toEqual(['Bohu vďaka.']);
+		expect(lud('b:Jn 3, 16')).toEqual([]);
+	});
+	it('says on the screen where the words are from, or what a person wrote there', () => {
+		const z = (x: Parameters<typeof cisloTextu>[0]) => [...new Set(textCisla(cisloTextu(x))!.steps.map((s) => s.zdroj ?? ''))];
+		expect(z({ odkaz: 'm:Jn 3, 16' })).toContain('Jn 3, 16');
+		expect(z({ odkaz: 'm:Jn 3, 16', zdroj: 'Ján o láske' })).toContain('Ján o láske');
+		expect(z({ odkaz: 'm:Jn 3, 16', zdroj: '' })).toEqual(['']);
+		expect(z({ t: 'Text', text: 'Slová.' })).toEqual(['']);
+		expect(z({ t: 'Text', text: 'Slová.', zdroj: 'svätý Augustín' })).toEqual(['svätý Augustín']);
 	});
 	it('gives the words of a place with its verses, a poem line by line', () => {
 		expect(slovo('b:jn 3,1-2')).toMatchObject({ odkaz: 'b:Jn 3, 1-2', a: 'Evanjelium podľa Jána', telo: { odseky: [{ proza: true, nadpis: 'Rozhovor v noci', r: [{ v: 1 }, { v: 2 }] }] } });

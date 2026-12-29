@@ -6,19 +6,19 @@ import { replaceSongbookKeys, songbookKeys } from './songbookKeys.ts';
 import { den, dniMedzi, dnes } from './kalendar.ts';
 import { programy, zapisProgram, type Ulozena, type Ulozeny } from './programStore.ts';
 import { piesne, slovenskaTonina } from './zaradenie.ts';
-import { datum, denTyzdna, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
+import { datum, denSlavenia, denTyzdna, kedyJe, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
 import { VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
-import { mameBibliu } from './biblia.ts';
+import { preklady } from './biblia.ts';
 import { citaniaTu, naVyber } from './citania.ts';
 import { cistyText, slovo } from './texty.ts';
-import { DLZKY, jeKluc, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
+import { DLZKY, jeKluc, NALADY, PODLA, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 
 let jksMap: Map<number, string> | null = null;
 const getJks = () => (jksMap ??= new Map((JSON.parse(jksRaw) as Jks[]).map((j) => [j.n, j.t])));
 const ZMAZANA = 'Pieseň už nie je v spevníku', CUDZIA = 'Súkromná pieseň';
 
-const popis = (typ: Typ, d: Den) => `${typ === 'omsa' ? `${TYPY.omsa}, ` : ''}${denTyzdna(d.d)}${typ === 'omsa' ? ` ${datum(d.d)}` : `, ${d.nazov}`}`.slice(0, 500);
+const popis = (p: Ulozeny, d: Den) => (p.typ === 'omsa' ? `${TYPY.omsa}, ${kedyJe(denSlavenia(p), p.cas)}` : `${denTyzdna(d.d)}${p.cas ? ` o ${p.cas}` : ''}, ${d.nazov}`).slice(0, 500);
 
 /** A programme as its page and the editor show it. */
 export interface Program extends Omit<Ulozeny, 'den' | 'polozky'> {
@@ -62,8 +62,18 @@ export function zoznamProgramov() {
 	const mena = new Map(all<{ id: number; name: string }>('SELECT id, name FROM songbooks WHERE public = 1').map((b) => [b.id, b.name]));
 	return [...programy()].flatMap(([id, p]) => {
 		const d = den(p.den);
-		return d ? [{ id, name: mena.get(id) ?? '', typ: p.typ, d: d.d, farba: d.farba, obsah: suhrn(p.polozky, p.typ) }] : [];
-	}).sort((a, b) => podlaDna(a.d, b.d) || b.id - a.id);
+		return d ? [{ id, name: mena.get(id) ?? '', typ: p.typ, d: denSlavenia(p), cas: p.cas ?? '', farba: d.farba, obsah: suhrn(p.polozky, p.typ) }] : [];
+	}).sort((a, b) => podlaDna(a.d, b.d) || a.cas.localeCompare(b.cas) || b.id - a.id);
+}
+
+/** How many songbooks and programmes of this person each song is in; a programme counts twice, it was sung. */
+function hravane(user: User, okrem?: number): Record<number, number> {
+	const out: Record<number, number> = {}, p = programy();
+	for (const b of all<{ id: number; songs: string }>('SELECT id, songs FROM songbooks WHERE owner_id = ?', user.id)) {
+		if (b.id === okrem) continue;
+		for (const id of new Set([...b.songs.matchAll(/-(\d+)(?=,|$)/g)].map((m) => Number(m[1])))) out[id] = (out[id] ?? 0) + (p.has(b.id) ? 2 : 1);
+	}
+	return out;
 }
 
 /** What the editor puts a programme together from, for this person. `id` is the programme being edited. */
@@ -72,12 +82,15 @@ export function prePripravu(user: User, id?: number) {
 	const dni = dniMedzi(od, po), upravovany = id ? program(id, user) : null;
 	// an old programme opens with its own day, also when the others start later
 	if (upravovany && !dni.some((x) => klucDna(x) === klucDna(upravovany.den))) dni.push(upravovany.den);
+	const inych = upravovany?.citaniaZ && den(upravovany.citaniaZ.replace(/:\d+$/, ''));
+	if (inych && !dni.some((x) => klucDna(x) === klucDna(inych))) dni.push(inych);
 	const minule: Minuly[] = [...programy()].filter(([i, p]) => i !== id && p.den >= plusDni(teraz, -130) && p.den <= po)
 		.map(([i, p]) => ({ id: i, d: p.den.slice(0, 10), piesne: p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [x.id] : [])) }));
 	const l: Piesen[] = piesne(user);
 	// the readings of the saved day, when they are here; the editor asks for those of another day itself
-	const tu = upravovany && citaniaTu(upravovany.den.d), kluc = upravovany ? klucDna(upravovany.den) : '';
-	return { dnes: teraz, dni, minule, piesne: l, biblia: mameBibliu(), citania: tu ? { [kluc]: naVyber(kluc, tu) } : {} };
+	const kluce = upravovany ? [klucDna(upravovany.den), ...(upravovany.citaniaZ ? [upravovany.citaniaZ.replace(/:\d+$/, '')] : [])] : [];
+	const citania = Object.fromEntries(kluce.flatMap((k) => { const tu = citaniaTu(k.slice(0, 10)); return tu ? [[k, naVyber(k, tu)]] : []; }));
+	return { dnes: teraz, dni, minule, piesne: l, moje: hravane(user, id), preklady: preklady(), citania };
 }
 
 export interface ProgramEdit extends Ulozeny { tony: Record<number, string> }
@@ -108,7 +121,7 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 		if (!/^[a-z0-9_]{1,30}$/.test(miesto) || miesta.has(miesto)) return CELY;
 		miesta.add(miesto);
 		const spolu = { miesto, nazov: veta(x.nazov, 60), min: Math.min(120, Math.max(0, Math.trunc(Number(x.min)) || 0)) };
-		const cislo = Math.trunc(Number(x.id)), t = veta(x.t, 200), a = veta(x.a, 200);
+		const cislo = Math.trunc(Number(x.id)), t = veta(x.t, 200), a = veta(x.a, 200), zdroj = typeof x.zdroj === 'string' ? { zdroj: veta(x.zdroj, 80) } : {};
 		if (x.druh === 'piesen') {
 			if (!smu.has(cislo)) return `Pieseň „${t}“ už v spevníku nie je, vyber inú.`;
 			polozky.push({ ...spolu, druh: 'piesen', id: cislo, t, a });
@@ -123,15 +136,18 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 		} else if (x.druh === 'slovo') {
 			const s = slovo(String(x.odkaz ?? '').slice(0, 200));
 			if (!s) return `Text ${t || 'čítania'} sa nenašiel, vyber iný.`;
-			polozky.push({ ...spolu, druh: 'slovo', odkaz: s.odkaz, t: s.t, a: s.a.slice(0, 200) });
+			polozky.push({ ...spolu, druh: 'slovo', odkaz: s.odkaz, t: s.t, a: s.a.slice(0, 200), ...zdroj });
 		} else if (x.druh === 'vlastny') {
-			polozky.push({ ...spolu, druh: 'vlastny', t: veta(x.t, 60), text: cistyText(x.text) });
+			polozky.push({ ...spolu, druh: 'vlastny', t: veta(x.t, 60), text: cistyText(x.text), ...(zdroj.zdroj ? zdroj : {}) });
 		} else if (x.druh === 'text' || x.druh === 'ticho' || x.druh === 'prazdne') polozky.push({ ...spolu, druh: x.druh, t, a });
 		else return CELY;
 	}
-	const dlzka = Number(raw.dlzka);
+	const dlzka = Number(raw.dlzka), omsa = typ === 'omsa', cas = String(raw.cas ?? ''), ordinar = String(raw.ordinar ?? '');
+	const citaniaZ = /^(\d{4}-\d\d-\d\dv?):\d{1,2}$/.exec(String(raw.citaniaZ ?? ''));
 	return {
-		typ, den: klucDna(d), druh: raw.druh === 'jks' ? 'jks' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '', ...(typ === 'omsa' && raw.texty === true ? { texty: true } : {}),
+		typ, den: klucDna(d), druh: raw.druh === 'jks' ? 'jks' : 'mladeznicke', dlzka: DLZKY[typ].includes(dlzka) ? dlzka : 60, tema: jeKluc(TEMY, raw.tema) ? raw.tema : '', ...(omsa && raw.texty === true ? { texty: true } : {}),
+		...(/^([01]\d|2[0-3]):[0-5]\d$/.test(cas) ? { cas } : {}), ...(omsa && raw.predvecer === true && !d.vecer ? { predvecer: true as const } : {}), ...(omsa && citaniaZ && den(citaniaZ[1]) ? { citaniaZ: citaniaZ[0] } : {}),
+		...(omsa && raw.podla && jeKluc(PODLA, raw.podla) ? { podla: raw.podla } : {}), ...(omsa && raw.podla === 'nalada' && jeKluc(NALADY, raw.nalada) ? { nalada: raw.nalada } : {}), ...(omsa && /^(zive|pokojne|a:[a-z0-9]{1,40})$/.test(ordinar) ? { ordinar } : {}),
 		meno: veta(raw.meno, 120), polozky, tony
 	};
 }
@@ -140,7 +156,7 @@ export function cleanProgram(form: FormData, user: User, id?: number): ProgramEd
 export function ulozProgram(user: User, { tony, ...p }: ProgramEdit, id?: number): number {
 	const d = den(p.den)!;
 	const chapters = p.polozky.flatMap((x) => (x.druh === 'piesen' && x.id ? [{ name: x.nazov.replace(/,/g, ''), songs: [x.id] }] : []));
-	const kniha = saveSongbook(user, { name: p.meno || menoDna(p.typ, d), description: popis(p.typ, d), chapters: chapters.length ? chapters : [{ name: '', songs: [] }] }, id);
+	const kniha = saveSongbook(user, { name: p.meno || menoDna(p.typ, d), description: popis(p, d), chapters: chapters.length ? chapters : [{ name: '', songs: [] }] }, id);
 	zapisProgram(kniha, p);
 	replaceSongbookKeys(kniha, tony);
 	return kniha;

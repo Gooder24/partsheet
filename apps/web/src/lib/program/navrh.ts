@@ -1,14 +1,14 @@
 import type { Cast, Den, Druh, Jks, Minuly, Obdobie, Ord, Piesen, Polozka, Rola, Tema, Typ, Zadanie } from './typy.ts';
-import { TEMY } from './typy.ts';
-import { PIESEN_OBDOBIA, pravidla } from './den.ts';
+import { NALADY, ORD, TEMY } from './typy.ts';
+import { bez, PIESEN_OBDOBIA, pravidla } from './den.ts';
 import { nadviaz, skok } from './ton.ts';
 import { DESIATKY, desiatokDna, RUZENCE, VSETKY_MODLITBY } from './ruzenec.ts';
 import { navrhnuteProsby, navrhnuteZamyslenie } from './prosby.ts';
 import { MINUTY, naMiesta, odkazCitania, popisCitania, type VyberCitania } from '#lib/biblia/citania.ts';
-import { citajOdkaz, pisOdkaz } from '#lib/biblia/odkaz.ts';
+import { citajOdkaz, odkazBiblie, pisOdkaz } from '#lib/biblia/odkaz.ts';
 
 // The proposal: every place of the programme takes the song with the most points among those the day allows. No
-// network and no AI, the same day and songs always give the same programme.
+// network and no AI, the same day and songs always give the same programme, till a person asks for another one (zamiesaj).
 
 /** Hymns of the JKS that belong to a Mass with youth songs too, by their number. A hymn from this list competes with
  *  the youth songs as an equal; any other one is proposed there only when no song fits (the picker finds them all).
@@ -21,6 +21,8 @@ export interface Kniha {
 	jks: Jks[];
 	/** programmes saved before, without the one being edited */
 	minule: Minuly[];
+	/** how many songbooks and programmes of this person a song is in */
+	moje?: Readonly<Record<number, number>>;
 }
 
 /** 0 to 1, always the same for the same text: it turns the songs over from day to day. */
@@ -29,6 +31,8 @@ const nahoda = (s: string) => {
 	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
 	return (h >>> 0) / 2 ** 32;
 };
+/** The part of the points left to chance: little, unless a person wants another proposal. */
+const los = (z: Zadanie, id: string) => (z.zamiesaj ? 26 * nahoda(`${z.den.d}:${id}:${z.zamiesaj}`) : 6 * nahoda(`${z.den.d}:${id}`));
 const dniOd = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const kratko = (d: string) => { const [, m, n] = d.split('-').map(Number); return `${n}. ${m}.`; };
 const uzJe = (p: Piesen, pouzite: Set<number>) => pouzite.has(p.id) || p.dvojniky.some((id) => pouzite.has(id));
@@ -61,10 +65,17 @@ function spolocne(kniha: Kniha, p: Piesen, z: Zadanie, pouzite: Set<number>, pre
 	let b = 0;
 	if (den.id === 'pentecost_sunday' && p.temy.includes('duch')) { b += 30; preco.push('o Duchu Svätom'); }
 	else if (p.obdobia.length) { b += 28; preco.push(PIESEN_OBDOBIA[p.obdobia.find((x) => x === den.obdobie || x === 'duch') ?? p.obdobia[0]]); }
-	const zhoda = p.temy.filter((m) => (den.temy.includes(m) || m === z.tema) && !(m === 'duch' && preco.length)).slice(0, 2);
-	zhoda.forEach((_, i) => (b += i ? 8 : 14));
+	const zCitani = z.podla === 'citania' && z.temyCitani?.length ? new Map(z.temyCitani) : null;
+	const zhoda = p.temy.filter((m) => ((zCitani ? zCitani.has(m) : den.temy.includes(m)) || m === z.tema) && !(m === 'duch' && preco.length)).slice(0, 2);
+	zhoda.forEach((_, i) => (b += (i ? 8 : 14) + (zCitani ? 10 : 0)));
+	if (z.podla === 'nalada' && z.nalada) {
+		const n = NALADY[z.nalada], kolko = p.temy.filter((m) => (n.temy as Tema[]).includes(m)).length;
+		if (kolko) { b += kolko > 1 ? 30 : 22; preco.push(`nálada ${n.t}`); }
+	}
+	const hrava = z.podla === 'hudobnik' ? (kniha.moje?.[p.id] ?? 0) : 0;
+	if (hrava) { b += Math.min(32, 12 * Math.log2(1 + hrava)); preco.push(`hrávaš ju (${hrava}×)`); }
 	if (z.tema && p.temy.includes(z.tema as Tema)) b += 14;
-	if (zhoda.length) preco.push(zhoda.map((m) => TEMY[m]).join(', '));
+	if (zhoda.length) preco.push(zhoda.map((m) => `${TEMY[m]}${zCitani?.has(m) ? ` (${zCitani.get(m)})` : ''}`).join(', '));
 	const bola = kniha.minule.filter((m) => m.d <= den.d && (m.piesne.includes(p.id) || p.dvojniky.some((id) => m.piesne.includes(id)))).map((m) => m.d).sort().pop();
 	if (bola && dniOd(bola, den.d) <= 60) { b -= 25; preco.push(`naposledy ${kratko(bola)}`); }
 	if (p.potvrdene) b += 6;
@@ -73,7 +84,7 @@ function spolocne(kniha: Kniha, p: Piesen, z: Zadanie, pouzite: Set<number>, pre
 	const zv = zvlastna(p, z);
 	if (zv) { b += zv.b; preco.push(zv.preco); }
 	if (uzJe(p, pouzite)) b -= 1000;
-	return b + 6 * nahoda(`${den.d}:${p.id}`);
+	return b + los(z, String(p.id));
 }
 
 // how lively a song may be at each place
@@ -92,7 +103,8 @@ export function bodyCast(kniha: Kniha, p: Piesen, cast: Cast, z: Zadanie, pouzit
 	if (p.temy.includes('svati') && !pr.svati) b -= 25;
 	if (cast === 'prijimanie' && p.temy.includes('eucharistia')) pridaj('Eucharistia', 'Eucharistia', 18);
 	if (cast === 'obetovanie' && p.temy.includes('obeta')) pridaj('obeta', 'obeta a dary', 10);
-	const [od, po] = z.den.obdobie === 'post' ? [1, 3] : ZIVOST[cast];
+	const o = z.podla === 'nalada' && z.nalada ? NALADY[z.nalada].zivost : 0;
+	const [od, po] = (z.den.obdobie === 'post' ? [1, 3] : ZIVOST[cast]).map((x) => Math.min(5, Math.max(1, x + o)));
 	b -= 6 * Math.max(0, od - p.zivost, p.zivost - po);
 	if (z.druh === 'jks') b -= 40;
 	return { b, preco, nie };
@@ -116,7 +128,7 @@ export function bodyJks(j: Jks, cast: Cast, z: Zadanie, pouzite: Set<number>): {
 	const { den } = z, o = den.obdobie, pr = pravidla(den), vRoku = den.d.slice(5);
 	const apostol = den.stupen === 'FEAST' && /apošt/i.test(den.nazov), mucenik = den.stupen === 'FEAST' && /mučen/i.test(den.nazov);
 	const sviatok = JKS_DEN[den.id] ?? (apostol ? 'apostol' : mucenik ? 'mucenik' : '');
-	const zaklad = 6 * nahoda(`${den.d}:j${j.n}`) - (pouzite.has(-j.n) ? 1000 : 0);
+	const zaklad = los(z, `j${j.n}`) - (pouzite.has(-j.n) ? 1000 : 0);
 	const sem = (b: number, ...preco: string[]) => ({ b: zaklad + b, preco });
 	if (j.u === 'antifona') {
 		// Christmas keeps the Advent antiphon until 2 February, Lent's starts after it
@@ -168,21 +180,40 @@ const MESIACE = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl
 const cudzi = (p: Piesen) => /latinsky|agnus|sanctus/i.test(p.title + p.poznamka);
 const inyText = (p: Piesen) => p.zhoda !== undefined && p.zhoda < 90;
 
+// "M. Milučký" and "Marián Milučký" are one person
+const autor = (p: Piesen) => bez(p.artist).split(/[ .]+/).pop() ?? '';
+const naORD = Object.keys(ORD) as Ord[];
+/** Who wrote more than one part of the Ordinary, with the parts there are. */
+export function autoriOrd(piesne: readonly Piesen[]): { k: string; meno: string; casti: Ord[] }[] {
+	const l = new Map<string, { k: string; meno: string; casti: Set<Ord> }>();
+	for (const p of piesne) {
+		const k = autor(p);
+		if (!p.ord || p.sukromna || !k) continue;
+		const a = l.get(k) ?? { k, meno: '', casti: new Set() };
+		if (p.artist.length > a.meno.length) a.meno = p.artist;
+		l.set(k, { ...a, casti: a.casti.add(p.ord) });
+	}
+	return [...l.values()].filter((a) => a.casti.size > 1).map((a) => ({ ...a, casti: naORD.filter((o) => a.casti.has(o)) })).sort((a, b) => b.casti.length - a.casti.length || a.meno.localeCompare(b.meno, 'sk'));
+}
+const odAutora = (p: Piesen, z: Zadanie) => z.ordinar === `a:${autor(p)}`;
+
 /** The Ordinary stays the same for a month, so people learn it: the setting a saved Mass of the month has, else the one
- *  that comes first this month. */
+ *  that comes first this month; unless a person wants another kind (`ordinar`). */
 export function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie, pouzite: Set<number>): Kandidat[] {
 	const mesiac = z.den.d.slice(0, 7), o = z.den.obdobie;
 	const vMesiaci = kniha.minule.filter((m) => m.d.startsWith(mesiac)).sort((a, b) => a.d.localeCompare(b.d));
 	const l = kniha.piesne.filter((p) => p.ord === ord && !p.sukromna && !uzJe(p, pouzite) && (!p.obdobia.length || p.obdobia.includes(o)) && !(o === 'post' && p.aleluja)).map((p) => {
 		const preco: string[] = [], bola = vMesiaci.filter((m) => m.piesne.includes(p.id)).pop()?.d;
 		let b = 20 * nahoda(`${mesiac}:${p.id}`) - (p.naKontrolu ? 4 : 0);
-		if (bola) { b += 60; preco.push(`rovnaká ako ${kratko(bola)}`); }
+		if (odAutora(p, z)) { b += 200; preco.push(p.artist); }
+		else if (z.ordinar === 'zive' || z.ordinar === 'pokojne') { b += 40 * (z.ordinar === 'zive' ? p.zivost - 3 : 3 - p.zivost); preco.push(p.zivost > 3 ? 'živá' : p.zivost < 3 ? 'pokojná' : 'stredné tempo'); }
+		if (bola) { b += z.ordinar ? 5 : 60; preco.push(`rovnaká ako ${kratko(bola)}`); }
 		if (inyText(p)) { b -= cudzi(p) ? 15 : 100; preco.push(cudzi(p) ? 'latinský text' : `text sa líši od misála (zhoda ${p.zhoda} %)`); }
 		else if (p.zhoda !== undefined) preco.push('text podľa misála');
 		return zPiesne(p, b, preco);
 	});
 	zoradene(l);
-	if (l[0] && !l[0].preco[0]?.startsWith('rovnaká ako')) l[0].preco.unshift(`celý ${MESIACE[Number(mesiac.slice(5)) - 1]} rovnaká`);
+	if (l[0] && !z.ordinar && !l[0].preco[0]?.startsWith('rovnaká ako')) l[0].preco.unshift(`celý ${MESIACE[Number(mesiac.slice(5)) - 1]} rovnaká`);
 	return l;
 }
 
@@ -222,7 +253,7 @@ export function naPolozku(m: { miesto: string; nazov: string }, k: Kandidat | un
 	};
 }
 
-/** A place of the programme: a song of some kind, or something fixed. Places with a higher `prio` come only when there is time. */
+/** A place of the programme: a song of some kind, or something fixed (with `ord` it can be sung too). Places with a higher `prio` come only when there is time. */
 export interface Miesto {
 	miesto: string;
 	nazov: string;
@@ -238,9 +269,9 @@ type Pevne = NonNullable<Miesto['pevne']>;
 const modlitba = (id: string): Pevne => ({ druh: 'modlitba', modlitba: id, t: VSETKY_MODLITBY[id].t, min: VSETKY_MODLITBY[id].min, ...(DESIATKY[id] ? { a: `${RUZENCE[DESIATKY[id].ruzenec].t}, ${DESIATKY[id].n}. desiatok` } : {}) });
 /** A reading of the day: its words as they are read, else the same place in the Bible, else only where it is. */
 function citanie(z: Zadanie, co: VyberCitania['co'], c: VyberCitania | undefined, ref = '', inak = ''): Pevne {
-	if (c) return { druh: 'slovo', odkaz: odkazCitania(z.den.d, c.i, z.typ === 'omsa'), ...popisCitania(c), min: MINUTY[co] };
+	if (c) return { druh: 'slovo', odkaz: odkazCitania((z.citaniaZ ?? z.den).d, c.i, z.typ === 'omsa'), ...popisCitania(c), min: MINUTY[co] };
 	const o = z.biblia ? citajOdkaz(ref) : null;
-	return o ? { druh: 'slovo', odkaz: `b:${pisOdkaz(o)}`, t: ref, a: inak, min: MINUTY[co] } : { druh: 'text', t: ref || 'Podľa lekcionára', a: inak, min: MINUTY[co] };
+	return o ? { druh: 'slovo', odkaz: odkazBiblie(pisOdkaz(o), z.typ === 'omsa'), t: ref, a: inak, min: MINUTY[co] } : { druh: 'text', t: ref || 'Podľa lekcionára', a: inak, min: MINUTY[co] };
 }
 
 /** The places of the Mass of that day, in order. */
@@ -248,8 +279,8 @@ export function miestaOmse(z: Zadanie): Miesto[] {
 	const { den, texty } = z, pr = pravidla(den), l: Miesto[] = [];
 	const text = (miesto: string, nazov: string, t: string, a = '') => l.push({ miesto, nazov, pevne: { druh: 'text', t, a, min: 1 } });
 	// with the texts a Mass has the whole of what is read and answered, without them the songs alone
-	const m = (miesto: string, nazov: string, id: string) => { if (texty) l.push({ miesto, nazov, pevne: modlitba(id) }); };
-	const c = texty && z.citania?.length ? naMiesta(z.citania) : {}, ref = den.citania;
+	const m = (miesto: string, nazov: string, id: string, ord?: Ord) => { if (texty) l.push({ miesto, nazov, pevne: modlitba(id), ...(ord ? { ord } : {}) }); };
+	const c = texty && z.citania?.length ? naMiesta(z.citania) : {}, denCitani = z.citaniaZ ?? den, ref = denCitani.citania;
 	const slovo = (miesto: 'citanie1' | 'zalm' | 'citanie2' | 'sekvencia' | 'evanjelium', nazov: string, r?: string, a = '') => l.push({ miesto, nazov, pevne: citanie(z, c[miesto]?.co ?? (miesto === 'evanjelium' || miesto === 'zalm' ? miesto : 'citanie'), c[miesto], r, a) });
 	l.push({ miesto: 'vstup', nazov: 'Vstup', cast: 'vstup' });
 	m('uvod', 'Úvod', pr.kyrie ? 'uvod_omse' : 'pozdrav_omse');
@@ -264,16 +295,16 @@ export function miestaOmse(z: Zadanie): Miesto[] {
 	else if (pr.sekvencia) text('sekvencia', 'Sekvencia', pr.sekvencia === 'povinna' ? 'Dnes je povinná' : 'Dnes je ľubovoľná', 'pred aklamáciou, z lekcionára');
 	if (pr.aleluja) l.push({ miesto: 'aleluja', nazov: 'Aleluja', ord: 'aleluja' });
 	else text('aleluja', 'Pred evanjeliom', 'Verš bez Aleluja', 'v pôste sa Aleluja nespieva');
-	if (texty) slovo('evanjelium', 'Evanjelium', ref?.e, den.evanjelium);
-	if (pr.kredo && texty) m('kredo', 'Krédo', 'kredo');
-	else if (pr.kredo) text('kredo', 'Krédo', 'Verím v Boha', 'modlia sa všetci');
+	if (texty) slovo('evanjelium', 'Evanjelium', ref?.e, denCitani.evanjelium);
+	if (pr.kredo && texty) m('kredo', 'Krédo', 'kredo', 'kredo');
+	else if (pr.kredo) l.push({ miesto: 'kredo', nazov: 'Krédo', ord: 'kredo', pevne: { druh: 'text', t: 'Verím v Boha', a: 'modlia sa všetci', min: 1 } });
 	if (texty) l.push({ miesto: 'prosby', nazov: 'Prosby', pevne: { druh: 'vlastny', t: 'Prosby veriacich', text: navrhnuteProsby('omsa', den), min: 3 } });
 	l.push({ miesto: 'obetovanie', nazov: 'Obetovanie', cast: 'obetovanie' });
 	m('dary', 'Nad darmi', 'dary');
 	m('prefacia', 'Prefácia', 'prefacia');
 	l.push({ miesto: 'svaty', nazov: 'Svätý', ord: 'svaty' });
 	m('tajomstvo', 'Tajomstvo viery', 'tajomstvo');
-	m('otcenas', 'Otče náš', 'otcenas_omsa');
+	m('otcenas', 'Otče náš', 'otcenas_omsa', 'otcenas');
 	l.push({ miesto: 'baranok', nazov: 'Baránok', ord: 'baranok' });
 	m('hoden', 'Pred prijímaním', 'hoden');
 	l.push(
@@ -350,14 +381,25 @@ export interface Zmeny {
 	pridane?: readonly { po: string; x: Polozka }[];
 	/** the song each other place showed when they made the change: it stays there as long as it may */
 	navrhnute?: ReadonlyMap<string, number>;
+	/** the places in the order they were put in, empty for the usual one */
+	poradie?: readonly string[];
+}
+
+/** The places in the order a person gave them; one that order does not know stands after the one it usually follows. */
+export function zorad(l: Miesto[], poradie: readonly string[]): Miesto[] {
+	if (!poradie.length) return l;
+	const out = poradie.flatMap((m) => l.find((x) => x.miesto === m) ?? []);
+	for (const [i, x] of l.entries()) if (!out.includes(x)) out.splice(i ? out.indexOf(l[i - 1]) + 1 : 0, 0, x);
+	return out;
 }
 
 /** Puts a programme together: every place takes its best song, around what a person changed. */
-export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane = new Set(), pridane = [], navrhnute = new Map() }: Zmeny = {}): Polozka[] {
+export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane = new Set(), pridane = [], navrhnute = new Map(), poradie = [] }: Zmeny = {}): Polozka[] {
+	const kde = zorad(miesta(z), poradie);
 	const out: Polozka[] = [], pouzite = new Set<number>([...rucne.values(), ...pridane.map((p) => p.x)].flatMap((r) => (r.id ? [r.id] : [])));
 	// a place nobody touched keeps its song, also while it is left out, so no other place may take it
 	const drzi = new Map<string, number>();
-	for (const { miesto } of miesta(z)) {
+	for (const { miesto } of kde) {
 		const id = navrhnute.get(miesto);
 		if (id && !rucne.has(miesto) && !pouzite.has(id)) { drzi.set(miesto, id); pouzite.add(id); }
 	}
@@ -376,15 +418,17 @@ export function zostav(kniha: Kniha, z: Zadanie, { rucne = new Map(), vynechane 
 		for (const p of pridane) if (p.po === x.miesto) zarad(p.x);
 	};
 	for (const p of pridane) if (!p.po) zarad(p.x);
-	for (const m of miesta(z)) {
+	for (const m of kde) {
 		if (vynechane.has(m.miesto)) continue;
+		// what is prayed is sung when the author a person wants has it
+		let spievana: Kandidat | undefined;
+		const id = drzi.get(m.miesto), ine = new Set([...pouzite].filter((x) => x !== id));
 		const r = rucne.get(m.miesto);
 		if (r) zarad({ ...r, nazov: m.nazov });
-		else if (m.pevne) zarad({ preco: [], ...m.pevne, miesto: m.miesto, nazov: m.nazov });
+		else if (m.pevne && !(spievana = m.ord && z.ordinar?.startsWith('a:') ? kandidatiOrd(kniha, m.ord, z, ine).find((k) => odAutora(k.p!, z)) : undefined)) zarad({ preco: [], ...m.pevne, miesto: m.miesto, nazov: m.nazov });
 		else {
-			const id = drzi.get(m.miesto);
 			if (id) pouzite.delete(id);
-			const l = kandidati(kniha, m, z, pouzite, pred);
+			const l = spievana ? [spievana] : kandidati(kniha, m, z, pouzite, pred);
 			const k: Kandidat | undefined = l.find((x) => x.id === id && !(x.p && uzJe(x.p, pouzite))) ?? l[0];
 			if (k) pouzite.add(k.id);
 			zarad(naPolozku(m, k, m.cast ? PRAZDNE[m.cast] : m.nazov));

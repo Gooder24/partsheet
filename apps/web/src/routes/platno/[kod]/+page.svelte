@@ -12,6 +12,7 @@
 	import { page } from '$app/state';
 	import PlatnoMenu from '#lib/components/PlatnoMenu.svelte';
 	import Snimka from '#lib/components/Snimka.svelte';
+	import Zdroj from '#lib/components/Zdroj.svelte';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import { budemPremietat, chcem, chcemOd, connect, premietam, sirkaTextu, toto } from '#lib/premietanie.svelte.ts';
 	import { isLayout, stepAt, upcoming, wordSize, type Layout } from '#lib/premietanie.ts';
@@ -262,6 +263,7 @@
 				<div class="slova" style="font-size:{size}px" transition:fade={{ duration: 160 }}>
 					{#if step}<Snimka {step} />{/if}
 				</div>
+				<Zdroj zdroj={step?.zdroj} />
 			{/key}
 			{#if !stav.queue.length}<p class="pripravene">Plátno „{stav.name}“ je pripravené. {stav.miesto ? 'Vyber, čo sa má premietať.' : 'V ovládači mu načítaj program.'}</p>{/if}
 		{/if}

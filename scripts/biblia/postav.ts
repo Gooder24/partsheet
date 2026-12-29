@@ -1,19 +1,20 @@
 // Puts the chapters downloaded by stiahni.ts together as the file the app reads, with an index of words.
-// Usage: node scripts/biblia/postav.ts <folder> <biblia.sqlite>
+// Usage: node scripts/biblia/postav.ts <folder> <biblia.sqlite> [name of the translation]
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { KNIHY } from '../../apps/web/src/lib/biblia/knihy.ts';
 import { SCHEMA } from '../../apps/web/src/lib/biblia/schema.ts';
 
-const [z, von] = process.argv.slice(2);
-if (!z || !von) throw new Error('Usage: node scripts/biblia/postav.ts <folder> <biblia.sqlite>');
+const [z, von, meno = 'Slovenský katolícky preklad'] = process.argv.slice(2);
+if (!z || !von) throw new Error('Usage: node scripts/biblia/postav.ts <folder> <biblia.sqlite> [name of the translation]');
 const ENTITY: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', ndash: '–', mdash: '—', hellip: '…', shy: '' };
 const cisty = (h: string) => h.replace(/<[^>]+>/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&([a-z]+);/g, (m, n) => ENTITY[n] ?? m).replace(/\s+/g, ' ').trim();
 
 fs.rmSync(von, { force: true });
 const db = new DatabaseSync(von);
 db.exec(SCHEMA);
+db.prepare('INSERT INTO preklad (meno) VALUES (?)').run(meno);
 db.exec('BEGIN');
 const vloz = db.prepare('INSERT INTO vers (kniha, kap, vers, pism, odsek, nadpis, text) VALUES (?, ?, ?, ?, ?, ?, ?)');
 let spolu = 0;

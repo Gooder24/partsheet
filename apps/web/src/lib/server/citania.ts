@@ -4,6 +4,7 @@ import { parse, type HTMLElement } from 'node-html-parser';
 import { dbFile } from './db.ts';
 import { den } from './kalendar.ts';
 import { sekciaDna, type Citanie, type Sekcia, type VyberCitania } from '#lib/biblia/citania.ts';
+import { temyTextu } from '#lib/program/odhad.ts';
 import type { Odsek, Riadok } from '#lib/program/telo.ts';
 
 // The readings of a day come from the page of the bishops' calendar, once: they stay in data/citania/<day>.json, next to
@@ -107,6 +108,6 @@ export const jedno = (l: readonly Sekcia[], i: number): Citanie | undefined => l
 export function naVyber(kluc: string, sekcie: readonly Sekcia[]): VyberCitania[] {
 	const d = den(kluc), svoja = d ? sekciaDna(sekcie, d) : 0;
 	let i = 0;
-	const l = sekcie.map((s) => s.l.map((c): VyberCitania => ({ i: i++, co: c.co, odkaz: c.odkaz, veta: c.veta, sekcia: s.meno, zaciatok: c.refren ?? c.odseky[0].r[0].t.slice(0, 90), ...(c.alebo ? { alebo: true as const } : {}) })));
+	const l = sekcie.map((s) => s.l.map((c): VyberCitania => ({ i: i++, co: c.co, odkaz: c.odkaz, veta: c.veta, sekcia: s.meno, zaciatok: c.refren ?? c.odseky[0].r[0].t.slice(0, 90), temy: temyTextu([c.veta, c.refren ?? '', ...c.odseky.flatMap((o) => o.r.map((r) => r.t))].join(' ')), ...(c.alebo ? { alebo: true as const } : {}) })));
 	return [...(l[svoja] ?? []), ...l.filter((_, k) => k !== svoja).flat()];
 }

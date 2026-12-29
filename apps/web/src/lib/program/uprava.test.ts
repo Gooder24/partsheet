@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { den } from '#lib/server/kalendar.ts';
-import type { VyberCitania } from '#lib/biblia/citania.ts';
+import { odSady, sady, type VyberCitania } from '#lib/biblia/citania.ts';
 import type { Jks, Piesen, Zadanie } from './typy.ts';
-import type { Kniha } from './navrh.ts';
-import { BEZ_ZMENY, bezCitani, daj, dajObsah, dalsia, kdeJe, najdiPiesen, otvor, podrz, pridaj, riadky, type Uprava } from './uprava.ts';
+import { citajCas, denSlavenia, kedyJe, textyNa } from './den.ts';
+import { autoriOrd, type Kniha } from './navrh.ts';
+import { BEZ_ZMENY, bezCitani, daj, dajObsah, dalsia, kdeJe, najdiPiesen, nanovo, otvor, podrz, presun, pridaj, riadky, temyCitani, type Uprava } from './uprava.ts';
 import jks from './jks.json' with { type: 'json' };
 
 const piesen = (id: number, x: Partial<Piesen> = {}): Piesen => ({
@@ -199,7 +200,7 @@ describe('what is read and answered', () => {
 	});
 	it('without the readings the same places come from the Bible, without the Bible only where they are', () => {
 		const e = (z: Zadanie) => miesto(riadky(kniha, z, BEZ_ZMENY), 'evanjelium');
-		expect(e({ ...cela, citania: undefined })).toMatchObject({ druh: 'slovo', odkaz: expect.stringMatching(/^b:(Mt|Lk) 1, /) });
+		expect(e({ ...cela, citania: undefined })).toMatchObject({ druh: 'slovo', odkaz: expect.stringMatching(/^m:(Mt|Lk) 1, /) });
 		expect(e({ ...cela, citania: undefined, biblia: false }).druh).toBe('text');
 	});
 	it('adoration has the psalm, the Gospel, a reflection and a decade', () => {
@@ -220,5 +221,97 @@ describe('what is read and answered', () => {
 		expect([...inde.rucne.keys()]).not.toContain('evanjelium');
 		expect([...inde.rucne.keys()]).toContain('prosby');
 		expect(inde.pridane.map((p) => p.miesto)).toEqual(['pridane1']);
+	});
+	it('has the readings of another Mass, and says which reading a song goes with', () => {
+		const ine = [c(0, 'citanie', 'Iz 9, 1', { sekcia: 'V noci' }), c(1, 'evanjelium', 'Lk 2, 1', { sekcia: 'V noci', temy: ['narodenie'] }), c(2, 'citanie', 'Iz 52, 7', { sekcia: 'Cez deň', temy: ['pokoj'] }), c(3, 'evanjelium', 'Jn 1, 1', { sekcia: 'Cez deň', temy: ['laska'] })];
+		expect(sady(ine)).toEqual([{ i: 0, meno: 'V noci' }, { i: 2, meno: 'Cez deň' }]);
+		const z: Zadanie = { ...cela, citania: odSady(ine, 2), citaniaZ: den('2026-12-25')! }, l = riadky(kniha, z, BEZ_ZMENY);
+		expect(['citanie1', 'evanjelium'].map((m) => miesto(l, m).odkaz)).toEqual(['c:2026-12-25:2', 'c:2026-12-25:3']);
+		expect(temyCitani(z, BEZ_ZMENY)).toEqual([['laska', 'evanjelium'], ['pokoj', 'prvé čítanie']]);
+		// a Gospel picked from the Bible is about something nobody knows
+		expect(temyCitani(z, dajObsah(BEZ_ZMENY, 'evanjelium', { odkaz: 'm:Jn 3, 16' }))).toEqual([['pokoj', 'prvé čítanie']]);
+		const podla: Zadanie = { ...z, podla: 'citania' };
+		expect(miesto(riadky(kniha, { ...podla, temyCitani: temyCitani(podla, BEZ_ZMENY) }, BEZ_ZMENY), 'vstup').preco.join()).toContain('(evanjelium)');
+	});
+	it('keeps where the words are from, also when it says nothing', () => {
+		const u = dajObsah(dajObsah(BEZ_ZMENY, 'zalm', { odkaz: 'c:2026-12-20:1', t: 'Ž 23', a: '', zdroj: '' }), 'evanjelium', { odkaz: 'm@ekum:Jn 3, 16', t: 'Jn 3, 16', a: 'Ján', zdroj: 'Ján, 3. kapitola' });
+		const l = riadky(kniha, cela, u), znova = riadky(kniha, cela, otvor(kniha, cela, l));
+		for (const x of [l, znova]) expect([miesto(x, 'zalm').zdroj, miesto(x, 'evanjelium').zdroj, miesto(x, 'citanie1').zdroj]).toEqual(['', 'Ján, 3. kapitola', undefined]);
+	});
+});
+
+describe('the order and another proposal', () => {
+	const poradie = (l: ReturnType<typeof riadky>) => l.map((x) => x.miesto);
+	it('moves a line and an added one, and opens again in the same order', () => {
+		let u = pridaj(kniha, BEZ_ZMENY, { miesto: 'pridane1', po: 'zalm', modlitba: 'otcenas' }), l = riadky(kniha, omsa, u);
+		const pred = poradie(l);
+		u = presun(u, l, 'zaver', 0);
+		l = riadky(kniha, omsa, u);
+		expect(poradie(l)).toEqual(['zaver', ...pred.filter((m) => m !== 'zaver')]);
+		u = presun(u, l, 'pridane1', 1);
+		l = riadky(kniha, omsa, u);
+		expect(poradie(l)).toEqual(['zaver', 'pridane1', ...pred.filter((m) => m !== 'zaver' && m !== 'pridane1')]);
+		expect(poradie(riadky(kniha, omsa, otvor(kniha, omsa, l)))).toEqual(poradie(l));
+		u = presun(u, l, 'pridane1', 0);
+		expect(poradie(riadky(kniha, omsa, u)).slice(0, 2)).toEqual(['pridane1', 'zaver']);
+		// past the ends nothing moves
+		expect(presun(u, l, 'zaver', -1)).toBe(u);
+		expect(presun(u, l, 'nic', 1)).toBe(u);
+	});
+	it('keeps a place the order does not know, and one left out', () => {
+		const l = riadky(kniha, omsa, BEZ_ZMENY), u = { ...presun(BEZ_ZMENY, l, 'zaver', 0), vynechane: new Set(['aleluja']) };
+		expect(poradie(riadky(kniha, omsa, u))).not.toContain('aleluja');
+		const viac = poradie(riadky(kniha, { ...omsa, texty: true }, u));
+		expect(viac[0]).toBe('zaver');
+		expect(new Set(viac).size).toBe(viac.length);
+		expect(viac.indexOf('prosby')).toBeLessThan(viac.indexOf('obetovanie'));
+	});
+	it('proposes the saved songs again, not the ones picked now', () => {
+		const pred = riadky(kniha, omsa, BEZ_ZMENY), u = daj(kniha, otvor(kniha, omsa, pred), 'zaver', 7), v = nanovo(podrz(u, riadky(kniha, omsa, u)), () => true);
+		expect([...v.rucne.keys()]).toEqual(['zaver']);
+		const inak = Array.from({ length: 6 }, (_, i) => riadky(kniha, { ...omsa, zamiesaj: i + 1 }, v));
+		expect(inak.every((l) => miesto(l, 'zaver').id === 7)).toBe(true);
+		expect(new Set(inak.map((l) => l.map((x) => x.id).join())).size).toBeGreaterThan(1);
+		// the same shuffle is the same programme
+		expect(riadky(kniha, { ...omsa, zamiesaj: 3 }, v)).toEqual(inak[2]);
+	});
+	it('picks by the mood and by what the musician plays', () => {
+		const k: Kniha = { ...kniha, piesne: [...kniha.piesne, piesen(90, { title: 'Tichá', temy: ['pokoj'], zivost: 2 })], moje: { 11: 9 } };
+		const v = (z: Partial<Zadanie>) => riadky(k, { ...omsa, ...z }, BEZ_ZMENY).flatMap((x) => (x.preco.length ? [x.preco.join()] : [])).join('|');
+		expect(v({ podla: 'nalada', nalada: 'pokojna' })).toContain('nálada pokojná');
+		expect(v({ podla: 'hudobnik' })).toContain('hrávaš ju (9×)');
+		expect(v({})).not.toMatch(/nálada|hrávaš/);
+	});
+	it('takes the liturgical songs of one author, livelier or calmer ones', () => {
+		const o = (id: number, ord: Piesen['ord'], artist: string, zivost: number) => piesen(id, { ord, artist, zivost, casti: [], chvaly: [] });
+		const k: Kniha = { ...kniha, piesne: [o(201, 'svaty', 'M. Milučký', 2), o(202, 'svaty', 'Ján Krška', 5), o(203, 'baranok', 'Ján Krška', 4), o(204, 'baranok', 'Iný', 1), o(205, 'otcenas', 'Marián Milučký', 3)] };
+		expect(autoriOrd(k.piesne)).toEqual([{ k: 'krska', meno: 'Ján Krška', casti: expect.arrayContaining(['svaty', 'baranok']) }, { k: 'milucky', meno: 'Marián Milučký', casti: expect.arrayContaining(['svaty', 'otcenas']) }]);
+		const id = (z: Partial<Zadanie>, m: string) => miesto(riadky(k, { ...cela, ...z }, BEZ_ZMENY), m).id, cela: Zadanie = { ...omsa, texty: true };
+		expect(['svaty', 'baranok', 'otcenas'].map((m) => id({ ordinar: 'a:krska' }, m))).toEqual([202, 203, undefined]);
+		expect(['svaty', 'otcenas'].map((m) => id({ ordinar: 'a:milucky' }, m))).toEqual([201, 205]);
+		// and it stays sung when something else changes
+		const z: Zadanie = { ...cela, ordinar: 'a:milucky' }, l = riadky(k, z, BEZ_ZMENY);
+		expect(miesto(riadky(k, z, podrz(presun(BEZ_ZMENY, l, 'zaver', 0), l)), 'otcenas').id).toBe(205);
+		expect([id({ ordinar: 'zive' }, 'svaty'), id({ ordinar: 'pokojne' }, 'svaty')]).toEqual([202, 201]);
+	});
+});
+
+describe('the hour', () => {
+	const dni = ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'].map((d) => den(d)!);
+	it('on Saturday evening and on the eve of a holy day has the texts of the next one', () => {
+		const t = (d: string, cas: string) => { const x = textyNa(dni, d, cas)!; return [x.den.d, x.predvecer]; };
+		expect(t('2027-01-02', '15:59')).toEqual(['2027-01-02', false]);
+		expect(t('2027-01-02', '18:00')).toEqual(['2027-01-03', true]);
+		expect(t('2027-01-05', '18:00')).toEqual(['2027-01-06', true]);
+		expect(t('2027-01-04', '18:00')).toEqual(['2027-01-04', false]);
+		expect(t('2027-01-03', '18:00')).toEqual(['2027-01-03', false]);
+		expect(t('2027-01-02', '')).toEqual(['2027-01-02', false]);
+		// Christmas Day on a Saturday is Christmas till the night, a feast before a Sunday of Advent is not
+		const t2 = (d: string, z: string) => textyNa([den(d)!, den(z)!], d, '18:00')!.den.d;
+		expect(t2('2027-12-25', '2027-12-26')).toBe('2027-12-25');
+		expect(t2('2029-12-08', '2029-12-09')).toBe('2029-12-09');
+		expect(['18', '18:30', '8.30', '830', '1830', '', '25', '18:3', 'večer'].map(citajCas)).toEqual(['18:00', '18:30', '08:30', '08:30', '18:30', '', null, null, null]);
+		expect(kedyJe('2027-01-02', '08:30')).toBe('sobota 2. 1. 2027 o 8:30');
+		expect(denSlavenia({ den: '2027-01-03', predvecer: true })).toBe('2027-01-02');
 	});
 });

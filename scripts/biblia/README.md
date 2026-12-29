@@ -13,3 +13,10 @@ bibles and mobile devices“. Na texty čítaní dňa z lc.kbs.sk (`scripts/kale
    Vypíše, čo mu nesedí. Čísla veršov, ktoré tento preklad vynecháva (napr. Mt 17, 21), medzi tým byť majú; inej
    chýbajúcej kapitole alebo veršu treba veriť, tak sa našli abecedné verše Nárekov.
 3. Súbor patrí do `data/` na serveri; appka ho otvára len na čítanie.
+
+## Iný preklad
+
+Ďalší preklad je ďalší taký súbor vedľa prvého, `biblia-<značka>.sqlite` (malé písmená a číslice, napr. `biblia-ekum.sqlite`), s
+tabuľkami zo `apps/web/src/lib/biblia/schema.ts` a s menom v tabuľke `preklad`. Po reštarte ho appka sama ponúkne pri
+hľadaní v Biblii. Programy si pamätajú, z ktorého prekladu text je; keď sa hlavný súbor vymení, staré programy majú slová z
+nového. Pred pridaním treba mať na preklad právo.

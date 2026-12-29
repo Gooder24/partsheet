@@ -7,6 +7,13 @@ import { KNIHY, type Kniha } from './knihy.ts';
 export interface Usek { k1: number; v1: number; k2: number; v2: number }
 export interface Odkaz { kniha: Kniha; useky: Usek[] }
 export const KONIEC = 999;
+/** A place in the Bible as a programme keeps it: "b:Jn 1, 1-18" the words alone, "m:…" as a reading of a Mass, with what
+ *  the people answer; "b@ekum:…" from another translation (server/biblia.ts). */
+export const odkazBiblie = (miesto: string, omsa = false, preklad = '') => `${omsa ? 'm' : 'b'}${preklad ? `@${preklad}` : ''}:${miesto}`;
+export function zBiblie(odkaz: string): { omsa: boolean; preklad: string; miesto: string } | null {
+	const m = /^([bm])(?:@([a-z0-9]{1,12}))?:(.+)$/.exec(odkaz);
+	return m && { omsa: m[1] === 'm', preklad: m[2] ?? '', miesto: m[3] };
+}
 const JEDNA_KAPITOLA = new Set(['Abd', 'Flm', '2 Jn', '3 Jn', 'Júd']);
 
 const bez = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

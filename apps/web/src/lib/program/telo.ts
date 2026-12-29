@@ -61,8 +61,9 @@ const krok = (label: string, r: Slajd, note = ''): Omit<Step, 'part' | 'of'> => 
 };
 const ocisluj = (l: Omit<Step, 'part' | 'of'>[]): Step[] => l.map((s, i) => ({ ...s, part: i + 1, of: l.length }));
 
-/** The slides of a text: a paragraph starts a new one, an answer of the people stays with what it answers. */
-export function kroky(label: string, telo: Telo): Step[] {
+/** The slides of a text: a paragraph starts a new one, an answer of the people stays with what it answers. `zdroj` stands
+ *  on each of them but the first, which says it itself. */
+export function kroky(label: string, telo: Telo, zdroj = ''): Step[] {
 	const slajdy: Slajd[] = [];
 	for (const o of telo.odseky) {
 		if (o.proza) {
@@ -89,6 +90,6 @@ export function kroky(label: string, telo: Telo): Step[] {
 		}
 	}
 	const uvod = (telo.uvod ?? []).flatMap((t) => zalom(t)).map((l) => ({ l }));
-	return ocisluj([...(uvod.length ? [uvod] : []), ...slajdy].map((s) => krok(label, s)));
+	return ocisluj([...(uvod.length ? [krok(label, uvod)] : []), ...slajdy.map((s) => ({ ...krok(label, s), ...(zdroj ? { zdroj } : {}) }))]);
 }
 export { krok, ocisluj };

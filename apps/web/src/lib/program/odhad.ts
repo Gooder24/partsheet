@@ -24,6 +24,12 @@ export function zhodaSMisalom(ord: Ord | null, text: string): number | undefined
 	return Math.round((100 * [...m].filter((p) => x.has(p)).length) / m.size);
 }
 
+/** What a longer text (a reading) is about, the themes its words name most. */
+export function temyTextu(text: string): Tema[] {
+	const t = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ');
+	return TEMY_SLOVA.map(([k, re]) => [k, (t.match(new RegExp(re, 'g'))?.length ?? 0) * (BEZNE[k] ?? 1)] as const).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+}
+
 /** Whether the words have "aleluja", in any spelling. */
 export const maAleluja = (text: string) => /al+el+u[ij]/.test(pismena(text));
 

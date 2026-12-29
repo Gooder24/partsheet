@@ -1,4 +1,4 @@
-import type { Den } from '#lib/program/typy.ts';
+import type { Den, Tema } from '#lib/program/typy.ts';
 import type { Odsek, Telo } from '#lib/program/telo.ts';
 
 // The readings of a day as the bishops' calendar (lc.kbs.sk) has them, word for word as they are read at Mass.
@@ -18,7 +18,7 @@ export interface Citanie {
 }
 export interface Sekcia { meno: string; l: Citanie[] }
 /** What the editor needs of a reading: its number among all readings of the day, without the text. */
-export interface VyberCitania extends Pick<Citanie, 'co' | 'odkaz' | 'veta' | 'alebo'> { i: number; sekcia: string; zaciatok: string }
+export interface VyberCitania extends Pick<Citanie, 'co' | 'odkaz' | 'veta' | 'alebo'> { i: number; sekcia: string; zaciatok: string; temy?: Tema[] }
 
 const rovnaky = (a: string, b: string) => a.replace(/[\s–-]+/g, '') === b.replace(/[\s–-]+/g, '');
 /** The Mass of the day among those the page has: the one with the Gospel of the calendar, else by the time of the day. */
@@ -32,6 +32,14 @@ export function sekciaDna(sekcie: readonly Sekcia[], den: Pick<Den, 'vecer' | 'c
 export function naMiesta(l: readonly VyberCitania[]): { citanie1?: VyberCitania; zalm?: VyberCitania; citanie2?: VyberCitania; sekvencia?: VyberCitania; evanjelium?: VyberCitania } {
 	const h = l.filter((c) => !c.alebo && c.sekcia === l[0].sekcia), citania = h.filter((c) => c.co === 'citanie');
 	return { citanie1: citania[0], zalm: h.find((c) => c.co === 'zalm'), citanie2: citania[1], sekvencia: h.find((c) => c.co === 'sekvencia'), evanjelium: h.filter((c) => c.co === 'evanjelium').at(-1) };
+}
+
+/** The Masses these readings are of, each by its first reading. */
+export const sady = (l: readonly VyberCitania[]) => l.filter((c, i) => l.findIndex((x) => x.sekcia === c.sekcia) === i).map((c) => ({ i: c.i, meno: c.sekcia }));
+/** The readings with those of the Mass that starts at the reading `i` first. */
+export function odSady(l: readonly VyberCitania[], i: number): VyberCitania[] {
+	const s = l.find((c) => c.i === i)?.sekcia ?? l[0]?.sekcia;
+	return [...l.filter((c) => c.sekcia === s), ...l.filter((c) => c.sekcia !== s)];
 }
 
 /** What a row of the programme says of a reading: the place in the Bible, and the refrain or what it is about. */

@@ -9,6 +9,27 @@ export const denTyzdna = (d: string) => DNI[vTyzdni(d)];
 /** "20. 12. 2026" */
 export const datum = (d: string) => { const [r, m, n] = d.split('-').map(Number); return `${n}. ${m}. ${r}`; };
 export const plusDni = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** When a programme is: a Mass on the eve of a Sunday has the texts of the next day (`den`), but it is the evening before. */
+export const denSlavenia = (x: { den: string; predvecer?: boolean }) => (x.predvecer ? plusDni(x.den.slice(0, 10), -1) : x.den.slice(0, 10));
+/** "sobota 2. 1. 2027 o 18:00" */
+export const kedyJe = (d: string, cas = '') => `${denTyzdna(d)} ${datum(d)}${cas ? ` o ${cas.replace(/^0/, '')}` : ''}`;
+/** The hour someone typed: "18", "18:30", "8.30" or "830"; null while it is not one. */
+export function citajCas(s: string): string | null {
+	const t = s.trim(), m = /^(\d{1,2})(?: ?[:.,h]? ?(\d\d))?$/.exec(t), h = Number(m?.[1]), min = Number(m?.[2] ?? 0);
+	return !t ? '' : m && h < 24 && min < 60 ? `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}` : null;
+}
+/** From this hour on a Mass on Saturday or on the eve of a holy day has the texts of the next day. */
+const VECER = '16:00';
+/** Whose texts a Mass of that date has at that time: its own, those of its evening, or on an eve those of the next day (`predvecer`). */
+export function textyNa(dni: readonly Den[], d: string, cas: string): { den: Den; predvecer: boolean } | null {
+	const den = dni.find((x) => x.d === d && !x.vecer), vecer = dni.find((x) => x.d === d && x.vecer), zajtra = dni.find((x) => x.d === plusDni(d, 1) && !x.vecer);
+	if (!den) return vecer ? { den: vecer, predvecer: false } : null;
+	if (cas < VECER) return { den, predvecer: false };
+	if (vecer) return { den: vecer, predvecer: false };
+	// a great feast on Saturday (Christmas) stays till the night, unless a Sunday of Advent, Lent or Easter comes
+	const nedela = vTyzdni(d) === 6 && !(den.stupen === 'SOLEMNITY' && !['advent', 'post', 'velka_noc'].includes(zajtra?.obdobie ?? ''));
+	return zajtra && (nedela || (zajtra.prikazany && den.stupen !== 'SUNDAY')) ? { den: zajtra, predvecer: true } : { den, predvecer: false };
+}
 /** The day on the bishops' calendar, with the whole readings. */
 export const kbs = (d: string) => `https://lc.kbs.sk/?den=${d.replaceAll('-', '')}`;
 /** One day can have two Masses with texts of their own: the key tells the evening one apart. */
@@ -20,7 +41,7 @@ export const menoDna = (typ: Typ, x: Den) => (typ === 'omsa' ? x.nazov : `${TYPY
 export const FARBY: Record<string, string> = { fialová: '#6A3FA5', biela: '#FFFFFF', červená: '#C62F28', zelená: '#1E8449', ružová: '#E58FB0' };
 const V_OBDOBI: Record<Obdobie, string> = { advent: 'advent', vianoce: 'vianočné obdobie', post: 'pôstne obdobie', velka_noc: 'veľkonočné obdobie', duch: 'Turíce', cez_rok: 'cezročné obdobie' };
 /** "nedeľa 20. 12. 2026 · advent · rok B · farba fialová" */
-export const oDni = (x: Den) => [`${denTyzdna(x.d)} ${datum(x.d)}`, V_OBDOBI[x.obdobie], `rok ${x.rok}`, x.farba && `farba ${x.farba}`, x.prikazany && 'prikázaný sviatok'].filter(Boolean).join(' · ');
+export const oDni = (x: Den, cas = '') => [kedyJe(x.d, cas), V_OBDOBI[x.obdobie], `rok ${x.rok}`, x.farba && `farba ${x.farba}`, x.prikazany && 'prikázaný sviatok'].filter(Boolean).join(' · ');
 
 /** "adventná", said of a song that belongs to the season */
 export const PIESEN_OBDOBIA: Record<Obdobie, string> = { advent: 'adventná', vianoce: 'vianočná', post: 'pôstna', velka_noc: 'veľkonočná', duch: 'o Duchu Svätom', cez_rok: 'cezročná' };

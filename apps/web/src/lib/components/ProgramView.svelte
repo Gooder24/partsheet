@@ -2,12 +2,12 @@
 	import KdePatri from './KdePatri.svelte';
 	import type { Kam } from '#lib/spolocenstva.ts';
 	import '#lib/ds/program.css';
-	import { denTyzdna, datum, FARBY } from '#lib/program/den.ts';
+	import { denSlavenia, FARBY, kedyJe } from '#lib/program/den.ts';
 	import { suhrn, TYPY, type Den, type Polozka, type Typ } from '#lib/program/typy.ts';
 	import Slova from './Slova.svelte';
 
 	// a saved programme on its page: every place in its order, a song opens with the keys of this programme
-	let { program, editable, kam = null }: { program: { id: number; name: string; typ: Typ; den: Den; polozky: Polozka[]; owner: string | null }; editable: boolean; kam?: Kam } = $props();
+	let { program, editable, kam = null }: { program: { id: number; name: string; typ: Typ; den: Den; cas?: string; predvecer?: true; polozky: Polozka[]; owner: string | null }; editable: boolean; kam?: Kam } = $props();
 	const piesne = $derived(program.polozky.some((x) => x.druh === 'piesen'));
 	const premietat = $derived(piesne || program.polozky.some((x) => x.druh === 'jks' || x.druh === 'modlitba' || x.druh === 'slovo' || x.druh === 'vlastny'));
 </script>
@@ -16,7 +16,7 @@
 	<i class="farba" style:--lit={FARBY[program.den.farba] ?? '#FFFFFF'} title={program.den.farba}></i>
 	<div>
 		<h1 class="page">{program.name}</h1>
-		<p class="when">{[!program.name.startsWith(TYPY[program.typ]) && TYPY[program.typ], `${denTyzdna(program.den.d)} ${datum(program.den.d)}`, program.name !== program.den.nazov && program.den.nazov, suhrn(program.polozky, program.typ), program.owner && `spravuje ${program.owner}`].filter(Boolean).join(' · ')}</p>
+		<p class="when">{[!program.name.startsWith(TYPY[program.typ]) && TYPY[program.typ], kedyJe(denSlavenia({ den: program.den.d, predvecer: program.predvecer }), program.cas), program.name !== program.den.nazov && program.den.nazov, suhrn(program.polozky, program.typ), program.owner && `spravuje ${program.owner}`].filter(Boolean).join(' · ')}</p>
 	</div>
 </div>
 <KdePatri {kam} />

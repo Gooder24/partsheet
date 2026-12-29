@@ -4,10 +4,11 @@ import { spevnikZmeneny } from '#lib/server/premietanie.ts';
 import { cleanKam, ulozKam, vyber } from '#lib/server/spolocenstva.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// anyone signed in may put a programme together; it is theirs to change afterwards
+// anyone signed in may put a programme together; it is theirs to change afterwards; ?miesto= is the place they came from
 export const load: PageServerLoad = ({ locals, url }) => {
-	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
-	return { ...prePripravu(locals.user), kde: vyber(locals.user) };
+	if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname + url.search)}`);
+	const kde = vyber(locals.user), miesto = Number(url.searchParams.get('miesto'));
+	return { ...prePripravu(locals.user), kde: kde.miesta.some((m) => m.id === miesto) ? { ...kde, miesto } : kde };
 };
 
 export const actions: Actions = {

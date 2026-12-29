@@ -10,7 +10,7 @@
 - **Prosby** a **zamyslenie** sú návrh, ktorý sa dá prepísať (Upraviť) alebo vymeniť za inú predlohu. Prázdny riadok je
   nová snímka, „R.:“ hovorí ľud, „K.:“ kňaz alebo lektor.
 - **Biblia** je celá, všetkých 73 kníh. Hľadá sa miesto („ján 3 16“, „žalm 23“, „Mk 2, 23 – 3, 6“) aj slová; pri verši sa
-  ponúkne verš, jeho odsek a celá kapitola. Je v programe (Pridať z Biblie) aj v ovládači plátna.
+  ponúkne verš, jeho odsek a celá kapitola. Je v programe (Pridať z Biblie) aj v ovládači plátna. Miesto v Biblii je na plátne vpravo dole (priprava.md).
 - **Desiatok ruženca**: vybraté tajomstvo, Otče náš, desať Zdravasov s tajomstvom, Sláva a Ó, Ježišu; na plátne je desať
   zrniek a je vidieť, ktorý Zdravas je na rade. Najprv sa ponúkne ruženec toho dňa, pridať sa dá aj celý.
 - **Adorácia** má žalm a evanjelium dňa, zamyslenie, desiatok a prosby, podľa toho, koľko sa zmestí do jej dĺžky.
