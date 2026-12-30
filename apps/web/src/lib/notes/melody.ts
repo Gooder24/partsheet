@@ -371,7 +371,9 @@ export type Written = { abc: string; meter: Meter };
 /** The melody as an ABC tune, or null when nobody sings. `meter` is guessed from where the chords change. */
 export function melodyToAbc(m: Melody, title: string, meter?: Meter): Written | null {
 	const heard = line(m);
-	const all = withWords(heard, sungWords(m, heard));
+	let all = withWords(heard, sungWords(m, heard));
+	// words heard only where nobody sings (a speech after the song) say nothing about the tune: it stays without them
+	if (all.length < 4) all = withWords(heard, { words: [], until: Infinity });
 	if (all.length < 4) return null;
 	const key = abcKey(m, heard);
 	const chordNow = (t: number) => m.chords.findLast((c) => c[0] <= t + 0.1 && rootOf(c[2]) !== null)?.[2];

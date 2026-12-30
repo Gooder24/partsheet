@@ -55,6 +55,12 @@ describe('melodyToAbc', () => {
 		expect(out.meter).toBe('6/8');
 		expect(barProblems(out.abc)).toEqual([]);
 	});
+	it('keeps the tune without words when only a speech after the song was heard', () => {
+		const m = { ...ANICKA, words: ANICKA.words!.map(([s, e, w, p]): [number, number, string, number] => [s + 200, e + 200, w, p]) };
+		const out = melodyToAbc(m, 'Anička')!;
+		expect(pitches(out.abc)).toHaveLength(21);
+		expect(out.abc).not.toContain('w:');
+	});
 	it('gives nothing when nobody sings', () => {
 		expect(melodyToAbc({ ...ANICKA, notes: [], words: [] }, 'x')).toBeNull();
 	});
