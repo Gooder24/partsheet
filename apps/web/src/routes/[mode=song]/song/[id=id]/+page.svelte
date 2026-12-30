@@ -294,7 +294,7 @@
 			{:else if params.mode === 'lyrics'}
 				<div class="lyr" style="font-size:{21 * prefs.textScale}px">{#each stanzas as st}<p>{#each st.split('\n') as l, i}{#if i}<br />{/if}{#if isRoleLine(l, i ? 'x' : '')}<strong class="role">{l}</strong>{:else}{l}{/if}{/each}</p>{/each}</div>
 			{:else if data.notes}
-				<NotesView notes={data.notes} myPart={data.myPart} editHref={data.editable ? `/notes/song/${s.id}/noty` : null} />
+				<NotesView notes={data.notes} title={s.title} myPart={data.myPart} editHref={data.editable ? `/notes/song/${s.id}/noty` : null} />
 			{:else}
 				<div class="no-notes">
 					<p class="big">Noty k tejto piesni zatiaľ nie sú.</p>

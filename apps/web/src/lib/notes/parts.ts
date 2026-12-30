@@ -11,6 +11,8 @@ export type Part = {
 	/** semitones from how the song sounds to how this part is written */
 	written: number;
 	clef: 'treble' | 'bass';
+	/** not a staff but the instrument's own notation: frets, buttons or holes (Tabs.svelte) */
+	own?: true;
 };
 
 export const PARTS = [
@@ -19,6 +21,10 @@ export const PARTS = [
 	{ id: 'flauta', label: 'flauta', written: 0, clef: 'treble' },
 	{ id: 'zobcova', label: 'zobcová flauta', written: 0, clef: 'treble' },
 	{ id: 'akordeon', label: 'akordeón', written: 0, clef: 'treble' },
+	{ id: 'gitara', label: 'gitara', written: 0, clef: 'treble', own: true },
+	{ id: 'ukulele', label: 'ukulele', written: 0, clef: 'treble', own: true },
+	{ id: 'heligonka', label: 'heligónka', written: 0, clef: 'treble', own: true },
+	{ id: 'harmonika', label: 'ústna harmonika', written: 0, clef: 'treble', own: true },
 	{ id: 'klarinet', label: 'klarinet', tuning: 'in B', written: 2, clef: 'treble' },
 	{ id: 'trubka', label: 'trúbka', tuning: 'in B', written: 2, clef: 'treble' },
 	{ id: 'saxofon', label: 'alt saxofón', tuning: 'in Es', written: 9, clef: 'treble' },
@@ -33,7 +39,7 @@ export type PartId = (typeof PARTS)[number]['id'];
 export const partOf = (id: string | null | undefined): Part => PARTS.find((p) => p.id === id) ?? PARTS[0];
 
 /** The part a player sees first: the instrument from Môj part when it is one of ours. */
-const FROM_MY_PART: Record<string, PartId> = { Violin: 'husle', Saxophone: 'saxofon', Accordion: 'akordeon' };
+const FROM_MY_PART: Record<string, PartId> = { Violin: 'husle', Saxophone: 'saxofon', Accordion: 'akordeon', Guitar: 'gitara', Ukulele: 'ukulele' };
 export const defaultPart = (myInstruments: readonly string[]): PartId =>
 	myInstruments.map((i) => FROM_MY_PART[i]).find((p) => p) ?? 'spev';
 

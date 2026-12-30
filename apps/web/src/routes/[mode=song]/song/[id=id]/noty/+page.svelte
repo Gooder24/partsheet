@@ -18,6 +18,6 @@
 		? 'Uložené noty uvidí každý v režime Noty, každý vo svojom ladení nástroja.'
 		: 'Pieseň je súkromná: noty uvidí len ten, kto ju pridal, a správca.'}</p>
 	{#key form?.abc}
-		<NotesEditor id={data.id} title={data.title} abc={form?.abc ?? data.notes?.abc ?? null} saved={!!data.notes} error={form?.error} />
+		<NotesEditor id={data.id} title={data.title} video={data.video} abc={form?.abc ?? data.notes?.abc ?? null} saved={!!data.notes} error={form?.error} />
 	{/key}
 </main>

@@ -20,8 +20,9 @@ describe('keyName', () => {
 
 describe('defaultPart', () => {
 	it('opens the part of the instrument from Môj part, or the voice', () => {
-		expect(defaultPart(['Guitar', 'Violin'])).toBe('husle');
-		expect(defaultPart(['Guitar'])).toBe('spev');
+		expect(defaultPart(['Drums', 'Violin'])).toBe('husle');
+		expect(defaultPart(['Guitar'])).toBe('gitara');
+		expect(defaultPart(['Drums'])).toBe('spev');
 		expect(partOf('nic').id).toBe('spev');
 	});
 });

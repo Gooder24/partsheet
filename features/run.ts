@@ -54,6 +54,13 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		VALUES (990003, 'Zebra', 'Miro Jaroš', ?, 1, 1, 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'Kôň', 'Iný spevák', 'https://supermusic.cz/kon', '["2. riadok: C alebo Am"]', '2026-12-14', '2026-12-14', 'Zbor: spolu\nC\nIstý riadok piesne Zebra', 0)`).run(tester);
 	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990003, 'Zebra', 'Miro Jaroš', 'Istý riadok piesne Zebra');
 }
+// nahravka.spec.ts: a checked song with a video and no notes
+{
+	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
+	d.prepare(`INSERT INTO songs (id, title, artist, owner_id, public, needs_review, youtube, created, modified, content, views)
+		VALUES (990012, 'Anička z videa', 'Tester', ?, 1, 0, 'https://www.youtube.com/watch?v=ccccccccccc', '2026-12-30', '2026-12-30', '1. Anička, dušička', 0)`).run(tester);
+	d.prepare('INSERT INTO songs_fts (rowid, title, artist, lyrics) VALUES (?, ?, ?, ?)').run(990012, 'Anička z videa', 'Tester', '1. Anička, dušička');
+}
 // mazanie.spec.ts: tester's song made in Partsheet, to be deleted
 {
 	const tester = (d.prepare("SELECT id FROM users WHERE username = 'tester'").get() as { id: number }).id;
@@ -128,6 +135,9 @@ d.exec("INSERT INTO users (username, name, password_hash, created) VALUES ('test
 		{ miesto: 'pridane1', nazov: 'Pieseň', druh: 'jks', id: -317, t: 'Ctíme túto Sviatosť slávnu', a: 'JKS 317', min: 4 }
 	] } }));
 }
+// taby.spec.ts: the tune of 990020
+fs.writeFileSync(path.join(dir, 'song-notes.json'), JSON.stringify({ 990020: { by: 'Tester', at: '2026-12-30 10:00:00', source: 'Napísané v editore',
+	abc: 'X:1\nT:Premietaná\nM:2/4\nL:1/8\nK:C\n"C"c2 c2|c4|"G"d2 d2|d4|"C"e4|c4|]\nw: A- nič- ka du- šič- ka moja\n' } }));
 // a songbook and a programme need a community: tester has one, so the editors have it picked (program.spec.ts); the
 // songbooks made above stay without a place
 {
@@ -218,8 +228,25 @@ const port = await new Promise<number>((resolve) => {
 });
 const base = `http://127.0.0.1:${port}`;
 // stands in for spevnik-audio on asus: reads every photo as the same songbook page (import.spec.ts), takes no recording
+// for the import; for the notes editor it hears one short tune (nahravka.spec.ts), and nothing in the video of 990002
+const TUNE = { notes: [72, 72, 72, 74, 74, 74, 76, 74, 72, 71, 69, 67].map((p, i) => { const s = 2 + (Math.floor(i / 3) * 4 + (i % 3)) * 0.6; return [s, s + (i % 3 === 2 ? 1.15 : 0.55), p - 0.2]; }),
+	beats: Array.from({ length: 24 }, (_, i) => 0.2 + i * 0.6), tempo: 100, key: 'C', chords: [[2, 4.4, 'C'], [4.4, 6.8, 'G'], [6.8, 9.2, 'C'], [9.2, 11.6, 'G']],
+	words: ['Anička', 'dušička', 'nekašli', 'nekašli'].map((w, i) => [2 + i * 2.4, 4 + i * 2.4, w, 0.9]) };
+const asked = new Map<string, number>();
 const audio = http.createServer((req, res) => {
-	req.resume().on('end', () => {
+	const parts: Buffer[] = [];
+	req.on('data', (b: Buffer) => parts.push(b)).on('end', () => {
+		const job = /^\/jobs\/([0-9a-f]{32})$/.exec(req.url ?? '')?.[1];
+		const sent = req.url === '/jobs' ? (JSON.parse(Buffer.concat(parts).toString() || '{}') as { url?: string; melody?: boolean }) : {};
+		if (job || sent.melody) {
+			const times = job ? (asked.get(job) ?? 0) + 1 : 0;
+			if (job) asked.set(job, times);
+			res.writeHead(job ? 200 : 202, { 'content-type': 'application/json' });
+			res.end(JSON.stringify(!job ? { id: (sent.url!.includes('aaaaaaaaaaa') ? 'a' : 'b').repeat(32) }
+				: times < 2 ? { state: 'running', step: 2, total: 6, label: 'Oddeľujem spev od sprievodu' }
+				: { state: 'done', result: { chordpro: '', melody: job.startsWith('a') ? { ...TUNE, notes: [] } : TUNE } }));
+			return;
+		}
 		const photo = req.url === '/fotka' && req.headers['content-type'] === 'image/jpeg';
 		res.writeHead(photo ? 200 : 503, { 'content-type': 'application/json' });
 		res.end(JSON.stringify(photo ? { text: '# Ranná z fotky\nAutor: Ján Novák\nCapo 2\n\n[G]Ráno ťa chvá[C]lim,\nve[G]čer ti spievam.\n\nR: [Em]Ty si môj [D]Pán,\nty si môj [dom?].' } : { error: 'skúšobná služba nahrávky nečíta' }));

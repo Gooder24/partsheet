@@ -2,6 +2,7 @@
 	// Noty: the song's tune for the instrument picked above it (variant A of the Noty design: every part as a chip with
 	// its word). The chords above the staff stay the ones Akordy has, whichever part is shown.
 	import Staff from '#lib/notes/Staff.svelte';
+	import Tabs from '#lib/notes/Tabs.svelte';
 	import { PARTS, keyName, partOf, type Notes, type PartId } from '#lib/notes/parts.ts';
 	import { PART_ICONS } from '#lib/notes/partIcons.ts';
 	import { partAbc } from '#lib/notes/transpose.ts';
@@ -10,7 +11,7 @@
 	import { prefs, savePrefs } from '#lib/prefs.svelte.ts';
 	import Pencil from '~icons/iconoven/pencil';
 
-	let { notes, myPart, editHref }: { notes: Notes; myPart: PartId; editHref: string | null } = $props();
+	let { notes, title, myPart, editHref }: { title: string; notes: Notes; myPart: PartId; editHref: string | null } = $props();
 
 	const part = $derived(partOf(prefs.part ?? myPart));
 	const shown = $derived(partAbc(notes.abc, part.written, part.clef));
@@ -40,14 +41,14 @@
 </div>
 <p class="say">
 	Pieseň znie v <b>{keyName(key)}</b>{#if tempo}, tempo <a class="lnk" href="/notes?tempo={tempoBand(tempo).id}">{tempoBand(tempo).label}</a> ({tempo} úderov za minútu){/if}.
-	{#if part.written}
+	{#if part.own}{:else if part.written}
 		{part.label[0].toUpperCase() + part.label.slice(1)}{part.tuning ? ` ${part.tuning}` : ''} má part v <b>{keyName(key, part.written)}</b>, {INTERVAL[part.written] ?? ''}.
 		Akordy nad osnovou ostávajú ako v Akordoch.
 	{:else}
 		Part pre {part.label} je v tej istej tónine.
 	{/if}
 </p>
-<Staff abc={shown} label="Noty, part pre {part.label}" />
+{#if part.own}<Tabs abc={notes.abc} part={part.id} {title} />{:else}<Staff abc={shown} label="Noty, part pre {part.label}" />{/if}
 <div class="foot">
 	<span class="when">{notes.source}, {bars} taktov, upravil {notes.by} {day(notes.at)}.</span>
 	{#if editHref}<a class="btn sm" href={editHref}><Pencil width="17" height="17" aria-hidden="true" />Upraviť noty</a>{/if}

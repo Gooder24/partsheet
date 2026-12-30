@@ -15,12 +15,18 @@ export type Prefs = {
 	transpose: Record<string, number>;
 	/** the part Noty shows (lib/notes/parts.ts); null: the one from Môj part */
 	part: string | null;
+	/** what a tab plays under the tune (lib/notes/strings.ts) */
+	tabStyle: string;
+	/** tabs without a capo, for whoever has none */
+	noCapo: boolean;
+	/** the heligónka with a second voice under the tune */
+	twoVoices: boolean;
 	/** Posun, how fast the song scrolls by itself: 1 to 5 */
 	scrollSpeed: number;
 };
 
 const KEY = 'partsheet.prefs';
-const defaults = (): Prefs => ({ navBar: false, keepAwake: true, textScale: 1, fitWidth: true, transpose: {}, part: null, scrollSpeed: 2 });
+const defaults = (): Prefs => ({ navBar: false, keepAwake: true, textScale: 1, fitWidth: true, transpose: {}, part: null, tabStyle: 'basy', noCapo: false, twoVoices: true, scrollSpeed: 2 });
 
 export const prefs: Prefs = $state(defaults());
 

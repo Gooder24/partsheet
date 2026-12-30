@@ -4,6 +4,7 @@
 	// add notes after the picked one. The ABC text stays the source; it is hidden unless someone wants to type it.
 	import { flushSync, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import FromRecording from '#lib/components/FromRecording.svelte';
 	import Staff from '#lib/notes/Staff.svelte';
 	import {
 		DURATIONS, dotLength, durationText, insertAfter, itemsOf, letterNote, neighbour, noteAt, removeItem, restNote, scaleLength,
@@ -12,8 +13,8 @@
 	import { tempoBand } from '#lib/notes/tempo.ts';
 	import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
-	let { id, title, abc: start, saved, error = null }: {
-		id: number; title: string; abc: string | null; saved: boolean; error?: string | null;
+	let { id, title, video, abc: start, saved, error = null }: {
+		id: number; title: string; /** the song's own video, offered to listen to */ video: string; abc: string | null; saved: boolean; error?: string | null;
 	} = $props();
 
 	const blank = untrack(() => `X:1\nT:${title}\nM:4/4\nL:1/8\nQ:1/4=90\nK:C\n`);
@@ -25,6 +26,7 @@
 	// the length new notes get in note input, as MuseScore keeps it: a quarter until 3 to 7 picks another
 	let value = $state<keyof typeof DURATIONS>('5');
 	let saving = $state(false);
+	let fromRecording = $state(false);
 	let form: HTMLFormElement;
 	let area = $state<HTMLTextAreaElement>();
 	// undo and redo bring back the text with the note that was picked then, as MuseScore does
@@ -53,6 +55,9 @@
 	};
 	const undo = () => { const t = past.at(-1); if (!t) return; future = [{ text, range }, ...future]; past = past.slice(0, -1); text = t.text; show(t.range); };
 	const redo = () => { const t = future[0]; if (!t) return; past = [...past, { text, range }]; future = future.slice(1); text = t.text; show(t.range); };
+
+	// a draft from a recording takes the place of what is written; Späť brings that back
+	const draft = (abc: string) => { remember(); text = abc; range = null; fromRecording = true; };
 
 	// R: the picked note once more after it, as it is written
 	function repeat(abc: string, r: Range | null): Edited | null {
@@ -135,6 +140,8 @@
 <!-- in the capture phase, so the keys 1 to 4 do not also switch the mode (ModeTab skips a prevented key) -->
 <svelte:window onkeydowncapture={onkeydown} onbeforeunload={(e) => { if (dirty && !saving) e.preventDefault(); }} />
 
+<FromRecording {id} {title} {video} empty={!start} ondraft={draft} />
+
 <div class="ned" class:with-text={showText}>
 	<div class="opts">
 		<label class="f"><span>Tempo</span>
@@ -205,6 +212,7 @@
 
 <form method="POST" action="?/ulozit" class="act" bind:this={form} use:enhance={() => { saving = true; return async ({ update }) => { await update({ reset: false }); saving = false; }; }}>
 	<input type="hidden" name="abc" value={text} />
+	{#if fromRecording}<input type="hidden" name="zdroj" value="nahravka" />{/if}
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	<button class="btn pri" disabled={saving}>{saving ? 'Ukladám…' : 'Uložiť'} <kbd>Ctrl S</kbd></button>
 	<a class="btn" href="/notes/song/{id}">Zrušiť</a>

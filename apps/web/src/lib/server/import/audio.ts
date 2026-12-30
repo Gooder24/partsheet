@@ -23,12 +23,12 @@ export function isAudioUrl(url: string): boolean {
 type Job = { state: 'queued' | 'running' | 'done' | 'error'; position?: number; step?: number; total?: number; label?: string; error?: string; result?: AudioResult };
 type AudioResult = { chordpro?: string; title?: string; artist?: string; capo?: number; youtube_url?: string; note?: string };
 
-/** Queues a link or a file. Returns the job's id, or an error to show. */
-export async function submitAudio(what: { url: string } | { file: File }): Promise<{ id: string } | { error: string }> {
+/** Queues a link or a file, with `melody` for its sung notes too. Returns the job's id, or an error to show. */
+export async function submitAudio(what: { url: string } | { file: File }, melody = false): Promise<{ id: string } | { error: string }> {
 	try {
 		const res = 'url' in what
-			? await fetch(`${audioBase()}/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: what.url }), signal: AbortSignal.timeout(20_000) })
-			: await fetch(`${audioBase()}/jobs?name=${encodeURIComponent(what.file.name)}`, {
+			? await fetch(`${audioBase()}/jobs`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: what.url, melody }), signal: AbortSignal.timeout(20_000) })
+			: await fetch(`${audioBase()}/jobs?name=${encodeURIComponent(what.file.name)}${melody ? '&melody=1' : ''}`, {
 					method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: what.file, signal: AbortSignal.timeout(120_000)
 				});
 		const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };

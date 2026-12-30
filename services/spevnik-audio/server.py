@@ -64,14 +64,14 @@ def run(job):
 
 
 def melody_of(d):
-    """Noty spevu (melody.py v venv-notes) s dobami a akordmi, z ktorých Partsheet skladá ABC."""
+    """Noty spevu (melody.py v venv-notes) s dobami, akordmi a slovami, z ktorých Partsheet skladá ABC."""
     py = os.path.join(analyze.HERE, 'venv-notes', 'bin', 'python')
     out = subprocess.run([py, os.path.join(analyze.HERE, 'melody.py'), d], capture_output=True, text=True, timeout=900)
     if out.returncode != 0:
         raise RuntimeError('melódia: ' + out.stderr.strip()[-300:])
     ch = json.load(open(os.path.join(d, 'chords.json')))
     return {'notes': json.loads(out.stdout)['notes'], 'beats': ch['beats'], 'tempo': ch['tempo'],
-            'key': ch['key'], 'chords': ch['chords']}
+            'key': ch['key'], 'chords': ch['chords'], 'words': json.load(open(os.path.join(d, 'slova.json')))['words']}
 
 
 def worker():
