@@ -83,10 +83,9 @@ const checks = {
     assert.equal(r.status, 301);
     assert.match(r.headers.get('location') ?? '', /^https:/);
   },
-  // (without ORIGIN the built server takes itself for https, so the form's origin says so)
   // the last one: an open plátno must not hold the server when it is told to stop, or a deploy takes the site down for long
   'a plátno connects over a WebSocket and the server still stops at once': async () => {
-    const { kod } = await (await fetch(`http://127.0.0.1:${port}/platno`, { method: 'POST', headers: { origin: `https://127.0.0.1:${port}` } })).json();
+    const { kod } = await (await fetch(`http://127.0.0.1:${port}/platno`, { method: 'POST', headers: { 'content-type': 'application/json' } })).json();
     const socket = net.connect(port, '127.0.0.1');
     socket.on('error', () => {});
     socket.write([`GET /platno/${kod}/ws?ako=platno HTTP/1.1`, `Host: 127.0.0.1:${port}`, `Origin: http://127.0.0.1:${port}`, 'Upgrade: websocket',
