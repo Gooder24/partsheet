@@ -4,6 +4,8 @@
 // VITE_WEB says which site the build is, as for the build itself.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { isBuiltin } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 
@@ -17,6 +19,11 @@ const port = await new Promise((resolve) => {
     s.close(() => resolve(port));
   });
 });
+// the server the site runs on has nothing installed beside the build: a package the build only names is a page that fails there
+const chunks = path.join(import.meta.dirname, '..', 'apps', 'web', 'build');
+const outside = fs.readdirSync(chunks, { recursive: true }).filter((f) => f.endsWith('.js') && !f.startsWith('client'))
+  .flatMap((f) => [...fs.readFileSync(path.join(chunks, f), 'utf8').matchAll(/^(?:import|export)\b(?:[^'"\n]*\bfrom)?\s*["']([^'"]+)["'];?$/gm)].map((m) => m[1]).filter((m) => !/^[./#]/.test(m) && !isBuiltin(m)).map((m) => `${f}: ${m}`));
+assert.deepEqual(outside, [], 'the build needs packages that are not in it (devDependencies are built in, dependencies are not)');
 const server = spawn(process.execPath, ['build'], {
   cwd: path.join(import.meta.dirname, '..', 'apps', 'web'),
   env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' },

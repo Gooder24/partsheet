@@ -190,9 +190,6 @@ importers:
       abcjs:
         specifier: 6.7.3
         version: 6.7.3
-      uqr:
-        specifier: 0.1.3
-        version: 0.1.3
     devDependencies:
       '@iconify-json/iconoven':
         specifier: ^1.2.1
@@ -230,6 +227,9 @@ importers:
       unplugin-icons:
         specifier: ^24.0.0
         version: 24.0.0(rolldown@1.3.4)(svelte@5.60.2)(vite@8.4.1(@types/node@24.19.4))
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@24.19.4)
