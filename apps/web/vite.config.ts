@@ -46,6 +46,22 @@ function withoutSignal(): Plugin {
 	};
 }
 
+/** Handles `/platno/<kod>/ws` upgrades during `vite dev` without touching Vite's HMR WebSocket. */
+function platnoWsDev(): Plugin {
+	return {
+		name: 'platno-ws-dev',
+		configureServer(server) {
+			server.httpServer?.on('upgrade', (req, socket, head) => {
+				if (!/^\/platno\/[^/]+\/ws(?:\?|$)/.test(req.url ?? '')) return;
+				void server.ssrLoadModule('/src/lib/server/premietanieWs.ts').then(
+					(mod) => mod.upgradePlatno(req, socket, head),
+					() => socket.destroy()
+				);
+			});
+		}
+	};
+}
+
 /** adapter-node without what the server never opens: the maps of its own code, a second copy of the browser's files, and
  *  the gzip copies (every browser that keeps the app takes brotli; the rest get the file as it is). */
 function smallAdapter(out: string): Adapter {
@@ -62,6 +78,21 @@ function smallAdapter(out: string): Adapter {
 			const table = path.join(out, 'adapter-node.js'), text = fs.readFileSync(table, 'utf8'), small = text.replace(/,\\"gz\\":\d+/g, '');
 			if (small === text) throw new Error('adapter-node.js no longer names the gzip copies the way smallAdapter (vite.config.ts) takes them out');
 			fs.writeFileSync(table, small);
+			// attach this build's WebSocket upgrade handler to its own http.Server (also when serve.js loads multiple builds)
+			const entry = path.join(out, 'index.js'), entryText = fs.readFileSync(entry, 'utf8');
+			if (!entryText.includes('./server/adapter-index.js')) {
+				throw new Error('build/index.js no longer re-exports ./server/adapter-index.js');
+			}
+			fs.writeFileSync(entry, [
+				"import { server, host, path, port } from './server/adapter-index.js';",
+				'const upgrade = globalThis.__partsheetUpgrade;',
+				'if (upgrade) { delete globalThis.__partsheetUpgrade; server.on(\'upgrade\', upgrade); }',
+				// an upgraded socket is not the http server's any more, which would wait for it and never stop
+				'const closeWs = globalThis.__partsheetWsClose;',
+				'if (closeWs) { delete globalThis.__partsheetWsClose; for (const s of [\'SIGTERM\', \'SIGINT\']) process.on(s, closeWs); }',
+				'export { server, host, path, port };',
+				''
+			].join('\n'));
 		}
 	};
 }
@@ -69,6 +100,7 @@ function smallAdapter(out: string): Adapter {
 export default defineConfig({
 	// the tests cover plain modules: without SvelteKit each test file starts in a fraction of the time
 	plugins: process.env.VITEST ? [] : [
+		platnoWsDev(),
 		withoutSignal(),
 		sveltekit({
 			compilerOptions: {

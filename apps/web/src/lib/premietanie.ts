@@ -118,3 +118,73 @@ export function upcoming(program: ProgSong[], pos: Pos): { step: Step | null; so
 	const step = stepAt(program, to);
 	return { step, song: to.song !== pos.song ? (program[to.song] ?? null) : null, end: !step && to.song === pos.song };
 }
+
+// ---- 1-byte move encoding (for one program version `prog`) ----
+// 0..253  = absolute place in the program (flat index across songs, each having step -1..steps.length), blank = false
+// 254     = hide words (blank = true), keeping the current place
+// 255     = show words (blank = false), keeping the current place
+export const MAX_BYTE_PLACES = 254;
+export const BYTE_BLANK_ON = 254;
+export const BYTE_BLANK_OFF = 255;
+
+type StepCounts = readonly number[] | readonly { steps: readonly unknown[] }[];
+const stepCountAt = (counts: StepCounts, i: number) => {
+	const item = counts[i];
+	return typeof item === 'number' ? item : item.steps.length;
+};
+
+/** Total number of addressable places in a program (step -1..steps.length for every song, or 1 when empty). */
+export function placeCount(counts: StepCounts): number {
+	if (!counts.length) return 1;
+	let total = 0;
+	for (let i = 0; i < counts.length; i++) total += stepCountAt(counts, i) + 2;
+	return total;
+}
+
+/** Flat 1-byte index (0..253) of `pos` in a program, or null when out of range or past the 1-byte limit. */
+export function encodePos(counts: StepCounts, pos: Pos): number | null {
+	if (!Number.isInteger(pos.song) || !Number.isInteger(pos.step)) return null;
+	if (!counts.length) return pos.song === -1 && pos.step === -1 ? 0 : null;
+	if (pos.song < 0 || pos.song >= counts.length) return null;
+	const n = stepCountAt(counts, pos.song);
+	if (pos.step < -1 || pos.step > n) return null;
+	let idx = pos.step + 1;
+	for (let i = 0; i < pos.song; i++) {
+		idx += stepCountAt(counts, i) + 2;
+		if (idx >= MAX_BYTE_PLACES) return null;
+	}
+	return idx < MAX_BYTE_PLACES ? idx : null;
+}
+
+/** Decodes a flat 1-byte index (0..253) back into `{ song, step }`, or null when out of range for the program. */
+export function decodePos(counts: StepCounts, idx: number): Pos | null {
+	if (!Number.isInteger(idx) || idx < 0 || idx >= MAX_BYTE_PLACES) return null;
+	if (!counts.length) return idx === 0 ? { song: -1, step: -1 } : null;
+	let rem = idx;
+	for (let song = 0; song < counts.length; song++) {
+		const slots = stepCountAt(counts, song) + 2;
+		if (rem < slots) return { song, step: rem - 1 };
+		rem -= slots;
+	}
+	return null;
+}
+
+/** Encodes a slide/song move or blank toggle into a single byte (0..255), or null when JSON is needed. */
+export function encodeMove(counts: StepCounts, move: { pos?: Pos; blank?: boolean }): number | null {
+	if (move.pos) {
+		if (move.blank !== false) return null;
+		return encodePos(counts, move.pos);
+	}
+	if (move.blank === true) return BYTE_BLANK_ON;
+	if (move.blank === false) return BYTE_BLANK_OFF;
+	return null;
+}
+
+/** Decodes a single move byte (0..255) for the current program, or null when invalid. */
+export function decodeByte(counts: StepCounts, byte: number): { pos?: Pos; blank: boolean } | null {
+	if (!Number.isInteger(byte) || byte < 0 || byte > 255) return null;
+	if (byte === BYTE_BLANK_ON) return { blank: true };
+	if (byte === BYTE_BLANK_OFF) return { blank: false };
+	const pos = decodePos(counts, byte);
+	return pos ? { pos, blank: false } : null;
+}

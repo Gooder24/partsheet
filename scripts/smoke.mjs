@@ -83,6 +83,24 @@ const checks = {
     assert.equal(r.status, 301);
     assert.match(r.headers.get('location') ?? '', /^https:/);
   },
+  // (without ORIGIN the built server takes itself for https, so the form's origin says so)
+  // the last one: an open plátno must not hold the server when it is told to stop, or a deploy takes the site down for long
+  'a plátno connects over a WebSocket and the server still stops at once': async () => {
+    const { kod } = await (await fetch(`http://127.0.0.1:${port}/platno`, { method: 'POST', headers: { origin: `https://127.0.0.1:${port}` } })).json();
+    const socket = net.connect(port, '127.0.0.1');
+    socket.on('error', () => {});
+    socket.write([`GET /platno/${kod}/ws?ako=platno HTTP/1.1`, `Host: 127.0.0.1:${port}`, `Origin: http://127.0.0.1:${port}`, 'Upgrade: websocket',
+      'Connection: Upgrade', 'Sec-WebSocket-Version: 13', 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==', '', ''].join('\r\n'));
+    let got = '';
+    socket.on('data', (d) => { got += d.toString('latin1'); });
+    for (let i = 0; i < 50 && !got.includes('"rev"'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.match(got, /^HTTP\/1\.1 101 [^]*"rev"/);
+    server.kill('SIGTERM');
+    for (let i = 0; i < 80 && exited === null && server.signalCode === null; i++) await new Promise((r) => setTimeout(r, 100));
+    const stopped = exited !== null || server.signalCode !== null;
+    socket.destroy();
+    assert.ok(stopped, 'the server did not stop within 8 s');
+  },
 };
 
 let failed = 0;

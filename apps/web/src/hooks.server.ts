@@ -3,11 +3,19 @@ import { isMode } from '#lib/modes.ts';
 import { SITE } from '#lib/web.ts';
 import { parseHide } from '#lib/listParts.ts';
 import { COOKIE, userOf } from '#lib/server/auth.ts';
+import { closeAllWs, upgradePlatno } from '#lib/server/premietanieWs.ts';
 import { seesPrivate } from '#lib/server/songs.ts';
 import { stlac } from '#lib/server/stlac.ts';
 import { LEN_CLENOVIA, jeNovy } from '#lib/server/ucty.ts';
 import { vyberZisky } from '#lib/server/zoznam.ts';
 import { ZISK_COOKIE } from '#lib/zoznam.ts';
+
+/** Exposes this build's WebSocket upgrade handler to build/index.js (works in single- and multi-site PARTSHEET_SITES). */
+export function init() {
+	const g = globalThis as { __partsheetUpgrade?: typeof upgradePlatno; __partsheetWsClose?: typeof closeAllWs };
+	g.__partsheetUpgrade = upgradePlatno;
+	g.__partsheetWsClose = closeAllWs;
+}
 
 // the lists of songs: someone who sees a private song gets them with it
 const LISTS = /^\/(chords|lyrics|notes)(\/__data\.json)?$|^\/(library|search)\.json$/;

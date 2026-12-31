@@ -1,14 +1,24 @@
 // One live connection to a plátno, for the screen's page and for the controller. Moves are made here first and
 // sent after: a press of Ďalej shows at once, and a screen without a network keeps going through the program it
 // holds (the clicker by the projector). What was pressed meanwhile is sent when the server answers again.
-import { kde, kopia, nextPos, prevPos, type Kopia, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from './premietanie.ts';
+import { decodeByte, encodeMove, kde, kopia, nextPos, prevPos, type Kopia, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from './premietanie.ts';
 
 // `co` is the song of `pos`, which finds it again when the order changed meanwhile; `kniha` is a songbook picked on
-// the screen itself; `kedy` says since when the move waits
-type Move = { pos?: Pos; co?: Kopia; blank?: boolean; kniha?: number; kedy?: number };
+// the screen itself; `kedy` says since when the move waits; `prog` is the program version `pos` belongs to
+type Move = { pos?: Pos; co?: Kopia; blank?: boolean; kniha?: number; kedy?: number; prog?: number };
 type Kept = { stav: Stav; program: ProgSong[]; prog: number; unsent?: Move | null };
 // a move kept over a reload is sent only while the same Mass can still be on, not at the next one
 const STILL_ON = 3 * 60 * 60 * 1000;
+// Nothing heard this long after a press or a question means the link died silently. A weak signal answers late, and a
+// new connection costs it far more than waiting, so each miss in a row doubles the wait, up to the last value.
+const ACK_TIMEOUT = 8000, ACK_MAX = 30_000;
+// a link that said nothing this long is asked whether it still lives; the screen would otherwise wait on a dead one
+const TICHO = 25_000;
+// a WebSocket upgrade that hangs this long (a firewall dropping it) gives way to EventSource + POST; moves go by POST sooner
+const CONNECT_TIMEOUT = 10_000, CONNECT_POST = 4000;
+const POST_TIMEOUT = 20_000;
+// a network that has carried a WebSocket here is only weak when one fails: the bigger transport comes after this many
+const WS_POKUSY = 3;
 // everything the place's plátno can show, in a cache the worker's updates leave alone (service-worker/index.ts)
 export const PLATNA = 'platna';
 
@@ -64,6 +74,26 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	let unsent: Move | null = null;
 	let sending = false;
 	let source: EventSource | null = null;
+	let ws: WebSocket | null = null;
+	let wsReady = false;
+	let useSse = false;
+	// a WebSocket worked on this page; how many failed in a row since
+	let wsIsiel = false, wsZle = 0;
+	// when the server was last heard over the WebSocket, and how long it gets to answer
+	let pocutyO = 0, cakanie = ACK_TIMEOUT;
+	let wsProg = -1;
+	let wsOd: string | undefined = undefined;
+	let wsRev = -1;
+	let serverPos: Pos | null = null;
+	let wsSent: Move | null = null;
+	// the bytes on their way, in order: the server answers each with the same byte
+	let naCeste: number[] = [];
+	// a press went unanswered: it goes by POST, which names the song too, before bytes are trusted again
+	let postom = false;
+	let ackTimer: ReturnType<typeof setTimeout> | undefined;
+	let connectTimer: ReturnType<typeof setTimeout> | undefined;
+	let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+	let closed = false;
 	let retry: ReturnType<typeof setInterval> | undefined;
 	let zasoba = $state.raw<Zasoba | null>(null);
 	let stiahnute = $state<string | null>(null);
@@ -94,6 +124,8 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 			prog = body.prog;
 			cakaju = new Set();
 			keep();
+			confirmProg();
+			if (unsent) void flush();
 		} catch { /* no network: the program held here goes on */ }
 	}
 
@@ -129,6 +161,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 		}
 		// someone let the screen go while this page was open on it: its code is no more
 		if (stav?.claimed && !s.claimed) { gone = true; close(); return; }
+		serverPos = s.pos;
 		// what was pressed here and not sent yet stays on top of what the server remembers
 		let pos = s.pos;
 		if (unsent?.pos) {
@@ -151,13 +184,76 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 		keep();
 	}
 
+	/** Tells the server on WS which program version (and projector device id) this page holds, once per change. */
+	function confirmProg() {
+		if (!ws || ws.readyState !== WebSocket.OPEN || !wsReady || !stav) return;
+		if (prog < 0 || prog !== stav.prog || cakaju.size > 0) return;
+		const kto = od();
+		if (kto === null) return;
+		if (wsProg === prog && wsOd === kto) return;
+		wsProg = prog;
+		wsOd = kto;
+		try {
+			ws.send(kto ? `${prog}:${kto}` : String(prog));
+		} catch {
+			// socket broke mid-send; onclose handles reconnect
+		}
+	}
+
+	/** Waits for the server to say anything; silence means a dead link, which is opened again. */
+	function cakajOdpoved() {
+		clearTimeout(ackTimer);
+		ackTimer = setTimeout(() => {
+			cakanie = Math.min(cakanie * 2, ACK_MAX);
+			postom = !!wsSent;
+			online = false;
+			listen();
+		}, cakanie);
+	}
+	function dorucene() {
+		clearTimeout(ackTimer);
+		ackTimer = undefined;
+		wsSent = null;
+		naCeste = [];
+	}
+
 	async function flush() {
 		zahodStare();
 		const kto = od();
-		if (sending || !unsent || kto === null) return;
-		sending = true;
+		if (sending || !unsent || kto === null || wsSent === unsent) return;
 		const sent = unsent;
-		const post = (op: object) => fetch(`/platno/${kod}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+
+		// While a WebSocket connection is opening or waiting for its initial state, wait briefly instead of firing an HTTP POST.
+		if (!useSse && ws && Date.now() - pocuvaOd < CONNECT_POST && (ws.readyState === WebSocket.CONNECTING || (ws.readyState === WebSocket.OPEN && !wsReady))) return;
+
+		// Fast path: 1-byte absolute place or blank toggle over WebSocket when synced to the server's current program.
+		if (ws && ws.readyState === WebSocket.OPEN && wsReady && !postom && !sent.kniha && stav && prog >= 0 && stav.prog === prog && !cakaju.size
+			&& (!sent.pos || sent.prog === prog)) {
+			const byte = encodeMove(program, sent);
+			if (byte !== null) {
+				confirmProg();
+				if (wsProg === prog && wsOd === kto) {
+					// not held back by one still on its way: on a slow link the last press would wait a whole round trip
+					wsSent = sent;
+					naCeste.push(byte);
+					if (ackTimer === undefined) cakajOdpoved();
+					try {
+						ws.send(new Uint8Array([byte]));
+					} catch {
+						online = false;
+						listen();
+					}
+					return;
+				}
+			}
+		}
+		// a byte is still on its way: this waits, or the two could arrive the other way round
+		if (wsSent) return;
+
+		sending = true;
+		// a request on a dead connection would hang for minutes and hold every later press
+		const vzdaj = new AbortController(), dost = setTimeout(() => vzdaj.abort(), POST_TIMEOUT);
+		const post = (op: object) => fetch(`/platno/${kod}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op), signal: vzdaj.signal });
 		try {
 			if (sent.kniha) {
 				const res = await post({ op: 'book', id: sent.kniha, od: kto });
@@ -173,12 +269,14 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 			if (res.status === 404) { gone = true; close(); return; }
 			if (!res.ok) throw new Error(String(res.status));
 			if (unsent === sent) unsent = null;
+			postom = false;
 			take(await res.json());
 		} catch (e) {
 			// sent again when the stream opens or the timer fires; a stream that only looks open is found out here
 			// (fetch throws a TypeError when the server was not reached at all)
 			if (online && e instanceof TypeError && Date.now() - pocuvaOd > 3000) listen();
 		} finally {
+			clearTimeout(dost);
 			sending = false;
 			if (unsent && unsent !== sent) void flush();
 		}
@@ -187,7 +285,9 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	function move(m: Move) {
 		if (!stav) return;
 		stav = { ...stav, ...m };
-		unsent = { ...unsent, ...m, ...(m.pos && { co: kopia(stav.queue, m.pos.song) }), kedy: Date.now() };
+		const syncedProg = stav.prog === prog && !cakaju.size ? prog : -1;
+		const moveProg = m.pos ? syncedProg : (unsent?.prog ?? syncedProg);
+		unsent = { ...unsent, ...m, ...(m.pos && { co: kopia(stav.queue, m.pos.song) }), prog: moveProg, kedy: Date.now() };
 		keep();
 		void flush();
 	}
@@ -227,11 +327,13 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	}
 
 	function open() {
+		closed = false;
 		if (role === 'platno') {
 			try {
 				const kept: Kept | null = JSON.parse(localStorage.getItem(KEY) ?? 'null');
 				if (kept?.stav) {
 					stav = kept.stav;
+					serverPos = kept.stav.pos;
 					program = kept.program;
 					prog = kept.prog;
 					unsent = kept.unsent ?? null;
@@ -243,46 +345,205 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 		}
 		listen();
 		retry = setInterval(() => {
+			if (navigator.onLine === false) return;
 			// after an error page (the server restarts, the tunnel is down) the browser gives up for good
-			if (source?.readyState === EventSource.CLOSED) listen();
+			if (useSse) {
+				if (!source || source.readyState === EventSource.CLOSED) listenSse();
+			} else if (!ws || ws.readyState === WebSocket.CLOSED) {
+				if (!source || source.readyState === EventSource.CLOSED) listen();
+			}
 			void flush();
+			if (ws && wsReady && ackTimer === undefined && Date.now() - pocutyO > TICHO) {
+				cakajOdpoved();
+				try { ws.send('?'); } catch { /* onclose follows */ }
+			}
 			// the songs of this program did not come the first time
 			if (online && stav && stav.prog !== prog) void loadProgram();
 		}, 3000);
-		addEventListener('online', listen);
-		addEventListener('offline', listen);
+		addEventListener('online', odznova);
+		addEventListener('offline', onOffline);
 		document.addEventListener('visibilitychange', woke);
 	}
-	function listen() {
+	function dropTransport() {
+		dorucene();
+		clearTimeout(connectTimer);
+		clearTimeout(reconnectTimer);
+		const oldWs = ws;
+		ws = null;
+		wsReady = false;
+		wsProg = -1;
+		wsOd = undefined;
+		wsRev = -1;
+		oldWs?.close();
 		source?.close();
+		source = null;
+	}
+	function onOffline() {
+		dropTransport();
+		online = cerstva = false;
+	}
+	function listenSse() {
+		if (closed || gone) return;
+		dropTransport();
 		cerstva = false;
 		pocuvaOd = Date.now();
-		source = new EventSource(`/platno/${kod}/stav?ako=${role}`);
-		source.addEventListener('stav', (e) => {
+		let sseOpened = false;
+		const es = new EventSource(`/platno/${kod}/stav?ako=${role}`);
+		source = es;
+		es.addEventListener('stav', (e) => {
+			if (source !== es) return;
 			online = true;
 			take(JSON.parse((e as MessageEvent<string>).data));
 		});
-		source.onopen = () => {
+		es.onopen = () => {
+			if (source !== es) return;
+			sseOpened = true;
+			useSse = true;
 			online = true;
 			void flush();
 			// the signal is back: the place can have other songbooks by now
 			if (role === 'platno' && !cerstva) void loadZasoba();
 		};
 		// the browser connects again by itself; a screen that is gone answers 404 for good, which only a request shows
-		source.onerror = () => {
+		es.onerror = () => {
+			if (source !== es) return;
 			online = cerstva = false;
+			// it only stood in for a WebSocket that works here when the signal is good
+			if (wsIsiel) useSse = false;
+			if (!sseOpened || wsIsiel) {
+				// SSE failed too (offline or server down): close it so retry/online tries WebSocket again
+				es.close();
+				source = null;
+				wsZle = 0;
+			}
 			void loadProgram();
 		};
 	}
+	/** Another network, or the page is seen again: what did not work before can work now. */
+	function odznova() {
+		useSse = false;
+		wsZle = 0;
+		listen();
+	}
+	/** Whether the server still knows the screen; asked for by its short state, not by the whole program. */
+	async function jeEste() {
+		try {
+			if ((await fetch(`/platno/${kod}/stav?raz`, { cache: 'no-store' })).status === 404) { gone = true; close(); }
+		} catch { /* no network: nobody knows */ }
+	}
+	function listen() {
+		if (closed || gone) return;
+		if (useSse || typeof WebSocket === 'undefined') return listenSse();
+		dropTransport();
+		cerstva = false;
+		pocuvaOd = Date.now();
+		const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+		const q = new URLSearchParams({ ako: role });
+		const initProg = prog >= 0 && !cakaju.size && !unsent?.kniha ? prog : -1;
+		if (initProg >= 0) q.set('prog', String(initProg));
+		const kto = od();
+		const initOd = typeof kto === 'string' ? kto : undefined;
+		if (initOd) q.set('od', initOd);
+		let sock: WebSocket;
+		try {
+			sock = new WebSocket(`${proto}//${location.host}/platno/${kod}/ws?${q}`);
+		} catch {
+			return listenSse();
+		}
+		sock.binaryType = 'arraybuffer';
+		ws = sock;
+		connectTimer = setTimeout(() => {
+			if (ws === sock && !wsReady) sock.close();
+		}, CONNECT_TIMEOUT);
+		sock.onopen = () => {
+			if (ws !== sock) return;
+			wsProg = initProg;
+			wsOd = initOd;
+			online = true;
+			// the signal is back: the place can have other songbooks by now
+			if (role === 'platno' && !cerstva) void loadZasoba();
+		};
+		sock.onmessage = (e) => {
+			if (ws !== sock) return;
+			clearTimeout(connectTimer);
+			online = wsIsiel = true;
+			wsZle = 0;
+			pocutyO = Date.now();
+			// the first state only says that a new connection came through, not that answers are quick again
+			if (wsReady) cakanie = ACK_TIMEOUT;
+			// late is not dead: what is still on its way gets its time again
+			if (wsSent) cakajOdpoved();
+			else dorucene();
+			if (e.data === '?') return;
+			if (typeof e.data === 'string') {
+				const s = JSON.parse(e.data) as Stav;
+				wsRev = s.rev;
+				if (wsProg !== s.prog) wsProg = -1;
+				const first = !wsReady;
+				wsReady = true;
+				if (wsSent) {
+					const sent = wsSent;
+					const curOd = od();
+					const takenOver = typeof curOd === 'string' && !!s.zariadenie && s.zariadenie.id !== curOd;
+					const sameState = (!sent.pos || (s.pos.song === sent.pos.song && s.pos.step === sent.pos.step))
+						&& (sent.blank === undefined || s.blank === sent.blank);
+					if (takenOver || (sent.prog !== undefined && s.prog !== sent.prog) || sameState) {
+						dorucene();
+						if ((takenOver || sameState) && unsent === sent) unsent = null;
+					}
+				}
+				take(s);
+				confirmProg();
+				if (first || unsent) void flush();
+			} else if (e.data instanceof ArrayBuffer) {
+				const view = new Uint8Array(e.data);
+				if (view.length !== 1 || !stav) return;
+				const byte = view[0]!;
+				// the answers come in the order the bytes went; the last one says the last press is there
+				if (naCeste[0] === byte) naCeste.shift();
+				if (wsSent && !naCeste.length) {
+					if (unsent === wsSent) unsent = null;
+					dorucene();
+				}
+				if (wsRev >= 0) wsRev++;
+				if (wsRev >= 0 && wsRev < stav.rev) return;
+				const decoded = decodeByte(program, byte);
+				if (!decoded) {
+					listen();
+					return;
+				}
+				take({
+					...stav,
+					pos: decoded.pos ?? serverPos ?? stav.pos,
+					blank: decoded.blank,
+					rev: wsRev >= 0 ? wsRev : stav.rev + 1
+				});
+				if (unsent) void flush();
+			}
+		};
+		sock.onerror = () => { /* onclose follows */ };
+		sock.onclose = (ev) => {
+			if (ws !== sock) return;
+			const hadReady = wsReady;
+			dropTransport();
+			online = cerstva = false;
+			if (closed || gone) return;
+			if (ev.code === 4004) { gone = true; close(); return; }
+			// WebSocket could not connect or delivered no state (blocked by proxy/network, or offline): try EventSource fallback
+			if (!hadReady && ++wsZle >= (wsIsiel ? WS_POKUSY : 1)) return listenSse();
+			void jeEste();
+			if (navigator.onLine !== false) reconnectTimer = setTimeout(listen, 1000);
+		};
+	}
 	// a tablet that slept has a stream that only looks open
-	const woke = () => { if (document.visibilityState === 'visible') listen(); };
+	const woke = () => { if (document.visibilityState === 'visible') odznova(); };
 	function close() {
-		source?.close();
-		source = null;
+		closed = true;
+		dropTransport();
 		clearInterval(retry);
 		clearInterval(sklad);
-		removeEventListener('online', listen);
-		removeEventListener('offline', listen);
+		removeEventListener('online', odznova);
+		removeEventListener('offline', onOffline);
 		document.removeEventListener('visibilitychange', woke);
 		online = false;
 	}

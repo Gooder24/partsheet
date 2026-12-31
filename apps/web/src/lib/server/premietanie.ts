@@ -15,7 +15,7 @@ import { datum, denSlavenia } from '#lib/program/den.ts';
 import { krokyModlitby, VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
 import { cistyText, cisloTextu, slovo, textCisla } from './texty.ts';
 import jksRaw from '#lib/program/jks.json?raw';
-import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
+import { BYTE_BLANK_OFF, BYTE_BLANK_ON, DEFAULT_LOOK, decodeByte, encodePos, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
 import { oznam } from './oznamenia.ts';
 import { SITE } from '#lib/web.ts';
 import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
@@ -56,7 +56,7 @@ export function saveSlides(songId: number, text: string | null, by: string) {
 type Screen = { code: string; name: string; owner: number | null; created: string; from: string | null; queue: number[]; pos: Pos;
 	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null; hra?: string };
 type Role = 'platno' | 'ovladac';
-type Sub = { role: Role; send: (s: Stav) => void };
+type Sub = { role: Role; send: (s: Stav, byte?: number) => void };
 
 // without 0, O, 1, I and L: the code is read off a screen across a church and typed into a tablet
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -69,8 +69,13 @@ const MAX_QUEUE = 200;
 const screens = new Map<string, Screen>();
 const waitingSince = new Map<string, number>();
 const subs = new Map<string, Set<Sub>>();
+// step count per song for a screen's current `prog`, so 1-byte moves avoid querying SQLite
+const stepCache = new Map<string, { prog: number; counts: number[] }>();
 const screensFile = subor<Screen[]>('platna.json', []);
-for (const s of screensFile.read()) screens.set(s.code, { ...s, zariadenie: s.zariadenie ?? null, kniha: s.kniha ?? null, look: { ...DEFAULT_LOOK, ...s.look } });
+// A song can change in the database while the server does not run, and a page still holds the program from before. A byte
+// names a place by counting the slides, so after every start the pages load their program anew: its number jumps.
+const START = Math.floor(Date.now() / 1000);
+for (const s of screensFile.read()) screens.set(s.code, { ...s, prog: Math.max(s.prog + 1, START), zariadenie: s.zariadenie ?? null, kniha: s.kniha ?? null, look: { ...DEFAULT_LOOK, ...s.look } });
 
 const persist = () => screensFile.write([...screens.values()].filter((s) => s.owner !== null));
 export const cleanCode = (raw: string) => {
@@ -97,16 +102,27 @@ const stavOf = (s: Screen): Stav => ({ name: s.name, miesto: miestoOf(s.code), z
 	blank: s.blank, look: s.look, outputs: obrazovky(s), hra: s.owner === null ? null : hraOf(s) });
 const obrazovky = (s: Screen) => [...(subs.get(s.code) ?? [])].filter((x) => x.role === 'platno').length;
 
-function tell(s: Screen) {
+function stepsCounts(s: Screen): number[] {
+	const hit = stepCache.get(s.code);
+	if (hit && hit.prog === s.prog) return hit.counts;
+	const counts = songsOf(s).map((p) => p.steps.length);
+	stepCache.set(s.code, { prog: s.prog, counts });
+	return counts;
+}
+
+function tell(s: Screen, byte?: number) {
 	const stav = stavOf(s);
-	for (const sub of subs.get(s.code) ?? []) sub.send(stav);
+	for (const sub of subs.get(s.code) ?? []) sub.send(stav, byte);
 }
 /** A change of the screen: everyone watching hears it, and a screen someone owns is written down. */
-function changed(s: Screen, program = false) {
+function changed(s: Screen, program = false, byte?: number) {
 	s.rev++;
-	if (program) s.prog++;
+	if (program) {
+		s.prog++;
+		stepCache.delete(s.code);
+	}
 	if (s.owner !== null) persist();
-	tell(s);
+	tell(s, byte);
 }
 
 /** A new screen that shows its code and waits for someone to take it over. */
@@ -126,6 +142,9 @@ export const screenStav = (code: string): Stav | null => {
 	const s = najdi(code);
 	return s ? stavOf(s) : null;
 };
+
+/** Current program version of a screen (by code or read-only address), null when gone. */
+export const screenProg = (id: string): number | null => najdi(id)?.prog ?? null;
 
 /** The screens someone runs: their own, for an admin everyone's; the ones of places are listed by their place. */
 export function screensOf(user: User) {
@@ -196,6 +215,7 @@ export function dajMiestu(code: string, miestoId: number, user: User): string | 
 	screens.delete(code);
 	waitingSince.delete(code);
 	subs.delete(code);
+	stepCache.delete(code);
 	return null;
 }
 /** The place has another name, or is no more: its plátno follows. */
@@ -227,10 +247,11 @@ function zabudni(s: Screen) {
 	// the pages still open on it hear that it is gone
 	for (const sub of subs.get(code) ?? []) sub.send({ ...stavOf(s), claimed: false, name: '', rev: s.rev + 1 });
 	subs.delete(code);
+	stepCache.delete(code);
 }
 
 /** Watches a screen: `send` gets what it shows now and every change, until the returned function is called. */
-export function subscribe(id: string, ako: Role, send: (s: Stav) => void): (() => void) | null {
+export function subscribe(id: string, ako: Role, send: (s: Stav, byte?: number) => void): (() => void) | null {
 	const s = najdi(id);
 	if (!s) return null;
 	const { code } = s, role = lenCita(id) ? 'ovladac' : ako;
@@ -268,7 +289,11 @@ function unsung(id: number): ProgSong | null {
 export function programOf(code: string): { prog: number; songs: ProgSong[] } | null {
 	const s = najdi(code);
 	if (!s) return null;
-	return { prog: s.prog, songs: songsOf(s) };
+	const songs = songsOf(s), counts = songs.map((p) => p.steps.length), hit = stepCache.get(s.code);
+	// a script changed a song in the database: everyone loads the program again, or a byte would mean two places
+	if (hit?.prog === s.prog && hit.counts.join() !== counts.join()) changed(s, true);
+	stepCache.set(s.code, { prog: s.prog, counts });
+	return { prog: s.prog, songs };
 }
 
 function songsOf(s: Pick<Screen, 'queue' | 'owner'>): ProgSong[] {
@@ -402,6 +427,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 	// another device projects here since: what this one did meanwhile without a signal is not for its plátno
 	if (typeof o.od === 'string' && s.zariadenie && s.zariadenie.id !== o.od) return stavOf(s);
 	if (o.op === 'set') {
+		const prevPos = s.pos;
 		const pos = o.pos as Partial<Pos> | undefined;
 		if (pos) {
 			const song = int(pos.song);
@@ -417,8 +443,14 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 			}
 		}
 		if (typeof o.blank === 'boolean') s.blank = o.blank;
+		const posChanged = s.pos.song !== prevPos.song || s.pos.step !== prevPos.step;
+		const byte = !posChanged && typeof o.blank === 'boolean'
+			? (s.blank ? BYTE_BLANK_ON : BYTE_BLANK_OFF)
+			: !s.blank
+				? (encodePos(stepsCounts(s), s.pos) ?? undefined)
+				: undefined;
 		pohlo.set(s.code, Date.now());
-		changed(s);
+		changed(s, false, byte);
 		return stavOf(s);
 	}
 	if (o.op === 'premietac') {
@@ -488,6 +520,25 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		changed(s);
 	} else return 'Neznámy pokyn.';
 	return stavOf(s);
+}
+
+/**
+ * Applies a 1-byte move over WebSocket. Only writable by the screen's code (never `hra`), only while the sender has
+ * confirmed the current `prog`, and only while another projector has not taken the place over (`od`).
+ * Returns `{ ok: true }` on success, `{ ok: false, stav }` when ignored so the caller can resync, or null when gone.
+ */
+export function applyByte(code: string, byte: number, clientProg: number, od?: string): { ok: boolean; stav: Stav } | null {
+	const s = screens.get(code);
+	if (!s) return null;
+	if (typeof od === 'string' && s.zariadenie && s.zariadenie.id !== od) return { ok: false, stav: stavOf(s) };
+	if (clientProg !== s.prog) return { ok: false, stav: stavOf(s) };
+	const move = decodeByte(stepsCounts(s), byte);
+	if (!move) return { ok: false, stav: stavOf(s) };
+	if (move.pos) s.pos = move.pos;
+	s.blank = move.blank;
+	pohlo.set(s.code, Date.now());
+	changed(s, false, byte);
+	return { ok: true, stav: stavOf(s) };
 }
 
 // ---- a background of one's own ----
