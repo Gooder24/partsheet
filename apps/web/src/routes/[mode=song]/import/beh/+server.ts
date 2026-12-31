@@ -2,8 +2,11 @@
 // run goes on to the end even when the page that started it closes, so no song is left half-saved.
 import { error } from '@sveltejs/kit';
 import { MAX_PHOTOS } from '#lib/photo.ts';
+import { isAudioFile } from '#lib/server/import/audio.ts';
 import { runImport, type ImportEvent, type ImportInput } from '#lib/server/import/run.ts';
+import type { User } from '#lib/server/auth.ts';
 import { vyberZisky, zaradPiesen } from '#lib/server/zoznam.ts';
+import { dalsiPokus, jeNovy, overenyOdkaz } from '#lib/server/ucty.ts';
 import type { RequestHandler } from './$types';
 
 function inputOf(form: FormData): ImportInput | string {
@@ -27,6 +30,19 @@ function inputOf(form: FormData): ImportInput | string {
 		return urls.length ? { mode, urls } : 'Vlož aspoň jeden odkaz.';
 	}
 	return 'Neznámy spôsob importu.';
+}
+
+// What a new account (lib/server/ucty.ts) may ask for at once: a paste of 40 songs holds the whole site for seconds
+const NOVY_TEXT = 40_000, NOVY_FOTIEK = 4;
+/** The same input, or a sentence saying why a new account cannot have it. */
+function preNovy(user: User, input: ImportInput | string): ImportInput | string {
+	if (typeof input === 'string') return input;
+	const inde = input.mode === 'link' && input.urls.find((u) => !overenyOdkaz(u));
+	if (inde) return `Z nového účtu sa číta len z overených stránok, sú vypísané nižšie. Pieseň z ${inde.slice(0, 80)} skopíruj do Textu.`;
+	if (input.mode === 'link' && input.urls.length > 5) return 'Z nového účtu naraz najviac 5 odkazov.';
+	if (input.mode === 'photo' && input.files.length > NOVY_FOTIEK) return `Z nového účtu naraz najviac ${NOVY_FOTIEK} fotky.`;
+	if (input.mode === 'text' && input.text.length > NOVY_TEXT || input.mode === 'file' && !isAudioFile(input.file.name) && input.file.size > NOVY_TEXT) return 'Toto je na jeden import z nového účtu priveľa textu. Rozdeľ ho.';
+	return dalsiPokus(user) ?? input;
 }
 
 // Serialize large multipart uploads across all sites in the process so two 50 MB files are never buffered in RAM at once.
@@ -60,7 +76,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	let opt: { private: boolean; youtube: boolean; category?: string; source?: string; onFileSent?: () => void };
 	try {
 		const form = await request.formData();
-		input = inputOf(form);
+		input = jeNovy(user) ? preNovy(user, inputOf(form)) : inputOf(form);
 		category = String(form.get('category') ?? '').trim() || undefined;
 		source = String(form.get('source') ?? '').trim() || undefined;
 		zoznam = String(form.get('zoznam') ?? '');

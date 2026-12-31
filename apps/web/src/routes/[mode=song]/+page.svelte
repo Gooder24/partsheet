@@ -187,7 +187,8 @@
 		{/if}
 		<h2>{data.q ? `Slovo „${data.q}“` : chosen.length ? 'Vybrané piesne' : data.druh === 'liturgicke' ? 'Liturgické podľa poradia v omši' : 'Najčastejšie otvárané'}</h2>
 		<p class="when">{data.total} {n(data.total)}{data.druh === 'liturgicke' ? '' : data.q || chosen.length ? ', najčastejšie otvárané hore' : ' v knižnici'}</p>
-		{#if page.data.user}<p class="add"><a class="btn sm" href="/{params.mode}/nova">Nová pieseň</a> <a class="btn sm" href="/{params.mode}/import">Importovať</a></p>{/if}
+		{#if page.data.user}<p class="add"><a class="btn sm" href="/{params.mode}/nova">Nová pieseň</a> <a class="btn sm" href="/{params.mode}/import">Importovať</a></p>
+		{:else if SITE.ucty}<p class="add"><a class="btn sm" href="/prihlasenie/novy?spat=/{params.mode}/import">Pridať pieseň</a></p>{/if}
 		{#if chosen.length}
 			<p class="chosen">{#each chosen as c}<a class="btn sm" href={link(data, c.key, c.value)} title="Zrušiť filter">{c.label} ×</a>{/each}</p>
 		{/if}

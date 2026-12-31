@@ -10,7 +10,7 @@ export function stampOf(file: string): string {
 
 /** A JSON file next to the database: the weekly sync rebuilds the database but never touches it. A write replaces the
  *  whole file at once, so a reader never sees half of it. */
-export function subor<T>(name: string, prazdny: T) {
+export function subor<T>(name: string, prazdny: T, mode = 0o666) {
 	const file = path.join(path.dirname(dbFile), name);
 	const read = (): T => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : structuredClone(prazdny));
 	// what is read on almost every page and changes a few times a week: kept until the file on the disk is another one
@@ -26,7 +26,7 @@ export function subor<T>(name: string, prazdny: T) {
 		},
 		write(data: T) {
 			const tmp = `${file}.${process.pid}.tmp`;
-			fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n');
+			fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode });
 			fs.renameSync(tmp, file);
 		}
 	};

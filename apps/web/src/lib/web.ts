@@ -15,13 +15,15 @@ export type Site = {
 	zoznam: boolean;
 	/** a visitor reads only the words: chords, notes, songbooks and Dark songs are for someone signed in */
 	hostTexty: boolean;
+	/** anyone can make an account here (/prihlasenie/novy) to add songs; elsewhere the admin adds them */
+	ucty: boolean;
 	/** default category for new or imported songs when SPEVNIK_CATEGORY is not set */
 	kategoria: string;
 };
 const SITES: Record<string, Site> = {
-	partsheet: { nazov: 'Partsheet', v: 'v Partsheete', manifest: '/manifest.webmanifest', kto: 'Zbor Mustangy', duchovne: true, zoznam: true, hostTexty: false, kategoria: 'Duchovné' },
-	general: { nazov: 'General', v: 'v Generali', manifest: '/general.webmanifest', kto: null, duchovne: false, zoznam: false, hostTexty: false, kategoria: 'Slovenské' },
-	parodie: { nazov: 'Dvorište', v: 'v Dvorišti', manifest: '/dvoriste.webmanifest', kto: 'Paródie', duchovne: false, zoznam: true, hostTexty: true, kategoria: 'Paródie' }
+	partsheet: { nazov: 'Partsheet', v: 'v Partsheete', manifest: '/manifest.webmanifest', kto: 'Zbor Mustangy', duchovne: true, zoznam: true, hostTexty: false, ucty: true, kategoria: 'Duchovné' },
+	general: { nazov: 'General', v: 'v Generali', manifest: '/general.webmanifest', kto: null, duchovne: false, zoznam: false, hostTexty: false, ucty: false, kategoria: 'Slovenské' },
+	parodie: { nazov: 'Dvorište', v: 'v Dvorišti', manifest: '/dvoriste.webmanifest', kto: 'Paródie', duchovne: false, zoznam: true, hostTexty: true, ucty: false, kategoria: 'Paródie' }
 };
 export const web = import.meta.env?.VITE_WEB || 'partsheet';
 export const SITE = SITES[web]!;

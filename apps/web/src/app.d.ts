@@ -5,6 +5,8 @@ declare global {
 	namespace App {
 		interface Locals {
 			user: User | null;
+			/** who is signed in, also where a new account is only a visitor and `user` is null (lib/server/ucty.ts) */
+			ucet: User | null;
 		}
 	}
 }

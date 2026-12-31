@@ -19,7 +19,8 @@
 		<form method="POST" class="odist"><button class="btn pri">Pridať sa ako {page.data.user.name}</button></form>
 	{:else}
 		<p class="odist"><a class="btn pri" href="/prihlasenie?spat={encodeURIComponent(page.url.pathname)}">Prihlásiť a pridať sa</a></p>
-		<p class="note">Meno a heslo sú tie isté ako na spevnik.mustangy.sk.</p>
+		{#if SITE.ucty}<p class="note">Platí aj účet zo spevnik.mustangy.sk. Žiadny nemáš? <a class="lnk" href="/prihlasenie/novy?spat={encodeURIComponent(page.url.pathname)}">Založiť účet</a></p>
+		{:else}<p class="note">Meno a heslo sú tie isté ako na spevnik.mustangy.sk.</p>{/if}
 	{/if}
 </main>
 

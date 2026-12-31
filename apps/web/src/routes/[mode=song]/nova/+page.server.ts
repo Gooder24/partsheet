@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { cleanEdit, editChoices, saveSong } from '#lib/server/edit.ts';
 import { naPridanie, zaradPiesen } from '#lib/server/zoznam.ts';
+import { dalsiPokus } from '#lib/server/ucty.ts';
 import { ulozSPiesnou } from '#lib/server/zaradenie.ts';
 import { SITE } from '#lib/web.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,6 +17,8 @@ export const actions: Actions = {
 		if (!locals.user) redirect(303, `/prihlasenie?spat=${encodeURIComponent(url.pathname)}`);
 		const form = await request.formData(), edit = cleanEdit(form);
 		if (typeof edit === 'string') return fail(400, { error: edit });
+		const plno = dalsiPokus(locals.user);
+		if (plno) return fail(429, { error: plno });
 		const id = saveSong(locals.user, edit);
 		ulozSPiesnou(locals.user, id, form);
 		const key = url.searchParams.get('zoznam');

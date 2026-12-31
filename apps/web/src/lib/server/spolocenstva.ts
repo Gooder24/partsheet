@@ -32,6 +32,8 @@ const podlaMena = (a: { meno: string }, b: { meno: string }) => a.meno.localeCom
 // ---- who may do what ----
 
 export const jeClen = (s: Spolocenstvo, user: User | null) => !!user && s.clenovia.some((c) => c.id === user.id);
+/** Whether any community has this person among its people. */
+export const jeNiekdeClen = (user: User) => look().spolocenstva.some((s) => jeClen(s, user));
 export const spravuje = (s: Spolocenstvo, user: User | null) => !!user && (user.admin || s.clenovia.some((c) => c.id === user.id && c.spravca));
 /** A place is set up by whoever made it, by the admins, and by the communities that have a songbook there. */
 export function upraviMiesto(m: Miesto, user: User | null): boolean {

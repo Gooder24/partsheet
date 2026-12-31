@@ -14,6 +14,7 @@ import { saveSong, type SongEdit } from '../edit.ts';
 import { canEdit, type User } from '../auth.ts';
 import { cleanAbc, notesOf, saveNotes } from '../songNotes.ts';
 import { saveSource } from '../songSources.ts';
+import { jeNovy } from '../ucty.ts';
 import { SITE } from '#lib/web.ts';
 import { barProblems, barsSummary } from '#lib/notes/bars.ts';
 
@@ -130,7 +131,8 @@ export async function* runImport(user: User, input: ImportInput, opt: ImportOpti
 		const rawCat = (d.category || opt.category || '').trim();
 		const category = rawCat ? cats.get(rawCat.toLowerCase()) : undefined;
 		if (rawCat && !category) yield { status: 'info', label: `${nr}${title}: neznáma kategória „${rawCat}“, použitá predvolená` };
-		const source = (d.source || opt.source || '').trim();
+		// a source lays a second version beside someone else's song: not from an account anyone can make
+		const source = jeNovy(user) ? '' : (d.source || opt.source || '').trim();
 		const capo = Math.min(11, Math.max(0, d.capo ?? 0));
 
 		async function* video(): AsyncGenerator<ImportEvent, string> {

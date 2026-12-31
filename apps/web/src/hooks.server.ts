@@ -5,6 +5,7 @@ import { parseHide } from '#lib/listParts.ts';
 import { COOKIE, userOf } from '#lib/server/auth.ts';
 import { seesPrivate } from '#lib/server/songs.ts';
 import { stlac } from '#lib/server/stlac.ts';
+import { LEN_CLENOVIA, jeNovy } from '#lib/server/ucty.ts';
 import { vyberZisky } from '#lib/server/zoznam.ts';
 import { ZISK_COOKIE } from '#lib/zoznam.ts';
 
@@ -20,7 +21,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.url.pathname === '/text' || event.url.pathname.startsWith('/text/')) {
 		return new Response(null, { status: 308, headers: { location: '/lyrics' + event.url.pathname.slice(5) + event.url.search } });
 	}
-	event.locals.user = userOf(event.cookies.get(COOKIE));
+	event.locals.ucet = event.locals.user = userOf(event.cookies.get(COOKIE));
+	// by the route, not the address: that one can be written in more ways (%6Danager)
+	if (jeNovy(event.locals.user) && LEN_CLENOVIA.test(event.route.id ?? '')) event.locals.user = null;
 	const [, first, ...rest] = event.url.pathname.split('/');
 	if (SITE.hostTexty && !event.locals.user && (first === 'chords' || first === 'notes' || first === 'manager')) {
 		const to = first === 'manager' ? '/lyrics' : `/lyrics${rest.length ? '/' + rest.join('/') : ''}${event.url.search}`;

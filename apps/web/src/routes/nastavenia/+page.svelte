@@ -34,8 +34,9 @@
 			<p class="sub">Prihlásený ako {page.data.user.name}. Môžeš pridávať piesne a upravovať tie svoje, správca všetky.</p>
 			<form method="POST" action="/odhlasenie" onsubmit={forgetList}><button class="btn">Odhlásiť</button></form>
 		{:else}
-			<p class="sub">Prihlás sa menom a heslom zo spevnik.mustangy.sk a môžeš pridávať a upravovať piesne.</p>
+			<p class="sub">Prihlás sa a môžeš pridávať a upravovať piesne. Meno a heslo zo spevnik.mustangy.sk platia aj tu.</p>
 			<a class="btn pri" href="/prihlasenie?spat=/nastavenia">Prihlásiť</a>
+			{#if SITE.ucty}<a class="btn" href="/prihlasenie/novy">Založiť účet</a>{/if}
 		{/if}
 	</section>
 	<section class="card">

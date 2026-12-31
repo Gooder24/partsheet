@@ -61,7 +61,7 @@
 						<button class="btn" type="button" onclick={kopiruj}>{skopirovane ? 'Skopírované' : 'Kopírovať'}</button>
 					</div>
 					{#if data.spravuje}<form method="POST" action="?/pozvanka" use:enhance={({ cancel }) => { if (!confirm('Starý odkaz prestane platiť. Vytvoriť nový?')) cancel(); return async ({ update }) => { skopirovane = false; await update(); }; }}><button class="btn sm">Nový odkaz</button></form>{/if}
-					<p class="note">Človek sa prihlási účtom zo spevnik.mustangy.sk. Kto účet nemá, môže byť v zozname len menom.</p>
+					<p class="note">{SITE.ucty ? 'Kto účet nemá, založí si ho cez tento odkaz.' : 'Človek sa prihlási účtom zo spevnik.mustangy.sk.'} V zozname môže byť aj len menom.</p>
 				</section>
 			{/if}
 		</div>

@@ -4,6 +4,7 @@ import { ownerOf } from '#lib/server/edit.ts';
 import { isAudioFile, isAudioUrl } from '#lib/server/import/audio.ts';
 import { MAX_RECORDING, heard, isJobId, listen } from '#lib/server/recording.ts';
 import { song } from '#lib/server/songs.ts';
+import { dalsiPokus } from '#lib/server/ucty.ts';
 import type { RequestHandler } from './$types';
 
 // The notes editor asks for the melody of a recording: POST a link (url) or a sound file (file), then GET ?job=<id>
@@ -15,6 +16,8 @@ function check(locals: App.Locals, id: number) {
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	check(locals, params.id);
+	const plno = locals.user && dalsiPokus(locals.user);
+	if (plno) return json({ error: plno }, { status: 429 });
 	const form = await request.formData();
 	const file = form.get('file');
 	if (file instanceof File && file.size) {

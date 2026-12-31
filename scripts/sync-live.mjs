@@ -142,11 +142,15 @@ added.forEach((file, k) => {
 const localSongsPath = path.join(path.dirname(out), 'local-songs.json');
 const localSongs = fs.existsSync(localSongsPath) ? JSON.parse(fs.readFileSync(localSongsPath, 'utf8')) : [];
 const localById = new Map(localSongs.map((l) => [l.id, l]));
-const usernames = new Set((T.get('users') ?? []).map((u) => u.username));
+// accounts people made themselves (lib/server/ucty.ts): data/ucty.json. They keep their passwords; a name the dump has too stays its
+const uctyPath = path.join(path.dirname(out), 'ucty.json');
+const vDumpe = new Set((T.get('users') ?? []).map((u) => u.username));
+const ucty = (fs.existsSync(uctyPath) ? JSON.parse(fs.readFileSync(uctyPath, 'utf8')) : []).filter((u) => !vDumpe.has(u.username));
+const usernames = new Set([...vDumpe, ...ucty.map((u) => u.username)]);
 for (const { source, ...l } of localSongs) {
   // a song deleted in Partsheet (lib/server/edit.ts deleteSong): its entry only keeps the id taken
   if (l.deleted) continue;
-  if (l.owner && !usernames.has(l.owner)) throw new Error(`local-songs.json: song ${l.id} has owner ${l.owner}, who is not a user in the dump`);
+  if (l.owner && !usernames.has(l.owner)) throw new Error(`local-songs.json: song ${l.id} has owner ${l.owner}, who is not a user in the dump nor in ucty.json`);
   const song = [...live, ...extra].find((s) => Number(s.id) === l.id);
   if (song) Object.assign(song, l.owner ? { ...l, owner: { username: l.owner } } : l);
   else {
@@ -162,7 +166,7 @@ const previous = state._fingerprint;
 const now = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Bratislava' });
 const fromDump = new Map(dumpSongs.map((s) => [Number(s.id), s]));
 const users = T.get('users') ?? [];
-const known = new Set(users.map((u) => u.username));
+const known = new Set([...users, ...ucty].map((u) => u.username));
 
 const songs = [...live, ...extra].map((s) => {
   const id = Number(s.id);
@@ -191,9 +195,9 @@ const songs = [...live, ...extra].map((s) => {
 const kept = new Set(songs.map((s) => s.id));
 for (const id of Object.keys(state)) if (!id.startsWith('_') && !kept.has(Number(id))) delete state[id];
 
-// the site is public and has no login yet: no password hashes, no activity log, no private songbooks or wishlists
+// the site is public and has no login yet: no password hashes but those of ucty.json, no activity log, no private songbooks or wishlists
 T.set('songs', songs);
-T.set('users', users.map((u) => ({ ...u, password: '' })));
+T.set('users', [...users.map((u) => ({ ...u, password: '' })), ...ucty.map((u) => ({ id: u.id, username: u.username, name: u.username, password: u.hash, group_id: null, date_created: u.kedy, admin: 0 }))]);
 // songbooks made or changed in Partsheet (lib/server/songbookEdit.ts): data/local-songbooks.json, rows like the dump's;
 // one with the id of a dump's songbook replaces it, and one with is_public 0 was removed
 const localPath = path.join(path.dirname(out), 'local-songbooks.json');
@@ -205,7 +209,7 @@ for (const t of ['activity_log', 'login_tokens', 'wishlist_songs', 'wishlist_son
 
 // the engine derives the lyrics and search text, so a change to it rebuilds the database too
 const engine = ['chords.js', 'lyrics.js'].map((f) => fs.readFileSync(new URL(`../packages/engine/src/${f}`, import.meta.url), 'utf8'));
-const fingerprint = crypto.createHash('sha1').update(JSON.stringify([songs.map((s) => [s.id, state[s.id].hash, s.is_fixed]).sort((a, b) => a[0] - b[0]), local, localSongs, engine])).digest('hex');
+const fingerprint = crypto.createHash('sha1').update(JSON.stringify([songs.map((s) => [s.id, state[s.id].hash, s.is_fixed]).sort((a, b) => a[0] - b[0]), local, localSongs, engine, ...(ucty.length ? [ucty] : [])])).digest('hex');
 if (fs.existsSync(out) && previous === fingerprint) {
   console.log(`${CATEGORY}: ${songs.length} songs, nothing changed`);
   process.exit(75);

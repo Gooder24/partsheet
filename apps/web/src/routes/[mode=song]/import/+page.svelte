@@ -121,9 +121,9 @@
 					{#each data.categories as c}<option value={c} selected={c === data.defaultCategory}>{c}</option>{/each}
 				</select>
 			</label>
-			<label class="f"><span>Zdroj (nepovinné)</span>
+			{#if !data.novy}<label class="f"><span>Zdroj (nepovinné)</span>
 				<input name="source" autocomplete="off" placeholder="napr. Godzone spevník, Kapucíni a Stanley" />
-			</label>
+			</label>{/if}
 		</div>
 		<div class="ticks">
 			<label class="chk"><input type="checkbox" name="private" /><span>Súkromné<small>uvidíš ich len ty</small></span></label>
@@ -155,7 +155,7 @@
 		<section class="sites" aria-label="Odkiaľ vie {SITE.nazov} prečítať pieseň">
 			<h3>Overené stránky a čo z piesne prečítajú</h3>
 			<ul>{#each SITES as s (s.id)}{@render site(s, about(s))}{/each}</ul>
-			<p class="help">Overené {checked} na skutočných piesňach. Odkaz musí viesť na jednu pieseň. Inú stránku môžeš skúsiť, výsledok si potom skontroluj.</p>
+			<p class="help">Overené {checked} na skutočných piesňach. Odkaz musí viesť na jednu pieseň.{data.novy ? '' : ' Inú stránku môžeš skúsiť, výsledok si potom skontroluj.'}</p>
 			<h3>Odtiaľto pieseň skopíruj do Textu</h3>
 			<ul>{#each PASTE_ONLY as s (s.id)}{@render site(s, 'pieseň ukáže len prehliadaču')}{/each}</ul>
 		</section>

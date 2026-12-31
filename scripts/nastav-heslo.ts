@@ -5,6 +5,7 @@
 //   node scripts/nastav-heslo.ts <db> <username> --mustangy                               back to the old site's password
 // The web reads the database live, so nothing has to restart.
 import fs from 'node:fs';
+import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from '../apps/web/src/lib/server/heslo.ts';
 
@@ -27,6 +28,11 @@ if (flag('--mustangy')) {
 	process.exit(0);
 }
 
+// an account someone made themselves (lib/server/ucty.ts) has its password in ucty.json too, which the sync reads
+const uctyFile = path.join(path.dirname(dbFile), 'ucty.json');
+const ucty: { username: string; hash: string }[] = fs.existsSync(uctyFile) ? JSON.parse(fs.readFileSync(uctyFile, 'utf8')) : [];
+const vlastny = ucty.find((u) => u.username === username);
+
 const password = fs.readFileSync(0, 'utf8').replace(/\r?\n$/, '');
 if (password.length < 8) throw new Error('heslo na stdin má menej ako 8 znakov');
 if (!exists && !newName) throw new Error(`účet ${username} nie je; nový založí --novy "Meno"`);
@@ -37,6 +43,11 @@ if (newName) {
 		.run(username, newName, hashPassword(password), flag('--spravca') ? 1 : 0);
 	console.log(`${username}: nový účet${flag('--spravca') ? ' (správca)' : ''} s heslom len v Dvorišti`);
 } else {
-	db.prepare('UPDATE users SET password_hash = ? WHERE username = ?').run(hashPassword(password), username);
+	const hash = hashPassword(password);
+	db.prepare('UPDATE users SET password_hash = ? WHERE username = ?').run(hash, username);
+	if (vlastny) {
+		vlastny.hash = hash;
+		fs.writeFileSync(uctyFile, JSON.stringify(ucty, null, 2) + '\n', { mode: 0o600 });
+	}
 	console.log(`${username}: heslo je len v Dvorišti, spevnik.mustangy.sk sa už nepýta`);
 }
