@@ -6,6 +6,7 @@
 	// still only look at another song and leave the plátno where it is.
 	import { onMount, tick } from 'svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
+	import { samCtrl } from '#lib/samCtrl.ts';
 	import { stepAt, upcoming } from '#lib/premietanie.ts';
 	import { akordovy, doplnAkordy, hraSa, lenSlova, riadkySlajdu, vedlaSeba, type ProgAkordy } from '#lib/akordy.ts';
 	import Pozvanka from '#lib/components/Pozvanka.svelte';
@@ -17,13 +18,14 @@
 	// svelte-ignore state_referenced_locally
 	const live = connect(data.kod, 'hudobnik');
 	const stav = $derived(live.stav);
-	let akordy = $state.raw<{ prog: number; songs: ProgAkordy[] } | null>(null);
-	let nacitava = -1;
+	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(null);
+	let nacitava = '';
 	$effect(() => {
-		if (!stav || stav.prog === akordy?.prog || nacitava === stav.prog) return;
-		const prog = (nacitava = stav.prog);
+		const chce = stav && `${stav.prog}:${stav.ton ?? 0}`;
+		if (!chce || nacitava === chce || (akordy && chce === `${akordy.prog}:${akordy.ton}`)) return;
+		nacitava = chce;
 		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })
-			.catch(() => { /* asked again with the next change */ }).finally(() => { if (nacitava === prog) nacitava = -1; });
+			.catch(() => { /* asked again with the next change */ }).finally(() => { if (nacitava === chce) nacitava = ''; });
 	});
 
 	// the song opened by hand, null while the page goes with the plátno
@@ -98,8 +100,10 @@
 		zaklad = innerWidth < 600 ? 14 : 20;
 		live.open();
 		const spi = keepAwake();
-		return () => { live.close(); spi(); };
+		const ctrl = samCtrl(() => vedie && stav && live.blank(!stav.blank));
+		return () => { live.close(); spi(); ctrl(); };
 	});
+	const transponuj = (o: number) => { if (song) void live.ask({ op: 'ton', id: song.id, o }); };
 	const ukaz = (k: number) => { if (akordy?.songs[k]) vlastna = k === hra ? null : k; };
 
 	// this device moves the plátno; remembered for this plátno until it is switched off
@@ -144,12 +148,14 @@
 
 {#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} class:spieva={spieva.has(r) && !teraz.has(r)} class:doplnene={doplneny.doplnene.has(r)} data-r={r}>{#if !text && akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
 
+{#snippet tonina()}{#if song?.key && !data.cita && !text}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{song.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
+
 <div class="hud">
 	<header>
 		<div class="co">
 			<h1>{song?.title ?? (live.gone ? 'Toto plátno už nie je' : stav && !stav.queue.length ? 'Program je prázdny' : 'Načítavam')}</h1>
-			<p>{#if song}{#if song.key}<b class="key">{song.key}</b>{/if}{#if song.kapo}<span>kapo {song.kapo}</span>{/if}<span>{i + 1}. z {akordy!.songs.length}</span>{/if}
-				{#if !live.online}<span class="bez" role="status">bez spojenia, skúšam znova</span>{/if}</p>
+			<p>{#if song}{#if song.key && (data.cita || text)}<b class="key">{song.key}</b>{/if}{@render tonina()}{#if song.kapo}<span>kapo {song.kapo}</span>{/if}<span>{i + 1}. z {akordy!.songs.length}</span>{/if}
+				{#if !live.online}<span class="bez" role="status">bez spojenia, skúšam znova</span>{:else if live.error}<span class="bez" role="alert">{live.error}</span>{/if}</p>
 		</div>
 		<div class="ovl">
 			<div class="pohlad" role="group" aria-label="Čo ukázať"><button aria-pressed={!text} onclick={() => zobraz(false)}>Akordy</button><button aria-pressed={text} onclick={() => zobraz(true)}>Text</button></div>
@@ -189,6 +195,10 @@
 	h1{font:800 30px/1.05 var(--display)}
 	.co p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:15.5px;color:var(--sivy);margin-top:5px}
 	.key{background:var(--akordy);color:var(--toner);border-radius:6px;padding:2px 9px;font:800 19px/1.2 var(--display)}
+	.ton{display:inline-flex;align-items:center;height:38px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);overflow:hidden}
+	.ton button{width:46px;height:100%;border:0;background:none;color:var(--toner);font:700 22px/1 var(--text);cursor:pointer}
+	.ton button:hover{background:var(--stol)}
+	.ton b{min-width:44px;text-align:center;font:800 19px/1 var(--display)}
 	.bez{color:var(--chyba);font-weight:700}
 	.ovl{display:flex;flex-wrap:wrap;gap:8px}
 	.ovl .btn{height:46px}

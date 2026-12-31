@@ -18,6 +18,8 @@ export type Stav = {
 	rev: number;
 	/** grows when the program or a song's slides change: then the songs are fetched again */
 	prog: number;
+	/** grows when a song of the program is played in another key: only the chords are fetched again, the words stay */
+	ton?: number;
 	/** the songbook the program was loaded from, as a title */
 	from: string | null;
 	queue: number[];

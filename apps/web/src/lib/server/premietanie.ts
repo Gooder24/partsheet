@@ -4,12 +4,11 @@ import path from 'node:path';
 import { all, dbFile, one } from './db.ts';
 import { now, subor } from './subor.ts';
 import type { User } from './auth.ts';
-import { transposeContent } from '@partsheet/engine';
 import { BELONGS } from './manager.ts';
 import { programy } from './programStore.ts';
 import { songbookKeys } from './songbookKeys.ts';
-import { keyOf, stepsTo } from '#lib/key.ts';
-import type { ProgAkordy } from '#lib/akordy.ts';
+import { keyOf, normalSteps, stepsTo } from '#lib/key.ts';
+import { posunAkordy, type ProgAkordy } from '#lib/akordy.ts';
 import { breakLine, draftSlides, parseSlides, stepsOf } from '#lib/slides.ts';
 import { datum, denSlavenia } from '#lib/program/den.ts';
 import { krokyModlitby, VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
@@ -54,7 +53,9 @@ export function saveSlides(songId: number, text: string | null, by: string) {
 // ---- screens ----
 
 type Screen = { code: string; name: string; owner: number | null; created: string; from: string | null; queue: number[]; pos: Pos;
-	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null; hra?: string };
+	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null; hra?: string;
+	/** the keys songs are played in here, over the ones of the songbook; `ton` counts their changes */
+	tony?: Record<number, string>; ton?: number };
 type Role = 'platno' | 'ovladac';
 type Sub = { role: Role; send: (s: Stav, byte?: number) => void };
 
@@ -98,7 +99,7 @@ function hraOf(s: Screen) {
 const najdi = (id: string) => (lenCita(id) ? [...screens.values()].find((s) => s.owner !== null && s.hra === id) : screens.get(id));
 
 const miestoOf = (code: string) => { const m = miestoPlatna(code); return m && { id: m.id, meno: m.meno }; };
-const stavOf = (s: Screen): Stav => ({ name: s.name, miesto: miestoOf(s.code), zariadenie: s.zariadenie, kniha: s.kniha, claimed: s.owner !== null, rev: s.rev, prog: s.prog, from: s.from, queue: s.queue, pos: s.pos,
+const stavOf = (s: Screen): Stav => ({ name: s.name, miesto: miestoOf(s.code), zariadenie: s.zariadenie, kniha: s.kniha, claimed: s.owner !== null, rev: s.rev, prog: s.prog, ton: s.ton ?? 0, from: s.from, queue: s.queue, pos: s.pos,
 	blank: s.blank, look: s.look, outputs: obrazovky(s), hra: s.owner === null ? null : hraOf(s) });
 const obrazovky = (s: Screen) => [...(subs.get(s.code) ?? [])].filter((x) => x.role === 'platno').length;
 
@@ -365,20 +366,23 @@ export function zasobaOf(code: string): Zasoba | null {
 }
 
 /** The songs of a screen's program with chords, each in the key its songbook plays it in: what the musicians see. */
-export function akordyOf(code: string): { prog: number; songs: ProgAkordy[] } | null {
+export function akordyOf(code: string): { prog: number; ton: number; songs: ProgAkordy[] } | null {
 	const s = najdi(code);
 	if (!s) return null;
-	const keys = s.kniha ? songbookKeys(s.kniha) : {};
+	const keys = tonyOf(s);
 	const ids = s.queue.filter((id) => id > 0);
 	const rows = new Map((ids.length ? all<{ id: number; content: string; capo: number | null }>(`SELECT id, content, capo FROM songs WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) : []).map((r) => [r.id, r]));
-	return { prog: s.prog, songs: songsOf(s).map((p) => {
+	return { prog: s.prog, ton: s.ton ?? 0, songs: songsOf(s).map((p) => {
 		const r = rows.get(p.id);
 		// a hymn, a prayer, and a song that is gone or private to someone else have only what is projected
 		if (!r || !p.steps.length) return { id: p.id, title: p.title, artist: p.artist, key: null, kapo: 0, content: p.steps.map((x) => x.lines.join('\n')).join('\n\n') };
 		const steps = keys[p.id] ? stepsTo(r.content, keys[p.id]) : null;
-		return { id: p.id, title: p.title, artist: p.artist, key: keyOf(r.content, steps ?? 0), kapo: steps ? 0 : (r.capo ?? 0), content: steps ? transposeContent(r.content, steps) : r.content };
+		return { id: p.id, title: p.title, artist: p.artist, key: keyOf(r.content, steps ?? 0), kapo: steps ? 0 : (r.capo ?? 0), content: steps ? posunAkordy(r.content, steps) : r.content };
 	}) };
 }
+
+/** The key of each song that is not played as written: the songbook's, and what was changed here during the mass. */
+const tonyOf = (s: Screen): Record<number, string> => ({ ...(s.kniha ? songbookKeys(s.kniha) : {}), ...s.tony });
 
 /** A song or its slides changed: the screens that have it in their program fetch it again. */
 export function songChanged(songId: number) {
@@ -398,6 +402,8 @@ export type Op =
 	| { op: 'add'; odkaz: string }
 	| { op: 'add'; t: string; text: string }
 	| { op: 'add'; modlitba: string }
+	/** a song of the program `o` semitones higher (lower when negative) than it is played now */
+	| { op: 'ton'; id: number; o: number }
 	| { op: 'look'; bg?: Background; url?: string; tma?: number; pismo?: number }
 	| { op: 'name'; name: string }
 	/** `pred`: how many ms ago it was asked for, on a device that had no signal till now */
@@ -466,6 +472,18 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		povedzMobilom(s, user);
 		return stavOf(s);
 	}
+	if (o.op === 'ton') {
+		// whoever has the code: the one who plays need not be signed in. The words and the place on the plátno stay.
+		const id = int(o.id) ?? 0, by = int(o.o) ?? 0;
+		const r = id > 0 && s.queue.includes(id) ? one<{ content: string }>('SELECT content FROM songs WHERE id = ?', id) : undefined;
+		if (!r) return 'Takú pieseň v programe nemáme.';
+		const teraz = tonyOf(s)[id], key = keyOf(r.content, normalSteps((teraz ? (stepsTo(r.content, teraz) ?? 0) : 0) + by));
+		if (!key) return 'Táto pieseň nemá akordy.';
+		s.tony = { ...s.tony, [id]: key };
+		s.ton = (s.ton ?? 0) + 1;
+		changed(s);
+		return stavOf(s);
+	}
 	// the tablet by the altar picks among the songbooks of its own place without signing in
 	const m = o.op === 'book' ? miestoPlatna(code) : null;
 	if (!user && !(m && spevnikyPlatna(m.id).includes(int(o.id) ?? 0))) return 'Na toto sa treba prihlásiť.';
@@ -474,6 +492,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		if (!b) return 'Taký spevník nemáme.';
 		requeue(s, b.ids, b.name);
 		s.kniha = int(o.id);
+		s.tony = {};
 		s.pos = { song: s.queue.length ? 0 : -1, step: -1 };
 		s.blank = false;
 		changed(s, true);
@@ -482,6 +501,8 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		if (!ids) return 'Program neprišiel celý, skús to znova.';
 		const known = exists(ids);
 		requeue(s, ids.filter((id) => known.has(id)), s.from);
+		// no longer the songbook, but its songs are still played in its keys
+		s.tony = tonyOf(s);
 		s.kniha = null;
 		changed(s, true);
 	} else if (o.op === 'add') {
@@ -494,6 +515,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		const ids = s.queue.slice();
 		ids.splice(s.pos.song + 1, 0, id);
 		requeue(s, ids, s.from);
+		s.tony = tonyOf(s);
 		s.kniha = null;
 		changed(s, true);
 	} else if (o.op === 'look') {

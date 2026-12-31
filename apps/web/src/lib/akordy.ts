@@ -1,6 +1,6 @@
 // What a musician sees while the words are on the plátno: the whole song with chords, with the lines that are being
 // projected marked in it.
-import { isChordLine, isMarkLine } from '@partsheet/engine';
+import { detectUseInternationalNotation, isChordLine, isMarkLine, transposeChordLine, transposeContent } from '@partsheet/engine';
 import { fold } from './search.ts';
 import type { Step } from './slides.ts';
 
@@ -9,6 +9,16 @@ export type ProgAkordy = { id: number; title: string; artist: string | null; key
 const MARK = /^\s*(?:\d{1,2}\s*[.)]|®\s*:?|R(?:ef(?:r[eé]n)?)?\.?\s*:|B\s*[.:]|Bridge\s*[.:]?|Mostík\s*[.:]?)\s*/i;
 /** A line of chords, also one that starts with the number of its stanza („1. C  G“). */
 export const akordovy = (l: string) => isChordLine(l) || isChordLine(l.replace(MARK, ''));
+// „1. C  G“, „Intro: C G“, „Medzihra: C“: chords after the name of the part, which the engine takes for words
+const S_NAZVOM = /^(\s*(?:\d{1,2}\s*[.)]|[\p{L}®]{1,14}\s*[:.])\s*)(\S.*)$/u;
+/** A song `steps` semitones higher, with every chord moved, also the ones after the name of a part. */
+export function posunAkordy(content: string, steps: number): string {
+	const intl = detectUseInternationalNotation(content), lines = content.split(/\r?\n/);
+	return transposeContent(content, steps).split('\n').map((l, i) => {
+		const m = isChordLine(lines[i]) ? null : S_NAZVOM.exec(lines[i]);
+		return m && isChordLine(m[2]) ? m[1] + transposeChordLine(m[2], steps, intl) : l;
+	}).join('\n');
+}
 const slova = (t: string) => fold(t.replace(/\{[^}]*\}/g, '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**

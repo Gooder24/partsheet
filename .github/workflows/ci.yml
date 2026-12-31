@@ -76,7 +76,7 @@ jobs:
         if: matrix.part == 'features'
         run: |
           export AGAIN=$(mktemp)
-          printf '%s\n' import kde kniznica kontrola mazanie premietanie premietanie-prenos priprava program riadky slovo spolocenstva ucet zaradenie zoznam |
+          printf '%s\n' import kde kniznica kontrola mazanie premietanie premietanie-prenos premietanie-ton priprava program riadky slovo spolocenstva ucet zaradenie zoznam |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}
           if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
 

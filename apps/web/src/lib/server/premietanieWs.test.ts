@@ -12,6 +12,7 @@ skusobnaDb(`
 	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content) VALUES
 		(10, 'Prvá', 2, 1, 0, '', '', '1. Prvá sloha' || char(10) || char(10) || '2. Druhá sloha' || char(10) || char(10) || '3. Tretia sloha'),
 		(11, 'Druhá', 2, 1, 0, '', '', '1. Jedna sloha'),
+		(14, 'S akordmi', 2, 1, 0, '', '', 'C      G' || char(10) || 'Jedna sloha'),
 		(13, 'Zmenená', 2, 1, 0, '', '', '1. Jedna'),
 		(12, 'Dlhá', 2, 1, 0, '', '', '${longLyrics}');
 `);
@@ -382,6 +383,25 @@ describe('premietanie WebSocket transport', () => {
 		expect((JSON.parse(told.payload.toString()) as Stav).prog).toBe(prog + 1);
 		expect(p.programOf(code)!.prog).toBe(prog + 1);
 		screen.socket.destroy();
+	});
+
+	it('plays a song of the program in another key without loading the program again, also after a song is added', () => {
+		const code = p.newScreen();
+		p.claim(code, anna, 'Kostol');
+		const s1 = p.apply(code, { op: 'queue', ids: [14, 10] }, anna) as Stav;
+		const key = () => p.akordyOf(code)!.songs.find((x) => x.id === 14)!;
+		expect(key().key).toBe('C');
+		// the one who plays need not be signed in
+		const s2 = p.apply(code, { op: 'ton', id: 14, o: 1 }, null) as Stav;
+		p.apply(code, { op: 'ton', id: 14, o: 1 }, null);
+		expect(s2).toMatchObject({ prog: s1.prog, ton: 1, pos: s1.pos });
+		expect(key()).toMatchObject({ key: 'D', content: expect.stringMatching(/^D +A\nJedna sloha$/) });
+		p.apply(code, { op: 'add', id: 11 }, anna);
+		expect(key().key).toBe('D');
+		for (let i = 0; i < 14; i++) p.apply(code, { op: 'ton', id: 14, o: -1 }, null);
+		expect(key().key).toBe('C');
+		expect(p.apply(code, { op: 'ton', id: 10, o: 1 }, null)).toMatch(/nemá akordy/);
+		expect(p.apply(code, { op: 'ton', id: 12, o: 1 }, null)).toMatch(/nemáme/);
 	});
 
 	it('falls back to full JSON broadcast when a program has more than 254 places', async () => {

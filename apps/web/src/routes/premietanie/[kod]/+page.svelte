@@ -4,7 +4,7 @@
 	// during a song there is one thing to press, Ďalej. Every press of it is a tile, in the order the song is sung,
 	// so a repeated refrain or bridge is there each time it comes and an interlude without words is a tile too.
 	// Keys (a keyboard or a Bluetooth page-turner pedal): right, PageDown or space is Ďalej; left or PageUp is Späť;
-	// B hides the words; down and up make the next or the previous song ready.
+	// B or Ctrl alone hides the words; down and up make the next or the previous song ready.
 	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -12,10 +12,12 @@
 	import Header from '#lib/components/Header.svelte';
 	import Pozvanka from '#lib/components/Pozvanka.svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
+	import { samCtrl } from '#lib/samCtrl.ts';
 	import { LAYOUTS, nextPos, stepAt, upcoming, type Background, type Stav } from '#lib/premietanie.ts';
 	import { odkazCitania, popisCitania, type VyberCitania } from '#lib/biblia/citania.ts';
 	import { citajOdkaz } from '#lib/biblia/odkaz.ts';
 	import { celyRuzenec, DESIATKY, ruzenecDna, RUZENCE, type Ruzenec } from '#lib/program/ruzenec.ts';
+	import type { ProgAkordy } from '#lib/akordy.ts';
 	import { bez } from '#lib/program/den.ts';
 	import type { NajdenyText } from '#lib/server/biblia.ts';
 	import { vystupAdresa, type VystupAko, type VystupPozadie } from '#lib/vystup.ts';
@@ -45,7 +47,8 @@
 		live.open();
 		// opened from a songbook's Premietať: that songbook is the program
 		if (data.book) void nacitaj(data.book).then(() => goto(page.url.pathname, { replace: true, reset: false }));
-		return live.close;
+		const ctrl = samCtrl(() => stav && live.blank(!stav.blank));
+		return () => { ctrl(); live.close(); };
 	});
 	$effect(() => {
 		if (live.gone) void goto('/premietanie');
@@ -101,8 +104,41 @@
 	const prepni = (na: Zdroj) => { zdroj = na; q = ''; found = []; hladane = ''; void search(); };
 	async function pridaj(f: Najdene) {
 		if (f.hladaj !== undefined) { q = f.hladaj; void search(); hladat?.focus(); return; }
-		if (await live.ask({ op: 'add', ...f.op })) prepni('piesen');
+		if (!(await live.ask({ op: 'add', ...f.op }))) return;
+		prepni('piesen');
+		pridane = f.t;
+		if (rychlo) hladat?.focus();
 	}
+	// Enter adds the first one found, once what is found belongs to what is typed
+	const prvy = (e: KeyboardEvent) => {
+		if (e.key === 'Escape' && rychlo) rychlo = false;
+		else if (e.key === 'Enter' && found.length && hladane && hladane === q.trim()) void pridaj(found[0]);
+		else return;
+		e.preventDefault();
+	};
+	// the same search beside the slides, so a song is added without leaving the one that is on
+	let rychlo = $state(false);
+	let pridane = $state('');
+	async function rychloPridat() {
+		rychlo = !rychlo;
+		pridane = '';
+		if (!rychlo) return;
+		await tick();
+		hladat?.focus();
+	}
+
+	// the key the song on now is played in, for everyone who has the chords of this plátno open
+	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(null);
+	let nacitava = '';
+	$effect(() => {
+		const chce = stav && `${stav.prog}:${stav.ton ?? 0}`;
+		if (!chce || nacitava === chce || (akordy && chce === `${akordy.prog}:${akordy.ton}`)) return;
+		nacitava = chce;
+		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })
+			.catch(() => { /* asked again with the next change */ }).finally(() => { if (nacitava === chce) nacitava = ''; });
+	});
+	const ton = $derived(akordy?.songs[pos.song]?.id === song?.id ? akordy?.songs[pos.song] : undefined);
+	const transponuj = (o: number) => { if (song) void live.ask({ op: 'ton', id: song.id, o }); };
 	let hladat = $state<HTMLInputElement>();
 	/** Which slide of how many: of a decade it is the bead that counts. */
 	const kolky = (s: { part: number; of: number; pocet?: [number, number] }) => (s.pocet ? `${s.pocet[0]}/${s.pocet[1]}` : s.of > 1 ? `${s.part}/${s.of}` : '');
@@ -180,6 +216,24 @@
 <svelte:head><title>{stav?.name ?? data.name}, premietanie, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
+{#snippet pridavanie()}
+	<div class="f hladat"><span id="lpr">Pridať do programu</span>
+		<div class="seg tri" role="group" aria-labelledby="lpr">
+			{#each ZDROJE as [id, label] (id)}<button aria-pressed={zdroj === id} onclick={() => prepni(id)}>{label}</button>{/each}
+		</div>
+		<input bind:this={hladat} bind:value={q} oninput={search} onkeydown={prvy} placeholder={ZDROJE.find(([id]) => id === zdroj)?.[2]} aria-label="Hľadať, čo pridať" autocomplete="off" enterkeyhint="search" />
+	</div>
+	{#if zdroj === 'biblia' && !hladane && found.length}<p class="note">Dnešné čítania:</p>{/if}
+	{#if found.length}
+		<ul class="najdene">
+			{#each found as f (f.kluc)}
+				<li><button onclick={() => pridaj(f)}><b>{f.t}</b>{#if f.s}<span>{f.s}</span>{/if}</button></li>
+			{/each}
+		</ul>
+	{:else if hladane.length >= 2}<p class="note">{zdroj === 'biblia' ? 'V Biblii nič také nie je.' : zdroj === 'ruzenec' ? 'Také tajomstvo ruženec nemá.' : 'Nič také v knižnici.'}</p>{/if}
+{/snippet}
+{#snippet tonina()}{#if ton?.key}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{ton.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
+
 <Header mode="manager" />
 <div class="shell ovladac">
 	<aside class="program">
@@ -221,20 +275,7 @@
 			<p class="note">Program je prázdny. Vyber spevník, alebo pridaj pieseň.</p>
 		{/if}
 
-		<div class="f hladat"><span id="lpr">Pridať do programu</span>
-			<div class="seg tri" role="group" aria-labelledby="lpr">
-				{#each ZDROJE as [id, label] (id)}<button aria-pressed={zdroj === id} onclick={() => prepni(id)}>{label}</button>{/each}
-			</div>
-			<input bind:this={hladat} bind:value={q} oninput={search} placeholder={ZDROJE.find(([id]) => id === zdroj)?.[2]} aria-label="Hľadať, čo pridať" autocomplete="off" enterkeyhint="search" />
-		</div>
-		{#if zdroj === 'biblia' && !hladane && found.length}<p class="note">Dnešné čítania:</p>{/if}
-		{#if found.length}
-			<ul class="najdene">
-				{#each found as f (f.kluc)}
-					<li><button onclick={() => pridaj(f)}><b>{f.t}</b>{#if f.s}<span>{f.s}</span>{/if}</button></li>
-				{/each}
-			</ul>
-		{:else if hladane.length >= 2}<p class="note">{zdroj === 'biblia' ? 'V Biblii nič také nie je.' : zdroj === 'ruzenec' ? 'Také tajomstvo ruženec nemá.' : 'Nič také v knižnici.'}</p>{/if}
+		{#if !rychlo}{@render pridavanie()}{/if}
 		{#if live.error}<p class="err" role="alert">{live.error}</p>{/if}
 	</aside>
 
@@ -252,11 +293,19 @@
 					<p class="when">{song.artist ?? 'bez interpreta'}{#if song.drafted}, slajdy sú návrh z textu piesne{/if}</p>
 				</div>
 				<div class="nast">
+					{@render tonina()}
+					<button class="btn" aria-expanded={rychlo} aria-controls="rychlo" onclick={rychloPridat}>Pridať pieseň</button>
 					{#if stav?.hra}<button class="btn" onclick={() => (pozvat = true)}>QR kód na akordy</button>{/if}
 					{#if song.id > 0}<a class="btn" href="/lyrics/song/{song.id}/slajdy?spat={encodeURIComponent(page.url.pathname)}">Upraviť slajdy</a>{/if}
 					<button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button>
 				</div>
 			</div>
+			{#if rychlo}
+				<div class="rychlo" id="rychlo">
+					{@render pridavanie()}
+					<p class="note" role="status">{pridane ? `Pridané hneď za túto pieseň: ${pridane}` : 'Enter pridá prvú nájdenú hneď za túto pieseň.'}</p>
+				</div>
+			{/if}
 			{#each song.problems as p}<p class="err">{p}</p>{/each}
 			<p class="kde" class:bezne={!stav?.blank && !!onScreen?.lines.length} role="status">
 				{#if stav?.blank}Slová sú skryté, na plátne je len pozadie.
@@ -401,6 +450,12 @@
 	.najdene{max-height:44vh;overflow:auto}
 	.hladat .seg button{height:38px;font-size:14.5px}
 	.program .note{margin:0}
+	.rychlo{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding:14px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier)}
+	.rychlo .note{margin:0}
+	.ton{display:inline-flex;align-items:center;height:48px;border:1.5px solid var(--linka);border-radius:10px;background:var(--papier);overflow:hidden}
+	.ton button{width:46px;height:100%;border:0;background:none;color:var(--toner);font:700 22px/1 var(--text);cursor:pointer}
+	.ton button:hover{background:var(--stol)}
+	.ton b{min-width:44px;text-align:center;font:800 19px/1 var(--display)}
 
 	.hore{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
 	.hore > div:first-child{flex:1;min-width:220px}
