@@ -49,7 +49,7 @@
 	// the parts side by side where the screen is wide enough, so nothing has to be scrolled while playing
 	let sirka = $state(0), vyska = $state(0), znak = $state(0);
 	const OKRAJ = 20;
-	const vedla = $derived(znak && sirka >= 700 ? vedlaSeba(lines, sirka - 2 * OKRAJ, vyska - 2 * OKRAJ, znak, vlastne ?? 15, vlastne ?? 30) : null);
+	const vedla = $derived(znak && sirka >= 700 ? vedlaSeba(lines, sirka - 2 * OKRAJ - 10, vyska - 2 * OKRAJ, znak, vlastne ?? 15, vlastne ?? 30) : null);
 	const px = $derived(vlastne ?? vedla?.px ?? zaklad);
 	onMount(() => {
 		const zmeraj = () => {
@@ -121,7 +121,7 @@
 <svelte:head><title>{stav?.name || data.name}, pre hudobníkov, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
-{#snippet riadok(r: number)}{@const line = lines[r] ?? ''}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
+{#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
 
 <div class="hud">
 	<header>
