@@ -9,7 +9,7 @@ import path from 'node:path';
 
 // The pages a phone opens without a signal. Their code is kept in the phone; the editors, Premietanie and the rest need the
 // server anyway, so their code comes when someone opens them (src/service-worker).
-const WITHOUT_SIGNAL = /\/routes\/(\[mode=song\]\/(song\/\[id=id\]\/)?|manager\/(\[id=id\]\/(tlac\/)?)?|nastavenia\/|platno\/(\[kod\]\/(hudobnik\/)?)?|obal\/.*)?\+(page|layout|error)\.(svelte|ts)$/;
+const WITHOUT_SIGNAL = /\/routes\/(\[mode=song\]\/(song\/\[id=id\]\/)?|manager\/(\[id=id\]\/(tlac\/)?)?|nastavenia\/|platno\/(kde\/|akordy\/|\[kod\]\/(hudobnik\/)?)?|obal\/.*)?\+(page|layout|error)\.(svelte|ts)$/;
 
 /** Gives the service worker `virtual:bez-signalu`, the files those pages are made of: the client is built before it. */
 function withoutSignal(): Plugin {

@@ -16,6 +16,7 @@ import { krokyModlitby, VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
 import { cistyText, cisloTextu, slovo, textCisla } from './texty.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
+import { oznam } from './oznamenia.ts';
 import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
 
 // Premietanie keeps two files next to the database, which the sync rebuilds but never touches (as song-notes.json):
@@ -344,6 +345,16 @@ export type Op =
 	/** `pred`: how many ms ago it was asked for, on a device that had no signal till now */
 	| { op: 'premietac'; id: string; meno: string; pred?: number };
 
+// the phones of whoever projects hear of it; a box nobody is signed in on tells whoever made the plátno
+const povedane = new Map<string, number>();
+function povedzMobilom(s: Screen, user: User | null) {
+	const kto = user?.id ?? s.owner;
+	// the page opened again, or the same choice twice, is not news
+	if (kto === null || Date.now() - (povedane.get(s.code) ?? 0) < 20_000) return;
+	povedane.set(s.code, Date.now());
+	void oznam(kto, { title: `Premietaš: ${s.name}`, body: 'Ťukni a prepínaj plátno z tohto mobilu.', url: `/premietanie/${s.code}` }, s.zariadenie?.id);
+}
+
 const int = (v: unknown) => (Number.isInteger(v) ? (v as number) : null);
 
 /**
@@ -385,6 +396,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		if (s.zariadenie && s.zariadenie.id !== id && (s.zariadenie.kedy ?? 0) > kedy) return stavOf(s);
 		s.zariadenie = { id, meno: String(o.meno ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'zariadenie', kedy };
 		changed(s);
+		povedzMobilom(s, user);
 		return stavOf(s);
 	}
 	// the tablet by the altar picks among the songbooks of its own place without signing in

@@ -25,7 +25,7 @@ const PLATNA = 'platna';
 // the fonts with the letters of other languages, once a song needed them: the same files in every build, so a new one leaves them
 const LETTERS = 'pisma';
 // the pages of a plátno that a tablet or the box by the projector starts from; they survive a cleaning of the download
-const PLATNO = /^\/platno(\/[A-Z0-9]{6}(\/hudobnik)?)?(\/__data\.json)?$/;
+const PLATNO = /^\/platno(\/(kde|akordy|[A-Z0-9]{6}(\/hudobnik)?))?(\/__data\.json)?$/;
 // a slow network waits this long before a kept copy is shown instead
 const PATIENCE = 4000;
 // after the network failed or ran out of patience, pages come from the phone at once for this long: the start
@@ -323,6 +323,26 @@ self.addEventListener('fetch', (event) => {
 		// did anything change since? asked beside the answer, never before it
 		event.waitUntil(sync(Date.now() < savedUntil, IN_USE));
 	} else event.respondWith(url.pathname === '/' || url.pathname === '/__data.json' ? start(request) : networkFirst(request));
+});
+
+// ---- projecting has started (lib/server/oznamenia.ts) ----
+
+// The message itself is empty, what it is about says the server. It is always shown, also when that cannot be asked:
+// an iPhone takes the permission away from a page that gets a message and shows nothing.
+self.addEventListener('push', (event) => {
+	event.waitUntil((async () => {
+		const o = await fetch('/premietanie/oznamenia', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+		await self.registration.showNotification(o?.title ?? 'Premietanie', { body: o?.body ?? 'Ťukni a ovládaj plátno z tohto mobilu.', icon: '/icon-192.png', tag: 'premietanie', data: o?.url ?? '/premietanie' });
+	})());
+});
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const url = new URL(String(event.notification.data ?? '/premietanie'), self.location.origin).href;
+	event.waitUntil((async () => {
+		// the controller that is open already comes forward, a song somebody plays from is left alone
+		const open = (await self.clients.matchAll({ type: 'window' })).find((c) => c.url.split('?')[0] === url);
+		await (open ? open.focus() : self.clients.openWindow(url));
+	})());
 });
 
 // ---- the whole songbook in the phone ----

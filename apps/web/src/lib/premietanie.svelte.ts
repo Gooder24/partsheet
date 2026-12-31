@@ -40,6 +40,10 @@ export function toto(): Zariadenie {
 /** Whether this device projects at the plátno; remembered until another place's plátno takes it. */
 export const premietam = (kod: string) => citaj(PREMIETAC) === kod;
 export const budemPremietat = (kod: string | null) => pis(PREMIETAC, kod);
+/** The plátno this browser is, or was last. */
+export const naposledy = () => citaj('partsheet.platno');
+export const pamatajPlatno = (kod: string) => pis('partsheet.platno', kod);
+export const zabudniPlatno = () => pis('partsheet.platno', null);
 /** Since when this device wants the plátno and has not told the server yet (no signal); null when it has nothing to say. */
 export const chcemOd = (kod: string) => { const [k, t] = (citaj(PREVZIAT) ?? '').split(' '); return k === kod ? Number(t) || null : null; };
 export const chcem = (kod: string, od: number | null) => pis(PREVZIAT, od === null ? null : `${kod} ${od}`);

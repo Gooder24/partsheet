@@ -2,12 +2,19 @@
 	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
+	import OznamMobil from '#lib/components/OznamMobil.svelte';
+	import { invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 	import { SITE } from '#lib/web.ts';
 
 	let { data, form }: PageProps = $props();
 	const q = $derived(data.book ? `?spevnik=${data.book}` : '');
 	let kam = $state<number | ''>();
+	// a projector turned on meanwhile shows here by itself
+	$effect(() => {
+		const t = setInterval(() => { if (document.visibilityState === 'visible') void invalidateAll(); }, 10_000);
+		return () => clearInterval(t);
+	});
 	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 </script>
 
@@ -19,6 +26,7 @@
 	<main class="premietanie">
 		<h1 class="page">Premietanie</h1>
 		<p class="intro">Slová piesní na plátne alebo televízore. Obrazovku ovládaš odtiaľto, z tabletu alebo mobilu.</p>
+		<p class="tu"><a class="btn" href="/platno/kde">Premietať z tohto zariadenia</a></p>
 
 		{#if data.miesta.length}
 			<h3 class="sec">Miesta</h3>
@@ -52,6 +60,8 @@
 			</ul>
 		{/if}
 
+		<OznamMobil />
+
 		<h3 class="sec">Pridať plátno</h3>
 		<ol class="kroky">
 			<li>Na počítači pri projektore alebo televízore otvor v prehliadači <b>{data.host}/platno</b>.</li>
@@ -76,7 +86,8 @@
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
 <style>
 	.premietanie{max-width:760px}
-	.premietanie h3.sec{margin-top:30px}
+	.premietanie :global(h3.sec){margin-top:30px}
+	.tu{margin-top:14px}
 	.platna{list-style:none;display:flex;flex-direction:column;gap:10px}
 	.platna button{width:100%;text-align:left;cursor:pointer;font:400 16px/1.4 var(--text);color:var(--toner)}
 	.platna :is(a,button){display:grid;grid-template-columns:1fr auto;gap:2px 16px;background:var(--papier);border:1px solid var(--linka);border-radius:10px;padding:14px 16px;transition:border-color var(--pohyb)}
