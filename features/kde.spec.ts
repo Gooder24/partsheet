@@ -61,6 +61,74 @@ try {
 	for (let i = 0; i < 6; i++) await vedla.getByRole('button', { name: 'Väčšie písmo' }).click();
 	await vedla.waitForTimeout(600);
 	ok(await vidno(), 'pri väčšom písme časť, ktorá sa spieva, nie je vidno');
+
+	// ---- the phone of whoever projects: the whole song in squares over Ďalej, nothing to scroll, another song by its number ----
+	await mobil.setViewportSize({ width: 390, height: 700 });
+	await mobil.reload();
+	await mobil.locator('.slajd[aria-current]').waitFor();
+	const zmesti = () => mobil.evaluate(() => ({ y: scrollY, dole: [...document.querySelectorAll('.slajd')].at(-1)!.getBoundingClientRect().bottom, lista: document.querySelector('.lista')!.getBoundingClientRect().top, sirka: document.documentElement.scrollWidth }));
+	const cele = async (co: string) => { const z = await zmesti(); ok(z.y === 0 && z.dole <= z.lista && z.sirka <= 390, `${co}: štvorčeky sa na mobil nezmestia: ${JSON.stringify(z)}`); };
+	await cele('krátka pieseň');
+	await shot(mobil, '04-stvorceky');
+	// as long as a real evening: eleven songs, this one of 14 parts, then of 21
+	for (const casti of [14, 21]) {
+		await mobil.route('**/program.json', async (r) => {
+			const res = await r.fetch(), body = await res.json(), kroky = body.songs[0].steps.filter((s: { lines: string[] }) => s.lines.length);
+			body.songs = Array.from({ length: 11 }, (_, i) => ({ ...body.songs[i ? 1 : 0], id: body.songs[i ? 1 : 0].id }));
+			body.songs[0].steps = Array.from({ length: casti }, (_, i) => kroky[i % kroky.length]);
+			await r.fulfill({ response: res, json: body });
+		});
+		await mobil.reload();
+		await mobil.locator('.slajd').nth(casti - 1).waitFor();
+		await mobil.locator('.cisla button').nth(10).waitFor();
+		await cele(`${casti} častí`);
+		await shot(mobil, `04-stvorceky-${casti}`);
+		await mobil.unroute('**/program.json');
+	}
+	await mobil.reload();
+	await mobil.locator('.slajd[aria-current]').waitFor();
+
+	// ---- the others: from Spevníky without signing in, to a page that goes with the plátno and moves nothing ----
+	const hostia = await browser.newContext({ viewport: { width: 390, height: 844 } });
+	const h = await hostia.newPage();
+	h.on('pageerror', (e) => errors.push(`hosť: ${e}`));
+	await h.goto(`${base}/manager`);
+	await h.getByText('Práve sa premieta').first().waitFor();
+	await shot(h, '05-spevniky');
+	await h.getByRole('link', { name: 'Pripojiť sa' }).click();
+	await h.waitForURL(/\/platno\/[a-z2-9]{10}\/hudobnik$/);
+	await h.locator('.teraz').first().waitFor();
+	ok(!(await h.getByRole('button', { name: 'Vediem plátno' }).count()), 'hosť môže viesť plátno');
+	const hra = new URL(h.url()).pathname.split('/')[2];
+	rovne(await h.evaluate(async (x) => (await fetch(`/platno/${x}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'set', blank: true }) })).status, hra), 404, 'hosť pohol plátnom');
+	// ---- the second stanza has no chords of its own: whoever plays sees those of the first over it, whoever sings the words ----
+	await mobil.locator('.slajd', { hasText: 'Druhá sloha' }).first().click();
+	await h.locator('.teraz', { hasText: 'Druhá sloha' }).waitFor();
+	rovne(await h.locator('.teraz b').allTextContents().then((l) => l.map((x) => x.trim().replace(/\s+/g, ' '))), ['C G', 'Am F'], 'akordy nad druhou slohou');
+	await shot(h, '06-druha-sloha');
+	await h.getByRole('button', { name: 'Text', exact: true }).click();
+	rovne(await h.locator('main b').count(), 0, 'akordy v texte pre spevákov');
+	await h.locator('.teraz', { hasText: 'Druhá sloha' }).waitFor();
+	await shot(h, '06-text');
+	await h.reload();
+	await h.locator('.teraz', { hasText: 'Druhá sloha' }).waitFor();
+	rovne(await h.locator('main b').count(), 0, 'voľba Text po otvorení nanovo');
+	await h.getByRole('button', { name: 'Akordy', exact: true }).click();
+	await mobil.getByRole('button', { name: /^2\. Záverečná/ }).click();
+	await h.getByRole('heading', { name: 'Záverečná' }).waitFor();
+	await shot(h, '06-host');
+	await hostia.close();
+
+	// ---- the QR code on the notebook, over the chords until the words move ----
+	await vedla.bringToFront();
+	await vedla.getByRole('button', { name: 'QR kód' }).click();
+	await vedla.getByRole('img', { name: 'QR kód na akordy' }).waitFor();
+	await shot(vedla, '07-qr');
+	await mobil.getByRole('button', { name: /^Ďalej/ }).click();
+	await vedla.getByRole('dialog').waitFor({ state: 'hidden' });
+	await mobil.getByRole('button', { name: 'QR kód na akordy' }).click();
+	await mobil.getByRole('img', { name: 'QR kód na akordy' }).waitFor();
+	await shot(mobil, '08-qr-mobil');
 	await mobil.close();
 	await vedla.goto(`${base}/platno/kde`);
 	await vedla.getByText('naposledy').waitFor();

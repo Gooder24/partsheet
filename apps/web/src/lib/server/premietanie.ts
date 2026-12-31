@@ -17,6 +17,7 @@ import { cistyText, cisloTextu, slovo, textCisla } from './texty.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 import { DEFAULT_LOOK, kde, kopia, type Background, type Kopia, type Look, type Pos, type ProgSong, type Stav, type Zariadenie, type Zasoba } from '#lib/premietanie.ts';
 import { oznam } from './oznamenia.ts';
+import { SITE } from '#lib/web.ts';
 import { miesto, miestoPlatna, nastavPlatno, spevnikyKde, spevnikyPlatna } from './spolocenstva.ts';
 
 // Premietanie keeps two files next to the database, which the sync rebuilds but never touches (as song-notes.json):
@@ -53,7 +54,7 @@ export function saveSlides(songId: number, text: string | null, by: string) {
 // ---- screens ----
 
 type Screen = { code: string; name: string; owner: number | null; created: string; from: string | null; queue: number[]; pos: Pos;
-	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null };
+	blank: boolean; look: Look; rev: number; prog: number; zariadenie: Zariadenie | null; kniha: number | null; hra?: string };
 type Role = 'platno' | 'ovladac';
 type Sub = { role: Role; send: (s: Stav) => void };
 
@@ -77,9 +78,24 @@ export const cleanCode = (raw: string) => {
 	return CODE.test(code) ? code : null;
 };
 
+// The address the musicians get by a QR code and in Spevníky. Whoever has a screen's code moves its words, so they get
+// another one, which only reads: small letters, so it is never taken for a code.
+const HRA = /^[a-z2-9]{10}$/;
+export const lenCita = (id: string) => HRA.test(id);
+function hraOf(s: Screen) {
+	if (!s.hra) {
+		s.hra = Array.from(crypto.randomBytes(10), (b) => ALPHABET[b % ALPHABET.length]).join('').toLowerCase();
+		persist();
+	}
+	return s.hra;
+}
+/** The screen of a code, or of the address that only reads. */
+const najdi = (id: string) => (lenCita(id) ? [...screens.values()].find((s) => s.owner !== null && s.hra === id) : screens.get(id));
+
 const miestoOf = (code: string) => { const m = miestoPlatna(code); return m && { id: m.id, meno: m.meno }; };
 const stavOf = (s: Screen): Stav => ({ name: s.name, miesto: miestoOf(s.code), zariadenie: s.zariadenie, kniha: s.kniha, claimed: s.owner !== null, rev: s.rev, prog: s.prog, from: s.from, queue: s.queue, pos: s.pos,
-	blank: s.blank, look: s.look, outputs: [...(subs.get(s.code) ?? [])].filter((x) => x.role === 'platno').length });
+	blank: s.blank, look: s.look, outputs: obrazovky(s), hra: s.owner === null ? null : hraOf(s) });
+const obrazovky = (s: Screen) => [...(subs.get(s.code) ?? [])].filter((x) => x.role === 'platno').length;
 
 function tell(s: Screen) {
 	const stav = stavOf(s);
@@ -107,7 +123,7 @@ export function newScreen(): string {
 }
 
 export const screenStav = (code: string): Stav | null => {
-	const s = screens.get(code);
+	const s = najdi(code);
 	return s ? stavOf(s) : null;
 };
 
@@ -118,6 +134,22 @@ export function screensOf(user: User) {
 		.map((s) => ({ code: s.code, name: s.name, songs: s.queue.length, from: s.from, outputs: stavOf(s).outputs, mine: s.owner === user.id }))
 		.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
 }
+
+// when a screen was last moved, or someone began to project on it; one left on after a Mass is not being projected
+const pohlo = new Map<string, number>();
+const ESTE_IDE = 3 * 60 * 60 * 1000;
+/**
+ * What is being projected now, for Spevníky, each with the musicians' address that only reads. Someone signed in hears
+ * of all of it; everyone else of the places alone, and only while every song of the program is public.
+ */
+export function terazSaPremieta(user: User | null) {
+	return [...screens.values()].filter((s) => s.owner !== null && s.queue.length && Date.now() - (pohlo.get(s.code) ?? 0) < ESTE_IDE && obrazovky(s)
+		&& (user || (!SITE.hostTexty && miestoPlatna(s.code) && verejne(s.queue)))).map((s) => ({ hra: hraOf(s), name: s.name, from: s.from }));
+}
+const verejne = (queue: number[]) => {
+	const ids = queue.filter((id) => id > 0);
+	return !ids.length || !all(`SELECT id FROM songs WHERE public = 0 AND id IN (${ids.map(() => '?').join(',')})`, ...ids).length;
+};
 
 /** Takes over the screen that shows this code. Whoever is signed in and has the code runs it afterwards. */
 export function claim(code: string, user: User, name: string): string | null {
@@ -154,7 +186,7 @@ export function platnoMiesta(miestoId: number, user: User): string | null {
 /** What the place's page says about its projector. */
 export function premietacMiesta(miestoId: number) {
 	const m = miesto(miestoId), s = m?.platno ? screens.get(m.platno) : undefined;
-	return s ? { kod: s.code, zariadenie: s.zariadenie, outputs: stavOf(s).outputs, from: s.from, piesni: s.queue.length } : null;
+	return s ? { kod: s.code, hra: hraOf(s), zariadenie: s.zariadenie, outputs: stavOf(s).outputs, from: s.from, piesni: s.queue.length } : null;
 }
 /** A screen that shows a code (/platno) becomes the projector of a place: its page goes over to the place's plátno. */
 export function dajMiestu(code: string, miestoId: number, user: User): string | null {
@@ -198,9 +230,10 @@ function zabudni(s: Screen) {
 }
 
 /** Watches a screen: `send` gets what it shows now and every change, until the returned function is called. */
-export function subscribe(code: string, role: Role, send: (s: Stav) => void): (() => void) | null {
-	const s = screens.get(code);
+export function subscribe(id: string, ako: Role, send: (s: Stav) => void): (() => void) | null {
+	const s = najdi(id);
 	if (!s) return null;
+	const { code } = s, role = lenCita(id) ? 'ovladac' : ako;
 	const sub = { role, send };
 	if (!subs.has(code)) subs.set(code, new Set());
 	subs.get(code)!.add(sub);
@@ -233,7 +266,7 @@ function unsung(id: number): ProgSong | null {
 
 /** The songs of a screen's program with their slides, as the screen's owner sees them (their private songs too). */
 export function programOf(code: string): { prog: number; songs: ProgSong[] } | null {
-	const s = screens.get(code);
+	const s = najdi(code);
 	if (!s) return null;
 	return { prog: s.prog, songs: songsOf(s) };
 }
@@ -308,7 +341,7 @@ export function zasobaOf(code: string): Zasoba | null {
 
 /** The songs of a screen's program with chords, each in the key its songbook plays it in: what the musicians see. */
 export function akordyOf(code: string): { prog: number; songs: ProgAkordy[] } | null {
-	const s = screens.get(code);
+	const s = najdi(code);
 	if (!s) return null;
 	const keys = s.kniha ? songbookKeys(s.kniha) : {};
 	const ids = s.queue.filter((id) => id > 0);
@@ -384,6 +417,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 			}
 		}
 		if (typeof o.blank === 'boolean') s.blank = o.blank;
+		pohlo.set(s.code, Date.now());
 		changed(s);
 		return stavOf(s);
 	}
@@ -394,6 +428,7 @@ export function apply(code: string, raw: unknown, user: User | null): Stav | str
 		const kedy = Date.now() - Math.max(0, Number(o.pred) || 0);
 		// another one was turned on here after this one, only this one could not say so sooner
 		if (s.zariadenie && s.zariadenie.id !== id && (s.zariadenie.kedy ?? 0) > kedy) return stavOf(s);
+		pohlo.set(s.code, Date.now());
 		s.zariadenie = { id, meno: String(o.meno ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'zariadenie', kedy };
 		changed(s);
 		povedzMobilom(s, user);

@@ -7,7 +7,8 @@
 	import { onMount, tick } from 'svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { stepAt, upcoming } from '#lib/premietanie.ts';
-	import { akordovy, riadkySlajdu, vedlaSeba, type ProgAkordy } from '#lib/akordy.ts';
+	import { akordovy, doplnAkordy, hraSa, lenSlova, riadkySlajdu, vedlaSeba, type ProgAkordy } from '#lib/akordy.ts';
+	import Pozvanka from '#lib/components/Pozvanka.svelte';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import type { PageProps } from './$types';
 	import { SITE } from '#lib/web.ts';
@@ -34,8 +35,19 @@
 	const step = $derived(stav && ide ? stepAt(live.program, stav.pos) : null);
 	const then = $derived(stav ? upcoming(live.program, stav.pos) : null);
 	const dalsia = $derived(akordy?.songs[hra + 1]);
-	const lines = $derived(song?.content.replace(/\r\n?/g, '\n').split('\n') ?? []);
-	const teraz = $derived(riadkySlajdu(lines, step));
+	// whoever plays sees chords over every stanza, whoever sings the words alone; this device remembers which
+	const POHLAD = 'partsheet.hudobnik.pohlad';
+	let text = $state(false);
+	const zobraz = (t: boolean) => {
+		text = t;
+		try { localStorage.setItem(POHLAD, t ? 'text' : 'akordy'); } catch { /* this once */ }
+	};
+	const kroky = $derived(live.program[i]?.id === song?.id ? (live.program[i]?.steps ?? []) : []);
+	const zapis = $derived(song?.content.replace(/\r\n?/g, '\n').split('\n') ?? []);
+	const doplneny = $derived(text ? { lines: lenSlova(zapis), doplnene: new Set<number>() } : doplnAkordy(zapis, kroky));
+	const lines = $derived(doplneny.lines);
+	const spieva = $derived(riadkySlajdu(lines, step));
+	const teraz = $derived(text ? spieva : hraSa(lines, kroky, step));
 	const prvy = $derived(teraz.size ? Math.min(...teraz) : -1);
 
 	const PISMO = 'partsheet.hudobnik.pismo';
@@ -50,7 +62,7 @@
 	let sirka = $state(0), vyska = $state(0), znak = $state(0);
 	const OKRAJ = 20;
 	const vedla = $derived(znak && sirka >= 700 ? vedlaSeba(lines, sirka - 2 * OKRAJ - 10, vyska - 2 * OKRAJ, znak, vlastne ?? 15, vlastne ?? 30) : null);
-	const px = $derived(vlastne ?? vedla?.px ?? zaklad);
+	const px = $derived(vlastne ?? vedla?.px ?? (text ? zaklad + 4 : zaklad));
 	onMount(() => {
 		const zmeraj = () => {
 			if (!list) return;
@@ -80,6 +92,7 @@
 	});
 	onMount(() => {
 		let kept = 0;
+		try { text = localStorage.getItem(POHLAD) === 'text'; } catch { /* the chords */ }
 		try { kept = Number(localStorage.getItem(PISMO)); } catch { /* the default */ }
 		vlastne = kept >= 12 && kept <= 40 ? kept : null;
 		zaklad = innerWidth < 600 ? 14 : 20;
@@ -93,11 +106,19 @@
 	// svelte-ignore state_referenced_locally
 	const VEDIE = `partsheet.hudobnik.vedie.${data.kod}`;
 	let vedie = $state(false);
-	onMount(() => { try { vedie = localStorage.getItem(VEDIE) === '1'; } catch { /* off */ } });
+	onMount(() => { if (!data.cita) try { vedie = localStorage.getItem(VEDIE) === '1'; } catch { /* off */ } });
 	const prepni = () => {
 		vedie = !vedie;
 		try { if (vedie) localStorage.setItem(VEDIE, '1'); else localStorage.removeItem(VEDIE); } catch { /* this once */ }
 	};
+	// the QR code for the others is over the chords only until the words move
+	let pozvat = $state(false);
+	const kdeje = $derived(`${stav?.pos.song}:${stav?.pos.step}`);
+	$effect(() => {
+		void kdeje;
+		pozvat = false;
+	});
+
 	// from where the plátno is, also when another song was open here
 	const dalej = () => { vlastna = null; live.next(); };
 	const spat = () => { vlastna = null; live.prev(); };
@@ -121,7 +142,7 @@
 <svelte:head><title>{stav?.name || data.name}, pre hudobníkov, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
-{#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
+{#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} class:spieva={spieva.has(r) && !teraz.has(r)} class:doplnene={doplneny.doplnene.has(r)} data-r={r}>{#if !text && akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
 
 <div class="hud">
 	<header>
@@ -131,7 +152,11 @@
 				{#if !live.online}<span class="bez" role="status">bez spojenia, skúšam znova</span>{/if}</p>
 		</div>
 		<div class="ovl">
-			<button class="btn" class:zap={vedie} aria-pressed={vedie} onclick={prepni}>Vediem plátno</button>
+			<div class="pohlad" role="group" aria-label="Čo ukázať"><button aria-pressed={!text} onclick={() => zobraz(false)}>Akordy</button><button aria-pressed={text} onclick={() => zobraz(true)}>Text</button></div>
+			{#if !data.cita}
+				{#if stav?.hra}<button class="btn" onclick={() => (pozvat = true)}>QR kód</button>{/if}
+				<button class="btn" class:zap={vedie} aria-pressed={vedie} onclick={prepni}>Vediem plátno</button>
+			{/if}
 			{#if vedie}
 				<button class="btn" disabled={!stav?.queue.length} onclick={spat}>Späť</button>
 				<button class="btn pri" disabled={!stav?.queue.length} onclick={dalej}>Ďalej</button>
@@ -144,7 +169,7 @@
 	</header>
 	{#if !ide && akordy?.songs[hra]}<button class="spat" onclick={() => (vlastna = null)}>Späť na pieseň, ktorá sa premieta: <b>{akordy.songs[hra].title}</b></button>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (the keyboard scrolls it) -->
-	<main bind:this={list} bind:clientWidth={sirka} bind:clientHeight={vyska} class:vedla={!!vedla} tabindex="0" aria-label="Akordy">
+	<main bind:this={list} bind:clientWidth={sirka} bind:clientHeight={vyska} class:vedla={!!vedla} class:text tabindex="0" aria-label={text ? 'Text' : 'Akordy'}>
 		{#if song && vedla}{#each vedla.stlpce as st, k (k)}<pre class="stlpec" style="font-size:{px}px">{#each st as r, n (n)}{@render riadok(r)}{/each}</pre>{/each}
 		{:else if song}<pre style="font-size:{px}px">{#each lines as _, r (r)}{@render riadok(r)}{/each}</pre>{/if}
 	</main>
@@ -154,6 +179,7 @@
 		{#if dalsia}<p class="potom"><span>Potom</span> <b>{dalsia.title}</b>{#if dalsia.key}{' '}v {dalsia.key}{/if}</p>{/if}
 	</footer>
 </div>
+{#if stav?.hra}<Pozvanka hra={stav.hra} bind:open={pozvat} />{/if}
 
 <!-- avoid-ai-design-ignore: K7 — :focus-visible is global in lib/ds/app.css -->
 <style>
@@ -166,6 +192,9 @@
 	.bez{color:var(--chyba);font-weight:700}
 	.ovl{display:flex;flex-wrap:wrap;gap:8px}
 	.ovl .btn{height:46px}
+	.pohlad{display:flex;gap:3px;height:46px;border:1.5px solid var(--linka);border-radius:10px;padding:3px;background:var(--papier)}
+	.pohlad button{border:0;border-radius:7px;background:none;color:var(--toner);font:400 15.5px var(--text);padding:0 13px;cursor:pointer}
+	.pohlad button[aria-pressed=true]{background:var(--toner);color:var(--papier);font-weight:700}
 	.ovl .zap{background:var(--akordy);border-color:var(--akordy);color:var(--toner);font-weight:700}
 	.spat{grid-row:2;min-height:48px;border:0;background:var(--toner);color:#fff;font:400 16px/1.3 var(--text);padding:8px 20px;text-align:left;cursor:pointer}
 	main{grid-row:3;position:relative;overflow:auto;background:var(--papier);padding:20px;outline-offset:-3px;-webkit-overflow-scrolling:touch}
@@ -173,11 +202,17 @@
 	.vedla{display:flex;align-items:flex-start;gap:0;overflow:auto hidden}
 	.vedla pre{flex:none;min-width:0;padding-right:2em}
 	.vedla pre:last-child{padding-right:0}
+	.text pre{font-family:var(--text)}
+	.text:not(.vedla) pre{width:auto;white-space:pre-wrap}
 	.r{display:block;padding:0 8px;margin:0 -8px;border-radius:4px}
 	.r b{color:var(--akordy-tlac)}
+	/* chords carried over from the first stanza stand where they are guessed to, so they are lighter than the written ones */
+	.doplnene b{font-weight:400}
+	/* the words being sung while the chords to them are lit elsewhere */
+	.spieva{box-shadow:inset 3px 0 var(--akordy-tlac)}
 	.teraz{background:color-mix(in srgb,var(--akordy) 32%,white)}
 	footer{grid-row:4;display:flex;flex-wrap:wrap;gap:6px 34px;border-top:1px solid var(--linka);padding:12px 20px;font-size:16px;line-height:1.35}
 	footer span{color:var(--sivy)}
 	.potom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-	@media (max-width:600px){header{padding:10px 14px}.ovl .btn{flex:1;justify-content:center}main{padding:14px}footer{padding:10px 14px}h1{font-size:25px}}
+	@media (max-width:600px){header{padding:10px 14px}.ovl .btn{flex:1;justify-content:center;padding:0 10px}.pohlad{flex:2 1 170px}.pohlad button{flex:1}main{padding:14px}footer{padding:10px 14px}h1{font-size:25px}}
 </style>

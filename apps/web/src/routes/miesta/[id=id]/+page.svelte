@@ -53,7 +53,7 @@
 						<p class="print"><a class="btn" href="/premietanie/{p.kod}">Ovládač</a> <a class="btn" href="/platno/{p.kod}/hudobnik">Pre hudobníkov</a></p>
 						<dl class="adresy">
 							<dt>Plátno na inom zariadení, bez prihlásenia</dt><dd>{data.host}/platno/{p.kod}?premietac</dd>
-							<dt>Hudobníci, bez prihlásenia</dt><dd>{data.host}/platno/{p.kod}/hudobnik</dd>
+							<dt>Hudobníci, bez prihlásenia</dt><dd>{data.host}/platno/{p.hra}/hudobnik</dd>
 						</dl>
 					{:else}
 						<form method="POST" action="?/pripravit" use:enhance><button class="btn">Pripraviť ovládač a adresy</button></form>

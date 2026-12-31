@@ -27,6 +27,8 @@ export type Stav = {
 	look: Look;
 	/** how many screens show this plátno right now */
 	outputs: number;
+	/** the musicians' address of this plátno, which only reads (/platno/<hra>/hudobnik); null while it waits for someone */
+	hra: string | null;
 	/** the place this plátno belongs to, null for one that is nobody's place (claimed by its code alone) */
 	miesto: { id: number; meno: string } | null;
 	/** the one device that projects at the place; another that was it before says so and waits */

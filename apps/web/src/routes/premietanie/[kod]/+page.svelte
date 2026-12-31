@@ -10,6 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Header from '#lib/components/Header.svelte';
+	import Pozvanka from '#lib/components/Pozvanka.svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { LAYOUTS, nextPos, stepAt, upcoming, type Background, type Stav } from '#lib/premietanie.ts';
 	import { odkazCitania, popisCitania, type VyberCitania } from '#lib/biblia/citania.ts';
@@ -58,6 +59,7 @@
 		void tick().then(() => tiles?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 	});
 
+	let pozvat = $state(false);
 	let editing = $state(false);
 	const reorder = (ids: number[]) => live.ask({ op: 'queue', ids });
 	const moveSong = (i: number, by: -1 | 1) => {
@@ -237,17 +239,26 @@
 	</aside>
 
 	<main>
+		{#if program.length > 1}
+			<!-- on a phone the program is under the song: its numbers are here, so another song is one tap away -->
+			<div class="cisla" role="group" aria-label="Piesne">
+				{#each program as s, i (`${i}-${s.id}`)}<button aria-current={i === pos.song ? 'true' : undefined} aria-label="{i + 1}. {s.title}" onclick={() => live.go({ song: i, step: -1 })}>{i + 1}</button>{/each}
+			</div>
+		{/if}
 		{#if song}
 			<div class="hore">
 				<div>
 					<h1>{song.title}</h1>
 					<p class="when">{song.artist ?? 'bez interpreta'}{#if song.drafted}, slajdy sú návrh z textu piesne{/if}</p>
 				</div>
-				{#if song.id > 0}<a class="btn" href="/lyrics/song/{song.id}/slajdy?spat={encodeURIComponent(page.url.pathname)}">Upraviť slajdy</a>{/if}
-				<button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button>
+				<div class="nast">
+					{#if stav?.hra}<button class="btn" onclick={() => (pozvat = true)}>QR kód na akordy</button>{/if}
+					{#if song.id > 0}<a class="btn" href="/lyrics/song/{song.id}/slajdy?spat={encodeURIComponent(page.url.pathname)}">Upraviť slajdy</a>{/if}
+					<button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button>
+				</div>
 			</div>
 			{#each song.problems as p}<p class="err">{p}</p>{/each}
-			<p class="kde" role="status">
+			<p class="kde" class:bezne={!stav?.blank && !!onScreen?.lines.length} role="status">
 				{#if stav?.blank}Slová sú skryté, na plátne je len pozadie.
 				{:else if pos.step < 0}Pieseň je pripravená, na plátne nie sú slová.
 				{:else if pos.step >= song.steps.length}Koniec piesne, na plátne nie sú slová.
@@ -257,7 +268,7 @@
 		{:else}
 			<div class="hore">
 				<div><h1>{stav?.name ?? data.name}</h1><p class="when">Zatiaľ bez programu</p></div>
-				<button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button>
+				<div class="nast"><button class="btn" aria-expanded={panel} aria-controls="vzhlad" onclick={() => (panel = !panel)}>Vzhľad a obrazovky</button></div>
 			</div>
 		{/if}
 
@@ -326,7 +337,7 @@
 		{/if}
 
 		{#if song}
-			<ol class="slajdy" bind:this={tiles}>
+			<ol class="slajdy" class:vela={song.steps.length > 20} style:--stlpce={song.steps.length <= 12 ? 3 : song.steps.length <= 20 ? 4 : 5} bind:this={tiles}>
 				{#each song.steps as s, i (i)}
 					<li>
 						<button class="slajd" class:bez={!s.lines.length} class:dalej={i === nextStep} aria-current={i === pos.step ? 'true' : undefined}
@@ -344,6 +355,7 @@
 	</main>
 </div>
 
+{#if stav?.hra}<Pozvanka hra={stav.hra} bind:open={pozvat} />{/if}
 {#if stav}
 	<div class="lista">
 		{#if !live.online}<p class="err bezsiete" role="status">Bez spojenia so serverom, skúšam znova. Čo stlačíš, pošlem po návrate.</p>{/if}
@@ -391,7 +403,9 @@
 	.program .note{margin:0}
 
 	.hore{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
-	.hore > div{flex:1;min-width:220px}
+	.hore > div:first-child{flex:1;min-width:220px}
+	.nast{display:flex;flex-wrap:wrap;gap:10px}
+	.cisla{display:none}
 	.hore h1{font:800 38px/1 var(--display);letter-spacing:-.01em}
 	.hore .when{font-size:14.5px;color:var(--sivy);margin:6px 0 0}
 	.hore .btn{height:48px}
@@ -457,7 +471,7 @@
 	.lista .dalej b{font:800 30px/1 var(--display)}
 	.lista .dalej span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-weight:400;color:#C9CED2}
 	@media (max-width:900px){
-		.ovladac{grid-template-columns:1fr}
+		.ovladac{grid-template-columns:minmax(0,1fr)}
 		/* on a phone the song being sung comes first, the program is under it */
 		.ovladac main{order:-1}
 		.piesne{max-height:none}
@@ -466,5 +480,33 @@
 		.ovladac{padding-bottom:170px}
 		.slajd{scroll-margin-bottom:178px}
 		.hore h1{font-size:30px}
+	}
+	/* a phone: the whole song in small squares above Ďalej, nothing to scroll; what is not pressed during a song goes under them */
+	@media (max-width:600px){
+		.ovladac main{display:flex;flex-direction:column}
+		.hore{display:contents}
+		.hore > div:first-child{flex:none;min-width:0}
+		.hore h1{font-size:26px;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+		.hore .when{display:none}
+		.cisla{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:5px;margin-bottom:12px}
+		.cisla button{height:40px;border:1px solid var(--linka);border-radius:9px;background:var(--papier);color:var(--toner);font:800 21px/1 var(--cisla);cursor:pointer;-webkit-tap-highlight-color:transparent}
+		.cisla button[aria-current]{background:var(--toner);border-color:var(--toner);color:var(--papier)}
+		.kde{font-size:14px;margin:4px 0 8px}
+		.kde.bezne{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+		.slajdy{grid-template-columns:repeat(var(--stlpce),minmax(0,1fr));gap:6px}
+		.slajd{min-height:66px;padding:6px 7px;gap:3px;font-size:12.5px;line-height:1.2;overflow:hidden}
+		.slajd .lab{gap:5px}
+		.slajd .lab b{font-size:25px;white-space:nowrap}
+		.slajd .lab .num{font-size:12.5px}
+		/* the fill and the frame say it here, the words stay for whoever listens to the page */
+		.slajd .lab em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+		.slajd .riadky{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+		.slajd .riadky span::after{content:' '}
+		.slajdy.vela .slajd{min-height:54px}
+		.slajdy.vela .riadky{-webkit-line-clamp:1;line-clamp:1}
+		.nast,.vzhlad{order:1;margin-top:18px}
+		:global(.ps) .lista .btn{height:48px}
+		:global(.ps) .lista .dalej{height:62px}
+		.ovladac{padding-bottom:150px}
 	}
 </style>

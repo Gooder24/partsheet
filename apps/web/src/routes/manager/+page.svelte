@@ -3,6 +3,7 @@
 	import '#lib/ds/program.css';
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
+	import TerazSaPremieta from '#lib/components/TerazSaPremieta.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { datum, FARBY } from '#lib/program/den.ts';
 	import { PRENOSNY } from '#lib/spolocenstva.ts';
@@ -30,6 +31,7 @@
 	</SpevnikyNav>
 	<main>
 		<h1 class="page">Prehľad</h1>
+		<TerazSaPremieta />
 		{#if page.data.user}<p class="add">{#if SITE.duchovne}<a class="btn pri sm" href="/manager/novy-program">Nová omša alebo chvály</a>{/if} <a class="btn sm" href="/manager/novy">Nový spevník</a></p>{/if}
 		<div class="cols">
 			<section>

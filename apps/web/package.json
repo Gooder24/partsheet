@@ -38,6 +38,7 @@
 		"@fontsource/sofia-sans-condensed": "^5.3.1",
 		"@fontsource/sofia-sans-extra-condensed": "^5.3.1",
 		"@partsheet/engine": "workspace:*",
-		"abcjs": "6.7.3"
+		"abcjs": "6.7.3",
+		"uqr": "0.1.3"
 	}
 }

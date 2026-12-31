@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { skusobnaDb } from './skusobna.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { dbRows, skusobnaDb } from './skusobna.ts';
 
-skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', ''), (4, 'cyril', 'Cyril', '', '');
+const { file } = skusobnaDb(`INSERT INTO users (id, username, name, password_hash, created) VALUES (2, 'anna', 'Anna', '', ''), (3, 'boris', 'Boris', '', ''), (4, 'cyril', 'Cyril', '', '');
 	INSERT INTO songs (id, title, owner_id, public, needs_review, created, modified, content) VALUES
 		(10, 'Prvá', 2, 1, 0, '', '', 'G   C' || char(10) || '1. Slová prvej'), (11, 'Druhá', 2, 1, 0, '', '', '1. Slová druhej'), (12, 'Tretia', 2, 1, 0, '', '', '1. Slová tretej');
 	INSERT INTO songbooks (id, name, description, owner_id, public, created, modified, categories, songs) VALUES
@@ -124,6 +124,38 @@ describe('the projector of a place', () => {
 		const a = p.akordyOf(kod)!.songs.find((x) => x.id === 10)!;
 		expect(a.key).toBe('A');
 		expect(a.content).toMatch(/^A\s+D\n1\. Slová prvej$/);
+	});
+	it('has an address for the musicians that follows and moves nothing', () => {
+		const hra = stav(kod).hra!;
+		expect(hra).toMatch(/^[a-z2-9]{10}$/);
+		expect(stav(kod).hra).toBe(hra);
+		expect(stav(hra)).toMatchObject({ name: 'Kostol', queue: stav(kod).queue });
+		expect(p.akordyOf(hra)).toEqual(p.akordyOf(kod));
+		expect(p.programOf(hra)).toEqual(p.programOf(kod));
+		expect(p.cleanCode(hra)).toBe(null);
+		for (const op of [{ op: 'set', pos: { song: 0, step: 0 } }, { op: 'set', blank: true }, { op: 'book', id: 5 }, { op: 'premietac', id: 'cudzi-mobil', meno: 'mobil' }]) expect(p.apply(hra, op, anna)).toBe('Také plátno nie je.');
+		expect(p.zasobaOf(hra)).toBe(null);
+		// it hears of a move and is never counted as a screen, whatever it says it is
+		const videl: number[] = [];
+		const off = p.subscribe(hra, 'platno', (x) => { videl.push(x.pos.step); })!;
+		pos(kod, 0, 0);
+		expect(videl.at(-1)).toBe(0);
+		expect(stav(kod).outputs).toBe(0);
+		off();
+	});
+	it('is announced while its screen is on and moves; to everyone only with public songs', () => {
+		const hra = stav(kod).hra!;
+		expect(p.terazSaPremieta(null)).toEqual([]);
+		const off = p.subscribe(kod, 'platno', () => {})!;
+		expect(p.terazSaPremieta(null)).toEqual([{ hra, name: 'Kostol', from: 'Omša' }]);
+		dbRows(file, 'UPDATE songs SET public = 0 WHERE id = 11');
+		expect(p.terazSaPremieta(null)).toEqual([]);
+		expect(p.terazSaPremieta(cyril)).toHaveLength(1);
+		dbRows(file, 'UPDATE songs SET public = 1 WHERE id = 11');
+		vi.useFakeTimers({ now: Date.now() + 4 * 3_600_000 });
+		expect(p.terazSaPremieta(cyril)).toEqual([]);
+		vi.useRealTimers();
+		off();
 	});
 	it('takes over a waiting screen, and is not let go from the controller', () => {
 		const caka = p.newScreen();
