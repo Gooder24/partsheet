@@ -38,3 +38,42 @@ export function riadkySlajdu(lines: string[], step: Step | null): Set<number> {
 	hotova();
 	return new Set(best.flatMap((i) => (i > 0 && akordovy(lines[i - 1]) ? [i - 1, i] : [i])));
 }
+
+export type Rozlozenie = { px: number; stlpce: number[][]; cele: boolean };
+/** Line height and the gap between columns of the chord sheet, in ems; hudobnik/+page.svelte sets the same. */
+export const RIADOK = 1.32, MEDZERA = 2;
+/**
+ * The parts of a song side by side, so that a wide screen has all of it at once: the largest letters (from `do_` down to
+ * `od`) with which the columns fit, each a list of line numbers, a part never cut unless it is taller than the screen.
+ * When even the smallest do not fit, the columns go on to the right and the page moves along them. `znak`: the width of a
+ * letter in ems. Null on a screen with no room for two columns, where the song stays under itself.
+ */
+export function vedlaSeba(lines: string[], w: number, h: number, znak: number, od: number, do_: number): Rozlozenie | null {
+	const casti: number[][] = [];
+	let cast: number[] = [];
+	lines.forEach((l, i) => {
+		if (l.trim()) cast.push(i);
+		else if (cast.length) { casti.push(cast); cast = []; }
+	});
+	if (cast.length) casti.push(cast);
+	const siroke = (riadky: number[]) => Math.max(1, ...riadky.map((i) => [...(lines[i] ?? '').trimEnd()].length)) * znak;
+	const pre = (px: number): Rozlozenie => {
+		const riadkov = Math.max(1, Math.floor(h / (px * RIADOK)));
+		const stlpce: number[][] = [[]];
+		let plny = 0;
+		for (const c of casti) for (let i = 0; i < c.length; i += riadkov) {
+			const kus = c.slice(i, i + riadkov);
+			if (plny && plny + 1 + kus.length > riadkov) { stlpce.push([]); plny = 0; }
+			// the empty line between two parts
+			if (plny) { stlpce.at(-1)!.push(-1); plny++; }
+			stlpce.at(-1)!.push(...kus);
+			plny += kus.length;
+		}
+		return { px, stlpce, cele: (stlpce.reduce((n, st) => n + siroke(st) + MEDZERA, 0) - MEDZERA) * px <= w };
+	};
+	for (let px = do_; px >= od; px--) {
+		const r = pre(px);
+		if (r.cele) return r;
+	}
+	return (2 * siroke(lines.map((_, i) => i)) + MEDZERA) * od <= w ? pre(od) : null;
+}

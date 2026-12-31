@@ -44,6 +44,24 @@ try {
 	const vedla = await p.context().newPage();
 	await vedla.goto(`${base}/platno/akordy`);
 	await vedla.waitForURL(`${base}/platno/${kod}/hudobnik`);
+	// ---- the phone moves both: a song too long for the screen lies in columns and the part being sung is in view ----
+	await vedla.evaluate((k) => fetch(`/platno/${k}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'book', id: 9901 }) }), kod);
+	await vedla.getByRole('heading', { name: 'Premietaná' }).waitFor();
+	await vedla.locator('.stlpec').first().waitFor();
+	const naraz = () => vedla.locator('main').evaluate((m) => m.scrollWidth <= m.clientWidth + 1 && m.scrollHeight <= m.clientHeight + 1);
+	ok(await naraz(), 'pieseň nie je na notebooku celá naraz');
+	const mobil = await p.context().newPage();
+	await mobil.goto(`${base}/premietanie/${kod}`);
+	for (let i = 0; i < 4; i++) await mobil.getByRole('button', { name: /^Ďalej/ }).click();
+	await vedla.locator('.teraz').first().waitFor();
+	const vidno = () => vedla.evaluate(() => { const m = document.querySelector('main')!.getBoundingClientRect(), r = document.querySelector('.teraz')!.getBoundingClientRect(); return r.left >= m.left - 1 && r.top >= m.top - 1 && r.bottom <= m.bottom + 1 && r.left < m.right - 40; });
+	await vedla.waitForTimeout(600);
+	ok(await vidno(), 'časť, ktorá sa spieva, nie je na notebooku vidno');
+	await shot(vedla, '03-akordy');
+	for (let i = 0; i < 6; i++) await vedla.getByRole('button', { name: 'Väčšie písmo' }).click();
+	await vedla.waitForTimeout(600);
+	ok(await vidno(), 'pri väčšom písme časť, ktorá sa spieva, nie je vidno');
+	await mobil.close();
 	await vedla.goto(`${base}/platno/kde`);
 	await vedla.getByText('naposledy').waitFor();
 	rovne(await vedla.locator('.kde li b').first().textContent(), 'Kostol pri potoku', 'prvé miesto druhýkrát');

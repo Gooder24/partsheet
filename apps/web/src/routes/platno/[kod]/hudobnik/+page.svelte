@@ -7,7 +7,7 @@
 	import { onMount, tick } from 'svelte';
 	import { connect } from '#lib/premietanie.svelte.ts';
 	import { stepAt, upcoming } from '#lib/premietanie.ts';
-	import { akordovy, riadkySlajdu, type ProgAkordy } from '#lib/akordy.ts';
+	import { akordovy, riadkySlajdu, vedlaSeba, type ProgAkordy } from '#lib/akordy.ts';
 	import { keepAwake } from '#lib/wakeLock.ts';
 	import type { PageProps } from './$types';
 	import { SITE } from '#lib/web.ts';
@@ -39,29 +39,50 @@
 	const prvy = $derived(teraz.size ? Math.min(...teraz) : -1);
 
 	const PISMO = 'partsheet.hudobnik.pismo';
-	let px = $state(20);
+	let vlastne = $state<number | null>(null); // the size set by hand; without it a wide screen picks its own
+	let zaklad = $state(20);
 	const zvacsi = (o: number) => {
-		px = Math.min(40, Math.max(12, px + o));
-		try { localStorage.setItem(PISMO, String(px)); } catch { /* this once */ }
+		vlastne = Math.min(40, Math.max(12, px + o));
+		try { localStorage.setItem(PISMO, String(vlastne)); } catch { /* this once */ }
 	};
 	let list = $state<HTMLElement>();
+	// the parts side by side where the screen is wide enough, so nothing has to be scrolled while playing
+	let sirka = $state(0), vyska = $state(0), znak = $state(0);
+	const OKRAJ = 20;
+	const vedla = $derived(znak && sirka >= 700 ? vedlaSeba(lines, sirka - 2 * OKRAJ, vyska - 2 * OKRAJ, znak, vlastne ?? 15, vlastne ?? 30) : null);
+	const px = $derived(vlastne ?? vedla?.px ?? zaklad);
+	onMount(() => {
+		const zmeraj = () => {
+			if (!list) return;
+			const s = document.createElement('span');
+			s.textContent = 'M'.repeat(50);
+			s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:100px var(--mono)';
+			list.append(s);
+			znak = s.getBoundingClientRect().width / 5000;
+			s.remove();
+		};
+		zmeraj();
+		// the letters it is measured in may come later
+		void document.fonts.load('100px "Atkinson Hyperlegible Mono"').finally(zmeraj);
+	});
 	// the lines being sung stay in the upper third, a new song starts at its top
 	$effect(() => {
 		void i;
-		void list?.scrollTo({ top: 0 });
+		void list?.scrollTo({ top: 0, left: 0 });
 	});
 	$effect(() => {
 		const at = prvy;
 		if (at < 0) return;
 		void tick().then(() => {
 			const el = list?.querySelector<HTMLElement>(`[data-r="${at}"]`);
-			if (el && list) list.scrollTo({ top: el.offsetTop - list.clientHeight * 0.28, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+			if (el && list) list.scrollTo({ top: vedla ? 0 : el.offsetTop - list.clientHeight * 0.28, left: vedla ? (el.closest<HTMLElement>('.stlpec')?.offsetLeft ?? 0) - list.clientWidth * 0.3 : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 		});
 	});
 	onMount(() => {
 		let kept = 0;
 		try { kept = Number(localStorage.getItem(PISMO)); } catch { /* the default */ }
-		px = kept >= 12 && kept <= 40 ? kept : innerWidth < 600 ? 14 : 20;
+		vlastne = kept >= 12 && kept <= 40 ? kept : null;
+		zaklad = innerWidth < 600 ? 14 : 20;
 		live.open();
 		const spi = keepAwake();
 		return () => { live.close(); spi(); };
@@ -100,6 +121,8 @@
 <svelte:head><title>{stav?.name || data.name}, pre hudobníkov, {SITE.nazov}</title></svelte:head>
 <svelte:window {onkeydown} />
 
+{#snippet riadok(r: number)}{@const line = lines[r] ?? ''}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
+
 <div class="hud">
 	<header>
 		<div class="co">
@@ -121,8 +144,9 @@
 	</header>
 	{#if !ide && akordy?.songs[hra]}<button class="spat" onclick={() => (vlastna = null)}>Späť na pieseň, ktorá sa premieta: <b>{akordy.songs[hra].title}</b></button>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (the keyboard scrolls it) -->
-	<main bind:this={list} tabindex="0" aria-label="Akordy">
-		{#if song}<pre style="font-size:{px}px">{#each lines as line, r}<span class="r" class:teraz={teraz.has(r)} data-r={r}>{#if akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/each}</pre>{/if}
+	<main bind:this={list} bind:clientWidth={sirka} bind:clientHeight={vyska} class:vedla={!!vedla} tabindex="0" aria-label="Akordy">
+		{#if song && vedla}{#each vedla.stlpce as st, k (k)}<pre class="stlpec" style="font-size:{px}px">{#each st as r, n (n)}{@render riadok(r)}{/each}</pre>{/each}
+		{:else if song}<pre style="font-size:{px}px">{#each lines as _, r (r)}{@render riadok(r)}{/each}</pre>{/if}
 	</main>
 	<footer>
 		<p><span>Na plátne</span> {#if stav?.blank}<b>slová sú skryté</b>{:else if step || (stav && stepAt(live.program, stav.pos))}<b>{stepAt(live.program, stav!.pos)!.label}</b>{:else}<b>zatiaľ bez slov</b>{/if}</p>
@@ -146,6 +170,9 @@
 	.spat{grid-row:2;min-height:48px;border:0;background:var(--toner);color:#fff;font:400 16px/1.3 var(--text);padding:8px 20px;text-align:left;cursor:pointer}
 	main{grid-row:3;position:relative;overflow:auto;background:var(--papier);padding:20px;outline-offset:-3px;-webkit-overflow-scrolling:touch}
 	pre{font-family:var(--mono);line-height:1.32;width:max-content;min-width:100%}
+	.vedla{display:flex;align-items:flex-start;gap:0;overflow:auto hidden}
+	.vedla pre{flex:none;min-width:0;padding-right:2em}
+	.vedla pre:last-child{padding-right:0}
 	.r{display:block;padding:0 8px;margin:0 -8px;border-radius:4px}
 	.r b{color:var(--akordy-tlac)}
 	.teraz{background:color-mix(in srgb,var(--akordy) 32%,white)}
