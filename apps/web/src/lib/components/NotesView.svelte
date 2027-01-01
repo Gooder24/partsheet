@@ -28,7 +28,6 @@
 		const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
 		if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 18);
 	});
-	// "2026-11-22 12:30:00" as "22. 11. 2026"
 </script>
 
 <div class="parts" role="group" aria-label="Part pre nástroj" bind:this={row}>

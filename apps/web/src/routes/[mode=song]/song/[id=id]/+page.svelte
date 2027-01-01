@@ -138,7 +138,6 @@
 	const wrapAt = $derived(prefs.fitWidth && boxWidth && charWidth ? Math.floor(boxWidth / (charWidth * chordPx) + 1e-6) : 0);
 	const sheetLines = $derived(wrapAt && columns > wrapAt ? wrapSheet(content, wrapAt, isChordLine) : content.split('\n'));
 
-	// "2026-07-24 20:54:41" as "24. 7. 2026"
 	const instruments = $derived(s.instruments.map((name) => INSTRUMENTS[name as InstrumentName] ?? [name, null]));
 
 	let panel = $state(false);
