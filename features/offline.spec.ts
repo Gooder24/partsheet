@@ -189,7 +189,7 @@ try {
 			const key = (await caches.keys()).find((k) => k.startsWith('spevnik-'))!;
 			const { songs, frame } = await (await (await caches.open(key)).match('/spevnik'))!.json() as { songs: object[]; frame: object };
 			// the server counts how many times a song was opened meanwhile
-			return [...songs, ...Object.entries(frame)].map((part) => JSON.stringify(part, (k, v) => (k === 'views' ? undefined : v))).sort();
+			return [...songs, ...Object.entries(frame)].map((part) => JSON.stringify(part, (k, v) => (k === 'views' ? undefined : v)));
 		})));
 		console.log(`offline: častí spevníka v mobile po výpadku ${cut.length}, bez výpadku ${whole.length}`);
 		const other = whole.filter((part) => !cut.includes(part));
