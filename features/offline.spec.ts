@@ -59,13 +59,15 @@ try {
 		await phone.waitForTimeout(1000);
 		if (await kept(phone)) failures.push('spevník bez polovice piesní sa tvári ako celý');
 		signal = 'späť';
-		// the open app goes on by itself within two minutes of its clock: four times 25 s moved on and 5 s waited
+		const back = await phone.evaluate(() => Date.now());
+		// the open app goes on by itself and has it all within two minutes of its clock: four times 25 s moved on and 5 s waited
 		for (let i = 0; i < 200 && !again.length; i++) {
 			if (i % 50 === 0) await phone.clock.fastForward(25_000);
 			await phone.waitForTimeout(100);
 		}
 		if (!again.length) throw new Error('po výpadku signálu appka do 2 minút nepokračuje v sťahovaní');
 		await untilKept(phone);
+		if (await phone.evaluate(() => Date.now()) - back > 120_000) failures.push('spevník sa po výpadku nedostiahol do 2 minút');
 		const twice = first.filter((id) => again.includes(id));
 		console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
 		if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
@@ -81,10 +83,8 @@ try {
 			await tab.close();
 		}
 		await ctx.setOffline(false);
-		fromBothParts.push(`/chords/song/${first[0]}`, `/chords/song/${again[0]}`);
 		return phone;
 	};
-	const fromBothParts: string[] = [];
 	const downloaded = async () => {
 		const phone = await newPhone();
 		await phone.goto(`${base}/chords`);
@@ -182,12 +182,16 @@ try {
 	const phones = await phonesReady;
 	const [phone] = phones;
 	const [online, offline] = await Promise.all([walk(withSignal), walk(phones)]);
-	// the phone whose first download was cut short has the songs from before it and from after it
-	for (const at of fromBothParts) for (const [got, p] of [[online, withSignal[0]], [offline, phone]] as const) {
-		const tab = await p.context().newPage(); // the one that walked the links remembers what it picked there
-		await tab.goto(base + at);
-		got.set(`${at} po prerušenom sťahovaní`, await seen(tab));
-		await tab.close();
+	// the phone whose first download was cut short kept every song just as one that downloaded them at once
+	if (!NTH) {
+		const [cut, whole] = await Promise.all(phones.slice(0, 2).map((p) => p.evaluate(async () => {
+			const key = (await caches.keys()).find((k) => k.startsWith('spevnik-'))!;
+			const { songs } = await (await (await caches.open(key)).match('/spevnik'))!.json() as { songs: { id: number; views?: number }[] };
+			return songs.map(({ views, ...song }) => JSON.stringify(song)).sort();
+		})));
+		console.log(`offline: piesní v mobile po výpadku ${cut.length}, bez výpadku ${whole.length}`);
+		const other = whole.filter((song) => !cut.includes(song));
+		if (other.length || cut.length !== whole.length) failures.push(`po výpadku signálu sú v mobile iné piesne: ${other.length}, prvá ${other[0]?.slice(0, 200)}`);
 	}
 	for (const [what, want] of online) {
 		const got = offline.get(what)!;
