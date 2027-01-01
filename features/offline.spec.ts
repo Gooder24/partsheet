@@ -25,9 +25,9 @@ try {
 		for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
 		return false;
 	});
-	const untilKept = async (phone: Page, seconds = 120) => {
+	const untilKept = async (phone: Page) => {
 		for (let i = 0; !(await kept(phone)); i++) {
-			if (i > seconds * 10) throw new Error(`spevník sa nedostiahol do ${seconds} sekúnd`);
+			if (i > 1200) throw new Error('spevník sa nedostiahol do 2 minút');
 			await phone.waitForTimeout(100);
 		}
 	};
@@ -59,12 +59,15 @@ try {
 		await phone.waitForTimeout(1000);
 		if (await kept(phone)) failures.push('spevník bez polovice piesní sa tvári ako celý');
 		signal = 'späť';
-		// the open app goes on by itself, within two minutes of its clock
-		await phone.clock.fastForward(60_000);
-		await untilKept(phone, 60);
+		// the open app goes on by itself within two minutes of its clock: four times 25 s moved on and 5 s waited
+		for (let i = 0; i < 200 && !again.length; i++) {
+			if (i % 50 === 0) await phone.clock.fastForward(25_000);
+			await phone.waitForTimeout(100);
+		}
+		if (!again.length) throw new Error('po výpadku signálu appka do 2 minút nepokračuje v sťahovaní');
+		await untilKept(phone);
 		const twice = first.filter((id) => again.includes(id));
 		console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
-		if (!again.length) failures.push('po výpadku signálu sa nič nedostiahlo');
 		if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
 		await ctx.unroute('**/spevnik.json*');
 		// what the worker kept by itself is enough to start, without the browser's own cache: a phone clears that one, and a new
@@ -77,13 +80,19 @@ try {
 			await tab.locator('main').first().waitFor({ timeout: 10_000 }).catch(() => failures.push(`${at} sa bez signálu nespustí z toho, čo si appka uložila sama`));
 			await tab.close();
 		}
-		return { phone, songs: [first[0], again[0]].filter(Boolean).map((id) => `/chords/song/${id}`) };
+		await ctx.setOffline(false);
+		fromBothParts.push(`/chords/song/${first[0]}`, `/chords/song/${again[0]}`);
+		return phone;
 	};
-	// the phones of the walk: opened once with a signal, then the download is all they have
+	const fromBothParts: string[] = [];
 	const downloaded = async () => {
 		const phone = await newPhone();
 		await phone.goto(`${base}/chords`);
 		await untilKept(phone);
+		return phone;
+	};
+	// the phones of the walk: opened once with a signal, then the download is all they have
+	const withoutSignal = async (phone: Page) => {
 		await (await phone.context().newCDPSession(phone)).send('Network.clearBrowserCache');
 		// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
 		await phone.goto(`${base}/notes`);
@@ -94,9 +103,9 @@ try {
 	};
 
 	// The phones download beside the search for links: they share nothing but the server.
-	const cutReady = NTH ? undefined : cutShort();
-	const phonesReady = Promise.all(Array.from({ length: WALKERS }, downloaded));
-	for (const ready of [cutReady, phonesReady]) ready?.catch(() => {}); // reported where it is awaited
+	// The one whose download was cut short walks too.
+	const phonesReady = Promise.all(Array.from({ length: WALKERS }, async (_, w) => withoutSignal(await (w || NTH ? downloaded() : cutShort()))));
+	phonesReady.catch(() => {}); // reported where it is awaited
 	// Other browsers with a signal show the links and what they open. Without the service worker: what the server draws is
 	// compared, not the phone's own drawing with itself.
 	const withSignal = await Promise.all(Array.from({ length: WALKERS }, async () =>
@@ -151,6 +160,7 @@ try {
 		return `${page.url().slice(base.length)}\n${text.replace(/\s+/g, ' ').trim().replace(/Otvorená \d+ krát/, 'Otvorená … krát')}${noFont.length ? `\npísmo neprišlo: ${noFont.join(', ')}` : ''}`;
 	};
 	const mine = links.filter((_, i) => i % PARTS === NTH);
+	if (!mine.length) throw new Error(`OFFLINE_PART=${process.env.OFFLINE_PART} nevybral žiadny odkaz`);
 	const walk = async (pages: Page[]) => {
 		const got = new Map<string, string>();
 		await Promise.all(pages.map(async (p, w) => {
@@ -173,17 +183,11 @@ try {
 	const [phone] = phones;
 	const [online, offline] = await Promise.all([walk(withSignal), walk(phones)]);
 	// the phone whose first download was cut short has the songs from before it and from after it
-	const cut = await cutReady;
-	for (const at of cut?.songs ?? []) {
-		const what = `${at} po prerušenom sťahovaní`;
-		// in a new tab: the one that walked the links remembers what it picked there
-		for (const [got, p] of [[online, withSignal[0]], [offline, cut!.phone]] as const) {
-			const tab = await p.context().newPage();
-			await tab.goto(`${base}/chords`);
-			await tab.goto(base + at);
-			got.set(what, await seen(tab));
-			await tab.close();
-		}
+	for (const at of fromBothParts) for (const [got, p] of [[online, withSignal[0]], [offline, phone]] as const) {
+		const tab = await p.context().newPage(); // the one that walked the links remembers what it picked there
+		await tab.goto(base + at);
+		got.set(`${at} po prerušenom sťahovaní`, await seen(tab));
+		await tab.close();
 	}
 	for (const [what, want] of online) {
 		const got = offline.get(what)!;
