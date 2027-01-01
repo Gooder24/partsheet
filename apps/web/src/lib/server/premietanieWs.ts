@@ -82,7 +82,7 @@ function writeRaw(c: Conn, frame: Buffer) {
 }
 
 /** Encodes a single unmasked RFC 6455 server->client frame (FIN=1, RSV=0, MASK=0). */
-export function encodeWsFrame(opcode: number, payload: Uint8Array): Buffer {
+function encodeWsFrame(opcode: number, payload: Uint8Array): Buffer {
 	const len = payload.length;
 	let headLen = 2;
 	if (len >= 126 && len <= 65535) headLen = 4;
@@ -110,7 +110,7 @@ function encodeCloseFrame(code?: number): Buffer {
 }
 
 /** Checks that the HTTP Upgrade Origin header matches the request's Host (and HTTPS behind a proxy). */
-export function validOrigin(req: IncomingMessage): boolean {
+function validOrigin(req: IncomingMessage): boolean {
 	const origin = req.headers.origin;
 	const host = req.headers.host;
 	if (typeof origin !== 'string' || !origin || typeof host !== 'string' || !host) return false;
@@ -143,16 +143,6 @@ function rejectUpgrade(socket: Duplex, status: number, text: string) {
 		// ignore write errors on already-closed sockets
 	}
 	socket.destroy();
-}
-
-/** Returns true when the upgrade request targets a plátno WebSocket endpoint. */
-export function isPlatnoWsUrl(url: string | undefined): boolean {
-	if (!url) return false;
-	try {
-		return WS_PATH.test(new URL(url, 'http://localhost').pathname);
-	} catch {
-		return false;
-	}
 }
 
 /** Handles an HTTP Upgrade request for `/platno/<id>/ws`. Never throws into the host server. */
@@ -413,11 +403,7 @@ export function upgradePlatno(req: IncomingMessage, socket: Duplex, head: Buffer
 	}
 }
 
-/** Closes every active WebSocket connection and stops the keepalive timer (for clean shutdown). */
+/** Closes every active WebSocket connection, the last one stops the keepalive timer (for clean shutdown). */
 export function closeAllWs(): void {
 	for (const c of [...conns]) c.close(1001);
-	if (sweepTimer) {
-		clearInterval(sweepTimer);
-		sweepTimer = undefined;
-	}
 }

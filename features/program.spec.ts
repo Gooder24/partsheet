@@ -15,7 +15,7 @@ try {
 	const shot = (name: string, page: Page = p) => page.screenshot({ path: path.join(out, `program-${name}.png`), animations: 'disabled' });
 	const rd = (kde: string) => p.locator('.prg .rd').filter({ has: p.locator('.kde').getByText(kde, { exact: true }) });
 	/** the programme as the page shows it: place, title, key */
-	const riadky = (page: Page = p) => page.locator('.prg .rd').evaluateAll((l) => l.map((r) => ['.kde', '.tit b', '.ton .key-i'].map((s) => r.querySelector(s)?.textContent?.trim() ?? '')));
+	const riadky = () => p.locator('.prg .rd').evaluateAll((l) => l.map((r) => ['.kde', '.tit b', '.ton .key-i'].map((s) => r.querySelector(s)?.textContent?.trim() ?? '')));
 	const piesen = (kde: string) => rd(kde).locator('.tit b').textContent();
 	/** a new programme with songs alone (slovo.spec.ts has the readings), once the page answers to keys: on a computer the day is ready to be typed */
 	const novy = async () => {

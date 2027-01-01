@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { piesni } from '#lib/slovom.ts';
 	import Header from '#lib/components/Header.svelte';
 	import SongRow from '#lib/components/SongRow.svelte';
 	import Difficulty from '#lib/components/Difficulty.svelte';
@@ -68,7 +69,6 @@
 		};
 		setTimeout(fewer);
 	});
-	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
 	// one value per filter; choosing the chosen one again takes it off
 	const PARAM = { druh: 'druh', category: 'kategoria', tag: 'tag', difficulty: 'obtiaznost', instrument: 'nastroj', tempo: 'tempo' } as const;
@@ -186,7 +186,7 @@
 			{/if}
 		{/if}
 		<h2>{data.q ? `Slovo „${data.q}“` : chosen.length ? 'Vybrané piesne' : data.druh === 'liturgicke' ? 'Liturgické podľa poradia v omši' : 'Najčastejšie otvárané'}</h2>
-		<p class="when">{data.total} {n(data.total)}{data.druh === 'liturgicke' ? '' : data.q || chosen.length ? ', najčastejšie otvárané hore' : ' v knižnici'}</p>
+		<p class="when">{piesni(data.total)}{data.druh === 'liturgicke' ? '' : data.q || chosen.length ? ', najčastejšie otvárané hore' : ' v knižnici'}</p>
 		{#if page.data.user}<p class="add"><a class="btn sm" href="/{params.mode}/nova">Nová pieseň</a> <a class="btn sm" href="/{params.mode}/import">Importovať</a></p>
 		{:else if SITE.ucty}<p class="add"><a class="btn sm" href="/prihlasenie/novy?spat=/{params.mode}/import">Pridať pieseň</a></p>{/if}
 		{#if chosen.length}

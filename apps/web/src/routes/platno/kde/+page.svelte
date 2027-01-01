@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { piesni } from '#lib/slovom.ts';
 	import '#lib/ds/inde.css';
 	// The question a notebook asks when a projector is plugged into it. The answer turns this very window into the plátno:
 	// full screen, and on Karchi's notebook the desktop moves it over to the projector when it stops being the question.
@@ -11,7 +12,6 @@
 	import { SITE } from '#lib/web.ts';
 
 	let { data }: PageProps = $props();
-	const n = (k: number) => `${k} ${k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní'}`;
 	let tu = $state<string | null>(null);
 	let chyba = $state('');
 	let ide = $state(false);
@@ -64,7 +64,7 @@
 			{#each miesta as m (m.id)}
 				<li><button onclick={() => premietaj(m)} disabled={ide}>
 					<b>{m.meno}</b>
-					<span>{m.piesni ? `${n(m.piesni)} v programe${m.from ? `, ${m.from}` : ''}` : 'bez programu'}</span>
+					<span>{m.piesni ? `${piesni(m.piesni)} v programe${m.from ? `, ${m.from}` : ''}` : 'bez programu'}</span>
 					{#if tu && m.kod === tu}<span class="naposledy">naposledy</span>{/if}
 				</button></li>
 			{/each}

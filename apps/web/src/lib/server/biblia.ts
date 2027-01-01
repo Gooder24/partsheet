@@ -22,7 +22,7 @@ function otvor(preklad = ''): DatabaseSync | null {
 	databazy.set(preklad, db);
 	return db;
 }
-export const mameBibliu = () => !!otvor();
+const mameBibliu = () => !!otvor();
 /** The translations there are, the main one first; files made before they had a name go by their mark. */
 export function preklady(): { k: string; meno: string }[] {
 	if (!mameBibliu()) return [];

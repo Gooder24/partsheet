@@ -3,7 +3,7 @@
 import { error } from '@sveltejs/kit';
 import { MAX_PHOTOS } from '#lib/photo.ts';
 import { isAudioFile } from '#lib/server/import/audio.ts';
-import { runImport, type ImportEvent, type ImportInput } from '#lib/server/import/run.ts';
+import { runImport, type ImportEvent, type ImportInput, type ImportOptions } from '#lib/server/import/run.ts';
 import type { User } from '#lib/server/auth.ts';
 import { vyberZisky, zaradPiesen } from '#lib/server/zoznam.ts';
 import { dalsiPokus, jeNovy, overenyOdkaz } from '#lib/server/ucty.ts';
@@ -73,7 +73,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	let category: string | undefined;
 	let source: string | undefined;
 	let zoznam: string;
-	let opt: { private: boolean; youtube: boolean; category?: string; source?: string; onFileSent?: () => void };
+	let opt: ImportOptions;
 	try {
 		const form = await request.formData();
 		input = jeNovy(user) ? preNovy(user, inputOf(form)) : inputOf(form);

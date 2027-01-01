@@ -9,7 +9,7 @@ export const load: PageServerLoad = ({ params, locals, url }) => {
 	if (!s) error(404, 'Také spoločenstvo nemáme.');
 	const clen = jeClen(s, locals.user), smie = spravuje(s, locals.user);
 	return {
-		id: s.id, meno: s.meno, popis: s.popis, pocet: s.clenovia.length, clen, spravuje: smie, ja: locals.user?.id ?? null,
+		id: s.id, meno: s.meno, popis: s.popis, pocet: s.clenovia.length, clen, spravuje: smie,
 		ludia: clen || smie ? ludia(s) : null, pozvanka: clen || smie ? `${url.origin}/pozvanka/${s.pozvanka}` : null, spevniky: spevnikyKde({ spolocenstvo: s.id })
 	};
 };

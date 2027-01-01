@@ -24,7 +24,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	const user = allowed(locals, url, s.id);
 	const order = queueOf(user, s.id);
 	return {
-		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id), video: ytId(s.youtube), youtube: s.youtube,
+		id: s.id, category: s.category, choices: editChoices(), sources: sourcesOf(s.id), deletable: ownSong(s.id), video: ytId(s.youtube),
 		// review: also a song „bez kontroly“ whose words the import was sure of, which Zoznam and the song's page send here
 		waiting: waiting(s), review: unchecked(s), at: order.indexOf(s.id) + 1, of: order.length,
 		song: { title: s.title, artist: s.artist, content: s.content, visibility: !s.public ? 'private' as const : s.needsReview ? 'review' as const : 'public' as const, difficulty: s.difficulty, instruments: s.instruments,

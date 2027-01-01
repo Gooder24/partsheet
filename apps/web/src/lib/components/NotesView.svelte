@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { day } from '#lib/slovom.ts';
 	// Noty: the song's tune for the instrument picked above it (variant A of the Noty design: every part as a chip with
 	// its word). The chords above the staff stay the ones Akordy has, whichever part is shown.
 	import Staff from '#lib/notes/Staff.svelte';
@@ -28,7 +29,6 @@
 		if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 18);
 	});
 	// "2026-11-22 12:30:00" as "22. 11. 2026"
-	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
 </script>
 
 <div class="parts" role="group" aria-label="Part pre nástroj" bind:this={row}>

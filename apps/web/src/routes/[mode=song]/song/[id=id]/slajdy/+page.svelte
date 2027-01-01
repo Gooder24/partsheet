@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { day } from '#lib/slovom.ts';
 	import '#lib/ds/inde.css';
 	// The slides of one song, as text on the left and as the screens they make on the right, in the order they are
 	// sung. Ctrl+S or Ctrl+Enter saves.
@@ -22,7 +23,6 @@
 	const onkeydown = (e: KeyboardEvent) => {
 		if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) { e.preventDefault(); saveForm?.requestSubmit(); }
 	};
-	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
 </script>
 
 <svelte:head><title>Slajdy: {data.title}, {SITE.nazov}</title></svelte:head>

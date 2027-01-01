@@ -19,8 +19,7 @@ export const load: PageServerLoad = ({ params, locals, url, setHeaders }) => {
 	if (!s) error(404, 'Takú pieseň nemáme.');
 	if (!s.public) setHeaders({ 'x-partsheet-private': '1' });
 	const saved = savedSlides(s.id);
-	const draft = draftSlides(s.content);
-	return { id: s.id, title: s.title, artist: s.artist, text: saved?.text ?? draft, draft, saved: saved && { by: saved.by, at: saved.at },
+	return { title: s.title, artist: s.artist, text: saved?.text ?? draftSlides(s.content), saved: saved && { by: saved.by, at: saved.at },
 		back: back(url.searchParams.get('spat'), url, `/${params.mode}/song/${s.id}`) };
 };
 

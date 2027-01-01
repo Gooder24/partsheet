@@ -114,7 +114,7 @@ export interface Najdene { dni: Den[]; mimo?: string }
 
 /** The date someone wrote as a date ("20. 12.", "20. decembra 2027", "o týždeň", "v nedeľu"): null when it is none,
  *  '' for one that does not exist (31. 2.). Without a year it is the nearest one to come. */
-export function precitajDatum(t: string, dnes: string): string | null {
+function precitajDatum(t: string, dnes: string): string | null {
 	const slovo = { dnes: 0, zajtra: 1, pozajtra: 2 }[t];
 	if (slovo !== undefined) return plusDni(dnes, slovo);
 	const o = /^o (\d+|dva|tri|styri|pat)? ?(tyzd\w+|dni|den)$/.exec(t);

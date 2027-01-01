@@ -38,22 +38,22 @@ export type Col = {
 	lyric?: string;
 };
 export type HeliBar = { slots: Col[]; len: number; from: number; beat: number; full: number; repeatStart?: boolean; repeatEnd?: boolean; end?: boolean; ending?: string };
-export type Heli = { bars: HeliBar[]; key: string; shift: number; made: boolean; /** chords the instrument does not have, and what plays instead */ swapped: boolean };
+type Heli = { bars: HeliBar[]; key: string; shift: number; made: boolean };
 
 const mod = (n: number) => ((n % 12) + 12) % 12;
 const share = (a: Chord, root: number, minor: boolean) => { const tones = [root, root + (minor ? 3 : 4), root + 7].map(mod); return a.tones.filter((t) => tones.includes(t)).length; };
 
 /** The bass for a chord with the bellows going one way: the chord itself, else one with two notes in common, else none. */
-function bassFor(c: Chord | null, dir: Dir): { bass: string; chord: string; cost: number; swapped: boolean } | null {
+function bassFor(c: Chord | null, dir: Dir): { bass: string; chord: string; cost: number } | null {
 	if (!c) return null;
-	let best: { bass: string; chord: string; cost: number; swapped: boolean } | null = null;
+	let best: { bass: string; chord: string; cost: number } | null = null;
 	for (const b of BASSES) {
 		if (b.dir !== dir) continue;
 		const own = b.root === c.root && b.minor === c.minor;
 		const near = share(c, b.root, b.minor);
 		if (!own && near < 2) continue;
 		const cost = own ? (b.root === 0 && dir === 'tah' ? 0.15 : 0) : b.root === c.root ? 0.9 : 1.3;
-		if (!best || cost < best.cost) best = { bass: b.bass, chord: b.chord, cost, swapped: !own };
+		if (!best || cost < best.cost) best = { bass: b.bass, chord: b.chord, cost };
 	}
 	return best;
 }
@@ -132,7 +132,6 @@ export function heligonka(source: Tune, second = true): Heli | null {
 	}
 	if (!best) return null;
 
-	let swapped = false;
 	const bars = tune.bars.map((b, i): HeliBar => {
 		const from = starts[i]!;
 		const to = from + b.len;
@@ -154,7 +153,6 @@ export function heligonka(source: Tune, second = true): Heli | null {
 			const pulse = inBar.find((p) => p.at === t);
 			const chord = best.segs.findLast((s) => s.at <= t)?.chord ?? null;
 			const bass = pulse && chord ? bassFor(chord, m.dir) : null;
-			if (bass?.swapped) swapped = true;
 			const len = (times[k + 1] ?? to) - t;
 			return {
 				at: t - from, len, dir: n || bass ? m.dir : null, press: struckNow || over ? m.press : [],
@@ -165,7 +163,7 @@ export function heligonka(source: Tune, second = true): Heli | null {
 		const { len, beat, repeatStart, repeatEnd, end, ending } = b;
 		return { slots, len, from: b.from, beat, full, ...(repeatStart && { repeatStart }), ...(repeatEnd && { repeatEnd }), ...(end && { end }), ...(ending && { ending }) };
 	});
-	return { bars, key: KEY_NAMES[best.key] ?? best.key, shift: best.by, made: made && changes.length > 0, swapped };
+	return { bars, key: KEY_NAMES[best.key] ?? best.key, shift: best.by, made: made && changes.length > 0 };
 }
 
 // ── mouth organ ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -176,8 +174,8 @@ const HOLES: [number, number][] = [[60, 62], [64, 67], [67, 71], [72, 74], [76, 
 export type Blow = { hole: number; draw: boolean; bend?: number };
 /** how far each hole bends down: the lower ones when drawn, the top three when blown */
 const BENDS: [number, number][] = [[0, 1], [0, 2], [0, 3], [0, 1], [0, 0], [0, 1], [0, 0], [1, 0], [1, 0], [2, 0]];
-export type HarpSlot = { at: number; len: number; blow: Blow | null; held?: boolean; lyric?: string; chord?: string };
-export type Harp = { bars: { slots: HarpSlot[]; len: number; from: number; beat: number; full: number; repeatStart?: boolean; repeatEnd?: boolean; end?: boolean; ending?: string }[]; harp: string; bends: number; missing: number };
+type HarpSlot = { at: number; len: number; blow: Blow | null; held?: boolean; lyric?: string; chord?: string };
+type Harp = { bars: { slots: HarpSlot[]; len: number; from: number; beat: number; full: number; repeatStart?: boolean; repeatEnd?: boolean; end?: boolean; ending?: string }[]; harp: string; bends: number; missing: number };
 const HARPS = ['C', 'Des', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
 
 /** The tune on a mouth organ: which one to take, and the hole of each note. Notes it does not have are counted. */
@@ -207,10 +205,13 @@ export function harmonika(tune: Tune): Harp | null {
 	}
 	const { by, harp, bends, missing } = best!;
 	const bars = tune.bars.map((b) => {
-		const slots = b.notes.map((n): HarpSlot => ({
-			at: n.at, len: n.len, blow: n.midi === null ? null : (holesOf(n.midi + by) ?? { hole: 0, draw: false }),
-			...(n.held && { held: true }), ...(n.lyric && { lyric: n.lyric }), ...(b.chords.find((c) => c.at === n.at && chordOf(c.name)) && { chord: b.chords.find((c) => c.at === n.at && chordOf(c.name))!.name })
-		}));
+		const slots = b.notes.map((n): HarpSlot => {
+			const chord = b.chords.find((c) => c.at === n.at && chordOf(c.name))?.name;
+			return {
+				at: n.at, len: n.len, blow: n.midi === null ? null : (holesOf(n.midi + by) ?? { hole: 0, draw: false }),
+				...(n.held && { held: true }), ...(n.lyric && { lyric: n.lyric }), ...(chord && { chord })
+			};
+		});
 		const { len, from, beat, full, repeatStart, repeatEnd, end, ending } = b;
 		return { slots, len, from, beat, full, ...(repeatStart && { repeatStart }), ...(repeatEnd && { repeatEnd }), ...(end && { end }), ...(ending && { ending }) };
 	});

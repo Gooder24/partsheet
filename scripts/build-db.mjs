@@ -18,7 +18,7 @@ export function buildDatabase(T, out) {
   const fixes = { nbsp: 0, quotes: 0, noArtist: 0, mergedTags: 0, droppedLog: 0, droppedTokens: rows('login_tokens').length };
   const insert = (table, obj) => {
     const cols = Object.keys(obj);
-    db.prepare(`INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => obj[c]));
+    return db.prepare(`INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => obj[c]));
   };
   // a title like `Neopustíš "` lost its pair on import: drop a trailing quote without a partner, or an empty pair
   const stray = (s) => {
@@ -58,8 +58,7 @@ export function buildDatabase(T, out) {
     let n = name.trim().toLowerCase();
     if (MERGE.has(n)) { n = MERGE.get(n); fixes.mergedTags++; }
     if (!tagId.has(n)) {
-      insert('tags', { name: n, group_id: groupOf.get(n) ?? null });
-      tagId.set(n, Number(db.prepare('SELECT last_insert_rowid() AS id').get().id));
+      tagId.set(n, Number(insert('tags', { name: n, group_id: groupOf.get(n) ?? null }).lastInsertRowid));
     }
     return tagId.get(n);
   };

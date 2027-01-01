@@ -180,7 +180,7 @@
 		{:else if song}<pre style="font-size:{px}px">{#each lines as _, r (r)}{@render riadok(r)}{/each}</pre>{/if}
 	</main>
 	<footer>
-		<p><span>Na plátne</span> {#if stav?.blank}<b>slová sú skryté</b>{:else if step || (stav && stepAt(live.program, stav.pos))}<b>{stepAt(live.program, stav!.pos)!.label}</b>{:else}<b>zatiaľ bez slov</b>{/if}</p>
+		<p><span>Na plátne</span> {#if stav?.blank}<b>slová sú skryté</b>{:else if stav && stepAt(live.program, stav.pos)}<b>{stepAt(live.program, stav.pos)!.label}</b>{:else}<b>zatiaľ bez slov</b>{/if}</p>
 		<p class="potom"><span>Ďalej</span> <b>{then?.step ? then.step.label : then?.song ? 'ďalšia pieseň' : 'koniec'}</b>{#if then?.step?.lines.length}{' '}{then.step.lines[0]}{/if}</p>
 		{#if dalsia}<p class="potom"><span>Potom</span> <b>{dalsia.title}</b>{#if dalsia.key}{' '}v {dalsia.key}{/if}</p>{/if}
 	</footer>

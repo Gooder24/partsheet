@@ -2,6 +2,7 @@
 // words with their times, the beats, the chords. Here they become a written tune: one line, each syllable on its note,
 // lengths on the beat, bars where the chords change, the first verse with its refrain, chords above in Slovak names.
 import { PC, fifthsOf, pitchText, signature } from './edit.ts';
+import { FLAT, SHARP } from './harmony.ts';
 
 export type Melody = {
 	/** [start s, end s, pitch as MIDI, not rounded] */
@@ -353,13 +354,11 @@ function spell(pc: number, key: string): { letter: string; acc: number } {
 	const letter = 'CDEFGAB'.split('').find((l) => mod(PC[l]! + (flats ? -1 : 1)) === pc)!;
 	return { letter, acc: flats ? -1 : 1 };
 }
-const NAME_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
-const NAME_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'B', 'H'];
 
 /** An English chord name as Akordy writes it: B is H, Bb is B. */
 export function slovakChord(name: string, flats = false): string {
 	const root = rootOf(name);
-	return root === null ? name : (flats ? NAME_FLAT : NAME_SHARP)[root]! + name.replace(/^[A-H][#b]?/, '');
+	return root === null ? name : (flats ? FLAT : SHARP)[root]! + name.replace(/^[A-H][#b]?/, '');
 }
 
 /** Lengths in sixteenths that one note can have, the longest first. */
@@ -389,7 +388,6 @@ export function melodyToAbc(m: Melody, title: string, meter?: Meter): Written | 
 	const best = (parts: number) => [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1].map((lag) => ({ lag, ...onGrid(raw.map((a) => a + lag), parts) })).reduce((a, b) => (b.cost < a.cost ? b : a));
 	const straight = best(4);
 	const thirds = best(3);
-	const onsets = raw;
 	// 6/8 asked for while the tracked beat is a quarter: the bar is three of them
 	const three = meter ? meter === '6/8' && thirds.cost < straight.cost : thirds.cost < straight.cost * 0.6 && straight.cost - thirds.cost > 0.03;
 	const parts = three ? 3 : 4;
@@ -398,9 +396,9 @@ export function melodyToAbc(m: Melody, title: string, meter?: Meter): Written | 
 	const step = three ? 2 : 1;
 
 	// the bar: chords change on its first beat, and the singer's long notes start there
-	const from = Math.floor(onsets[0]!) - 8;
+	const from = Math.floor(raw[0]!) - 8;
 	const changes = m.chords.filter((c, i) => i && c[2] !== m.chords[i - 1]![2] && rootOf(c[2]) !== null).map((c) => Math.round(at(c[0])))
-		.filter((b) => b >= from && b <= onsets.at(-1)! + 4);
+		.filter((b) => b >= from && b <= raw.at(-1)! + 4);
 	const strong = (beats: number, phase: number) => {
 		const on = (b: number) => (((b - phase) % beats) + beats) % beats === 0;
 		const c = changes.length ? changes.filter(on).length / changes.length : 0;

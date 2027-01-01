@@ -1,12 +1,13 @@
 <script lang="ts" module>
 	// from: the places (0, 1, …) of the saved chapters this one holds, so the server knows where their hidden songs go;
 	// hidden: how many songs of other categories it has, which Partsheet does not show
-	export type EditedSongbook = { name: string; description: string; chapters: { name: string; songs: number[]; from?: number[]; hidden?: number }[] };
-	export type Known = Record<number, { title: string; artist: string | null }>;
+	type EditedSongbook = { name: string; description: string; chapters: { name: string; songs: number[]; from?: number[]; hidden?: number }[] };
+	type Known = Record<number, { title: string; artist: string | null }>;
 	export const NEW_SONGBOOK: EditedSongbook = { name: '', description: '', chapters: [{ name: '', songs: [] }] };
 </script>
 
 <script lang="ts">
+	import { piesni } from '#lib/slovom.ts';
 	import { onMount, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import KdeAKto from './KdeAKto.svelte';
@@ -105,7 +106,6 @@
 	const canMove = (ci: number, si: number, by: -1 | 1) => (by < 0 ? ci > 0 || si > 0 : ci < chapters.length - 1 || si < chapters[ci].songs.length - 1);
 	const payload = $derived(JSON.stringify(chapters.map((c) => ({ name: c.name, songs: c.songs.map((s) => s.id), from: c.from }))));
 	const label = (id: number) => titles[id] ? `${titles[id].title}${titles[id].artist ? ` – ${titles[id].artist}` : ''}` : `pieseň ${id}`;
-	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 
 	// Enter in a text field does not send the form half done; Uložiť and Ctrl S do
 	const noEnter = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); };
@@ -154,7 +154,7 @@
 	</div>
 
 	<section class="chapters" aria-label="Piesne spevníka">
-		<p class="f"><span>Piesne <small class="num">{count} {n(count)}</small></span></p>
+		<p class="f"><span>Piesne <small class="num">{piesni(count)}</small></span></p>
 		{#if hidden}<p class="help">Piesne z iných kategórií starej stránky ({hidden}) v spevníku ostanú, tu sa len neukazujú.</p>{/if}
 		{#each chapters as c, ci (c.key)}
 			<div class="chapter">

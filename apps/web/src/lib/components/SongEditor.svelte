@@ -1,13 +1,13 @@
 <script lang="ts" module>
 	import type { Zaradenie } from '#lib/program/typy.ts';
-	export type EditedSong = {
+	type EditedSong = {
 		title: string; artist: string | null; content: string; visibility: Visibility;
 		difficulty: 'easy' | 'normal' | 'hard' | null; instruments: string[]; tags: string[]; youtube: string | null; nsfw: boolean; capo: number;
 		/** where it fits, on a site of Christian songs instead of tags */
 		zaradenie?: Zaradenie | null;
 	};
 	// the old site's three: seen by everyone, seen but not finished yet, seen only by whoever added it (and an admin)
-	export type Visibility = 'public' | 'review' | 'private';
+	type Visibility = 'public' | 'review' | 'private';
 	export const NEW_SONG: EditedSong = { title: '', artist: null, content: '', visibility: 'public', difficulty: null, instruments: [], tags: [], youtube: null, nsfw: false, capo: 0 };
 </script>
 

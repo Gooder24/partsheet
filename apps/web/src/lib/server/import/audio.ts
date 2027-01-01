@@ -9,7 +9,7 @@ import { markedToIr } from './text.ts';
 export const audioBase = () => (process.env.PARTSHEET_AUDIO_URL ?? 'http://asus-vivobook-x1504v:8767').replace(/\/+$/, '');
 
 /** The sound files the service takes (AUDIO_EXT in its analyze.py). */
-export const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'webm', 'mp4', 'amr', '3gp'];
+const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wav', 'flac', 'webm', 'mp4', 'amr', '3gp'];
 export const isAudioFile = (name: string) => AUDIO_EXT.includes(name.split('.').pop()?.toLowerCase() ?? '');
 
 export function isAudioUrl(url: string): boolean {

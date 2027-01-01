@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { day, piesni } from '#lib/slovom.ts';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { enhance } from '$app/forms';
@@ -49,7 +50,6 @@
 		const cur = fromList?.querySelector<HTMLElement>('[aria-current]');
 		if (fromList && cur) fromList.scrollTop = cur.offsetTop - fromList.clientHeight / 2;
 	});
-	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 	const around = $derived(neighbours(list, s.id) ?? data.around);
 	const inList = $derived(!!list?.songs.some((x) => x.id === s.id));
 
@@ -139,7 +139,6 @@
 	const sheetLines = $derived(wrapAt && columns > wrapAt ? wrapSheet(content, wrapAt, isChordLine) : content.split('\n'));
 
 	// "2026-07-24 20:54:41" as "24. 7. 2026"
-	const day = (d: string) => d.slice(0, 10).split('-').map(Number).reverse().join('. ');
 	const instruments = $derived(s.instruments.map((name) => INSTRUMENTS[name as InstrumentName] ?? [name, null]));
 
 	let panel = $state(false);
@@ -179,7 +178,7 @@
 		{:else}<a class="btn sm" href="/{params.mode}{around?.search ?? ''}">Späť do knižnice</a>{/if}
 		{#if wide.current && list && (inList || !list.back)}
 			<h2>{list.title ?? (list.q ? `Slovo „${list.q}“` : list.search ? 'Vybrané piesne' : 'Knižnica')}</h2>
-			<p class="when">{list.songs.length} {n(list.songs.length)}</p>
+			<p class="when">{piesni(list.songs.length)}</p>
 			<ul class="list flat" bind:this={fromList}>
 				{#each list.songs as x (x.id)}
 					<li aria-current={x.id === s.id || undefined}><a href={href(x.id)}><span class="t">{x.title}</span>{#if x.artist}<span class="s">{x.artist}</span>{/if}</a></li>

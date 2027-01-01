@@ -44,7 +44,7 @@ export const celyRuzenec = (r: Ruzenec) => RUZENCE[r].tajomstva.map((_, j) => `r
 
 const text = (label: string, l: string[], lud?: number[]) => ({ ...krok(label, l.map((x) => ({ l: x }))), ...(lud ? { lud } : {}) });
 /** A decade as it is prayed: one press for each bead, with the mystery and how many of the ten are behind. */
-export function krokyDesiatku(x: Desiatok): Step[] {
+function krokyDesiatku(x: Desiatok): Step[] {
 	const tajomstvo = zalom(`${x.tajomstvo}.`, 34);
 	return ocisluj([
 		{ ...krok('Tajomstvo', [{ l: `${RUZENCE[x.ruzenec].t}, ${x.n}. desiatok` }, ...zalom(`${velke(x.tajomstvo)}.`, 34).map((l) => ({ l, kto: 'l' as const }))]) },

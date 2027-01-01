@@ -194,7 +194,7 @@ export function titleLooksTruncated(title: string): boolean {
 }
 
 /**
- * Splits a paste into songs. Boundaries: a line of --- or ===, a "# Title" line, two junk lines in a row,
+ * Splits a paste into songs. Boundaries: a line of three or more of - = * _, a "# Title" line, two junk lines in a row,
  * three blank lines.
  */
 export function splitSongs(raw: string): string[] {

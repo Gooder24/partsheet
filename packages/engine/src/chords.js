@@ -12,8 +12,7 @@
 // plus a quality starting with "us" - "sus"/"susN" is far more common than
 // an actual flat root immediately followed by "us", so that's the case to
 // protect.
-const CHORD_NOTE_NAMES_CZ = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "B", "H"];
-const CHORD_NOTE_NAMES_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const CHORD_NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "B", "H"];
 const CHORD_BASE_SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9 };
 // Share the grammar between detection and transposition: a missed chord line would
 // otherwise wrap separately from its lyrics. D5# alters the fifth, not the root;
@@ -38,15 +37,13 @@ function noteToSemitone(letter, accidental, useInternational) {
         return useInternational ? 11 : 10;
     }
     const base = CHORD_BASE_SEMITONE[letter];
-    if (base === undefined) return null;
     if (accidental === "#") return (base + 1) % 12;
     if (isFlat) return (base + 11) % 12;
     return base;
 }
 
-function semitoneToNote(semitone, useInternational) {
-    const names = useInternational ? CHORD_NOTE_NAMES_INTL : CHORD_NOTE_NAMES_CZ;
-    return names[((semitone % 12) + 12) % 12];
+function semitoneToNote(semitone) {
+    return CHORD_NOTE_NAMES[((semitone % 12) + 12) % 12];
 }
 
 export function transposeChordToken(token, steps, useInternational) {
@@ -59,20 +56,19 @@ export function transposeChordToken(token, steps, useInternational) {
     // useInternational only affects how the ambiguous input "B" is interpreted;
     // output is always respelled in Czech/Slovak notation (B = A#/Bb, H = natural B).
     const rootSemi = noteToSemitone(rootLetter, rootAcc, useInternational);
-    if (rootSemi === null) return token;
 
-    let result = (openParen || "") + semitoneToNote(rootSemi + steps, false) + (quality || "");
+    let result = (openParen || "") + semitoneToNote(rootSemi + steps) + (quality || "");
 
     if (bassLetter) {
         const bassSemi = noteToSemitone(bassLetter, bassAcc, useInternational);
-        result += "/" + (bassSemi !== null ? semitoneToNote(bassSemi + steps, false) : bassLetter + (bassAcc || ""));
+        result += "/" + semitoneToNote(bassSemi + steps);
     }
 
     return result + (closeParen || "");
 }
 
 /**
- * Length of the separator before a chord that started `want` columns after the end of the output so far: the chord
+ * The separator before a chord that started `want` columns after the end of the output so far: the chord
  * goes back to its column, or as close as the chord before it allows (always one space apart). Commas stay.
  */
 function separatorBefore(sep, want, first) {

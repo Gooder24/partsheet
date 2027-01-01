@@ -124,7 +124,7 @@ const DARY: Record<number, string> = { 236: '8–9', 237: '4', 238: '5', 239: '6
 const ANTIFONA = 'mariánska antifóna pre toto obdobie';
 
 /** Points of a hymn at a place in the Mass, null when it does not belong there. */
-export function bodyJks(j: Jks, cast: Cast, z: Zadanie, pouzite: Set<number>): { b: number; preco: string[] } | null {
+function bodyJks(j: Jks, cast: Cast, z: Zadanie, pouzite: Set<number>): { b: number; preco: string[] } | null {
 	const { den } = z, o = den.obdobie, pr = pravidla(den), vRoku = den.d.slice(5);
 	const apostol = den.stupen === 'FEAST' && /apošt/i.test(den.nazov), mucenik = den.stupen === 'FEAST' && /mučen/i.test(den.nazov);
 	const sviatok = JKS_DEN[den.id] ?? (apostol ? 'apostol' : mucenik ? 'mucenik' : '');
@@ -199,7 +199,7 @@ const odAutora = (p: Piesen, z: Zadanie) => z.ordinar === `a:${autor(p)}`;
 
 /** The Ordinary stays the same for a month, so people learn it: the setting a saved Mass of the month has, else the one
  *  that comes first this month; unless a person wants another kind (`ordinar`). */
-export function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie, pouzite: Set<number>): Kandidat[] {
+function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie, pouzite: Set<number>): Kandidat[] {
 	const mesiac = z.den.d.slice(0, 7), o = z.den.obdobie;
 	const vMesiaci = kniha.minule.filter((m) => m.d.startsWith(mesiac)).sort((a, b) => a.d.localeCompare(b.d));
 	const l = kniha.piesne.filter((p) => p.ord === ord && !p.sukromna && !uzJe(p, pouzite) && (!p.obdobia.length || p.obdobia.includes(o)) && !(o === 'post' && p.aleluja)).map((p) => {
@@ -219,7 +219,7 @@ export function kandidatiOrd(kniha: Kniha, ord: Ord, z: Zadanie, pouzite: Set<nu
 
 const CIEL: Record<Rola, number> = { otvorenie: 4, duch: 3, chvala: 4, vdaka: 4, poklona: 2, odovzdanie: 2, prosba: 2, maria: 2, poslanie: 4 };
 /** Songs for a place in worship or adoration. `pred` is the key of the song right before it. */
-export function kandidatiRola(kniha: Kniha, rola: Rola, z: Zadanie, pouzite: Set<number>, pred: string | null): Kandidat[] {
+function kandidatiRola(kniha: Kniha, rola: Rola, z: Zadanie, pouzite: Set<number>, pred: string | null): Kandidat[] {
 	const l: Kandidat[] = [], ticha = z.typ === 'adoracia';
 	for (const p of kniha.piesne) {
 		const i = p.chvaly.indexOf(rola);
@@ -275,7 +275,7 @@ function citanie(z: Zadanie, co: VyberCitania['co'], c: VyberCitania | undefined
 }
 
 /** The places of the Mass of that day, in order. */
-export function miestaOmse(z: Zadanie): Miesto[] {
+function miestaOmse(z: Zadanie): Miesto[] {
 	const { den, texty } = z, pr = pravidla(den), l: Miesto[] = [];
 	const text = (miesto: string, nazov: string, t: string, a = '') => l.push({ miesto, nazov, pevne: { druh: 'text', t, a, min: 1 } });
 	// with the texts a Mass has the whole of what is read and answered, without them the songs alone
@@ -318,7 +318,7 @@ export function miestaOmse(z: Zadanie): Miesto[] {
 }
 
 /** The places of adoration and of evening or morning worship, cut to the length. */
-export function miestaChval(z: Zadanie): Miesto[] {
+function miestaChval(z: Zadanie): Miesto[] {
 	const { den } = z, velkaNoc = den.obdobie === 'velka_noc';
 	const m = (miesto: string, id: string, prio = 1): Miesto => ({ miesto, nazov: 'Modlitba', prio, pevne: modlitba(id) });
 	const p = (miesto: string, nazov: string, rola: Rola, prio = 1): Miesto => ({ miesto, nazov, rola, prio });
@@ -386,7 +386,7 @@ export interface Zmeny {
 }
 
 /** The places in the order a person gave them; one that order does not know stands after the one it usually follows. */
-export function zorad(l: Miesto[], poradie: readonly string[]): Miesto[] {
+function zorad(l: Miesto[], poradie: readonly string[]): Miesto[] {
 	if (!poradie.length) return l;
 	const out = poradie.flatMap((m) => l.find((x) => x.miesto === m) ?? []);
 	for (const [i, x] of l.entries()) if (!out.includes(x)) out.splice(i ? out.indexOf(l[i - 1]) + 1 : 0, 0, x);

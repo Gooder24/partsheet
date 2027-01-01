@@ -10,7 +10,7 @@ import { PRACOVNE } from '#lib/kontrola.ts';
 import { PORADIE, SKUPINY, znacky, type Ord } from '#lib/program/typy.ts';
 import { zaradenia } from './zaradenie.ts';
 
-export { filterOf, NO_FILTER, type Filter };
+export type { Filter };
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type Tag = { name: string; color: string | null };

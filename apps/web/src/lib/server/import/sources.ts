@@ -9,7 +9,7 @@ import { markedToIr, plaintextToIr, splitTitleArtist, stripSongMeta, tokens } fr
 
 /** `slovak`: the reader already wrote B and H the Slovak way, whatever the song's language. */
 export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; source: string; capo?: number; youtube?: string; slovak?: boolean };
-export type Fetched = { ok: true; title: string; artist: string; content: string; capo: number; youtube: string; source: string; url: string; confidence: number }
+export type Fetched = { ok: true; title: string; artist: string; content: string; capo: number; youtube: string }
 	| { ok: false; error: string };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
@@ -326,7 +326,7 @@ const READERS: Record<string, (html: string) => Scrape> = {
 };
 
 /** Reads a song from a page given as HTML; the address says which reader and which B. */
-function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[] } {
+function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[]; confidence: number } {
 	return songFromScrape((READERS[detectSource(url)] ?? scrapeGeneric)(html), url);
 }
 
@@ -337,7 +337,7 @@ function songFromScrape(out: Scrape, url: string): ReturnType<typeof songFromHtm
 	const [meta, body] = stripSongMeta(renderIr(out.ir, english));
 	return {
 		title: out.title, artist: out.artist, content: formatFinal(body), capo: out.capo || meta.capo, youtube: out.youtube ?? '',
-		source: out.source, url, confidence: out.confidence, ir: out.ir
+		confidence: out.confidence, ir: out.ir
 	};
 }
 
@@ -366,8 +366,8 @@ export async function songFromUrl(url: string): Promise<Fetched> {
 		return { ok: false, error: `Stránka neodpovedá (${e instanceof Error ? e.message : String(e)}).` };
 	}
 	if (!song.ir.length || song.content.trim() === '') return { ok: false, error: 'Na stránke sa nenašla pieseň.' };
-	const { ir: _, ...rest } = song;
-	return { ok: true, ...rest };
+	const { title, artist, content, capo, youtube } = song;
+	return { ok: true, title, artist, content, capo, youtube };
 }
 
 /** The first video YouTube finds for the song, or ''. */

@@ -204,7 +204,7 @@ export function draftSlides(content: string): string {
 		if (again && refrain) order.push(refrain.label);
 	};
 	// chord lines go, lines of marks (®:) and played parts stay; {inline} chords go from the words
-	const lines = String(content ?? '').replace(/\r\n?/g, '\n').replace(/[   ]/g, ' ').split('\n')
+	const lines = content.replace(/\r\n?/g, '\n').replace(/[   ]/g, ' ').split('\n')
 		.map((l) => markAlone(l.trim()))
 		.filter((l) => !l || playedOf(l) || !isChordLine(l) || isMarkLine(l))
 		.map((l) => (playedOf(l) ? l : l.replace(/\{[^}]*\}/g, '').replace(/\s+/g, ' ').trim()));

@@ -1,6 +1,6 @@
 // An ABC tune as notes in time, for everything that is not drawn by abcjs: tabs, the heligónka table, chords made up
 // from the melody. One voice only (the first), the top note of a chord, without grace notes. Lengths are in ticks.
-import { ACC, PC, fifthsOf, signature } from './edit.ts';
+import { ACC, PC, fifthsOf, octaveOf, signature } from './edit.ts';
 
 /** Ticks of a quarter note: divides by 3, 5, 7 and 8, so tuplets and thirty-seconds stay whole. */
 export const QUARTER = 840;
@@ -34,9 +34,9 @@ export type TuneBar = {
 	/** "1" or "2" of a repeated part */
 	ending?: string;
 };
-export type Tune = { bars: TuneBar[]; key: string; meter: string };
+export type Tune = { bars: TuneBar[]; key: string };
 
-type Meter = { text: string; full: number; beat: number; split: number } | null;
+type Meter = { full: number; beat: number; split: number } | null;
 
 function meterOf(field: string): Meter {
 	const t = field.trim();
@@ -47,7 +47,7 @@ function meterOf(field: string): Meter {
 	if (!num || !den) return null;
 	const unit = (QUARTER * 4) / den;
 	const three = den >= 8 && num % 3 === 0;
-	return { text: `${num}/${den}`, full: num * unit, beat: three ? unit * 3 : den >= 8 ? unit * 2 : unit, split: three ? 3 : 2 };
+	return { full: num * unit, beat: three ? unit * 3 : den >= 8 ? unit * 2 : unit, split: three ? 3 : 2 };
 }
 
 const NOTE = /^(\^\^|\^|__|_|=)?([A-Ga-gzx])([,']*)(\d*)(\/*)(\d*)/;
@@ -234,7 +234,7 @@ export function parseTune(abc: string): Tune {
 					const letter = n[2]!;
 					if (/[zx]/.test(letter)) return null;
 					const upper = letter.toUpperCase();
-					const octave = (letter === upper ? 4 : 5) + (n[3]!.match(/'/g)?.length ?? 0) - (n[3]!.match(/,/g)?.length ?? 0);
+					const octave = octaveOf(letter, n[3]!);
 					if (n[1] !== undefined) carried[upper + octave] = ACC[n[1]]!;
 					return (octave + 1) * 12 + PC[upper]! + (carried[upper + octave] ?? sig[upper] ?? 0);
 				};
@@ -274,20 +274,20 @@ export function parseTune(abc: string): Tune {
 	full.forEach((b, i) => {
 		if (b.full && b.len < b.full && (i === 0 || full[i - 1]!.repeatEnd || full[i - 1]!.end)) b.from = b.full - b.len;
 	});
-	return { bars: full, key, meter: (meter as Meter)?.text ?? '' };
+	return { bars: full, key };
 }
 
 /** Every struck note of the tune, held notes joined to the one they hold. `at` is from the start of the tune. */
-export type Struck = { at: number; len: number; midi: number; bar: number; lyric?: string };
+export type Struck = { at: number; len: number; midi: number; lyric?: string };
 export function struck(tune: Tune): Struck[] {
 	const out: Struck[] = [];
 	let start = 0;
-	tune.bars.forEach((b, bar) => {
+	tune.bars.forEach((b) => {
 		for (const n of b.notes) {
 			if (n.midi === null) continue;
 			const last = out.at(-1);
 			if (n.held && last) last.len += n.len;
-			else out.push({ at: start + n.at, len: n.len, midi: n.midi, bar, ...(n.lyric && { lyric: n.lyric }) });
+			else out.push({ at: start + n.at, len: n.len, midi: n.midi, ...(n.lyric && { lyric: n.lyric }) });
 		}
 		start += b.len;
 	});

@@ -1,9 +1,8 @@
 // features/premietanie-ton.md: the key of a song and a quick added song from the controller, while the words are on.
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { base, ok, rovne } from './check.ts';
+import { base, ok, out, rovne } from './check.ts';
 
-const out = path.join(import.meta.dirname, '..', 'overenie', 'features');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium' });
 try {
 	const errors: string[] = [];

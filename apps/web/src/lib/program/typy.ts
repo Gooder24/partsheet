@@ -1,3 +1,4 @@
+import { piesni, sklon } from '#lib/slovom.ts';
 import type { VyberCitania } from '#lib/biblia/citania.ts';
 import type { Telo } from './telo.ts';
 
@@ -178,11 +179,10 @@ export interface Zadanie {
 export interface Minuly { id: number; d: string; piesne: number[] }
 
 export const jeKluc = <T extends object>(o: T, k: unknown): k is keyof T & string => typeof k === 'string' && Object.hasOwn(o, k);
-const sklon = (n: number, jedna: string, dve: string, pat: string) => `${n} ${n === 1 ? jedna : n >= 2 && n <= 4 ? dve : pat}`;
 /** What a programme holds, in a few words: "9 piesní, 2 čísla JKS". */
 export function suhrn(l: Pick<Polozka, 'druh' | 'min'>[], typ: Typ): string {
 	const pocet = (d: Polozka['druh']) => l.filter((x) => x.druh === d).length;
 	const p = pocet('piesen'), j = pocet('jks'), m = pocet('modlitba'), c = pocet('slovo');
-	return [p && sklon(p, 'pieseň', 'piesne', 'piesní'), j && sklon(j, 'číslo JKS', 'čísla JKS', 'čísel JKS'), c && sklon(c, 'čítanie', 'čítania', 'čítaní'), m && sklon(m, 'modlitba', 'modlitby', 'modlitieb'),
+	return [p && piesni(p), j && sklon(j, 'číslo JKS', 'čísla JKS', 'čísel JKS'), c && sklon(c, 'čítanie', 'čítania', 'čítaní'), m && sklon(m, 'modlitba', 'modlitby', 'modlitieb'),
 		typ !== 'omsa' && `${l.reduce((a, x) => a + x.min, 0)} minút`].filter(Boolean).join(', ');
 }
