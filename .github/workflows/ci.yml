@@ -80,6 +80,7 @@ jobs:
       - name: Features in a browser
         if: '!matrix.offline'
         run: |
+          set -o pipefail
           export AGAIN=$(mktemp)
           ls -S features/*.spec.ts | xargs -n1 basename -s .spec.ts | grep -vx offline | awk 'NR % 3 == ${{ matrix.nth }}' |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}

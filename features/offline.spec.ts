@@ -182,16 +182,18 @@ try {
 	const phones = await phonesReady;
 	const [phone] = phones;
 	const [online, offline] = await Promise.all([walk(withSignal), walk(phones)]);
-	// the phone whose first download was cut short kept every song just as one that downloaded them at once
+	// the phone whose first download was cut short kept every song and the rest of the songbook (programmes, songbooks, tags)
+	// just as one that downloaded it at once
 	if (!NTH) {
 		const [cut, whole] = await Promise.all(phones.slice(0, 2).map((p) => p.evaluate(async () => {
 			const key = (await caches.keys()).find((k) => k.startsWith('spevnik-'))!;
-			const { songs } = await (await (await caches.open(key)).match('/spevnik'))!.json() as { songs: { id: number; views?: number }[] };
-			return songs.map(({ views, ...song }) => JSON.stringify(song)).sort();
+			const { songs, frame } = await (await (await caches.open(key)).match('/spevnik'))!.json() as { songs: object[]; frame: object };
+			// the server counts how many times a song was opened meanwhile
+			return [...songs, ...Object.entries(frame)].map((part) => JSON.stringify(part, (k, v) => (k === 'views' ? undefined : v))).sort();
 		})));
-		console.log(`offline: piesní v mobile po výpadku ${cut.length}, bez výpadku ${whole.length}`);
-		const other = whole.filter((song) => !cut.includes(song));
-		if (other.length || cut.length !== whole.length) failures.push(`po výpadku signálu sú v mobile iné piesne: ${other.length}, prvá ${other[0]?.slice(0, 200)}`);
+		console.log(`offline: častí spevníka v mobile po výpadku ${cut.length}, bez výpadku ${whole.length}`);
+		const other = whole.filter((part) => !cut.includes(part));
+		if (other.length || cut.length !== whole.length) failures.push(`po výpadku signálu je v mobile iný spevník: ${other.length} častí, prvá ${other[0]?.slice(0, 200)}`);
 	}
 	for (const [what, want] of online) {
 		const got = offline.get(what)!;
