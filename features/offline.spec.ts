@@ -8,6 +8,8 @@ import { base, out } from './check.ts';
 const NEEDS_SERVER = /\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|\?|$)/;
 // so many links are walked side by side; every walker has a browser of its own, with its own last mode and its own download
 const WALKERS = 4;
+// OFFLINE_PART=1/3 walks every third link from the second one on: CI deals the links out to machines, together they are all
+const [NTH, PARTS] = (process.env.OFFLINE_PART ?? '0/1').split('/').map(Number);
 const START = ['/chords', '/lyrics', '/notes', '/manager', '/nastavenia?od=chords'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });
@@ -92,7 +94,7 @@ try {
 	};
 
 	// The phones download beside the search for links: they share nothing but the server.
-	const phonesReady = Promise.all([cutShort(), ...Array.from({ length: WALKERS }, downloaded)]).then(([, ...phones]) => phones);
+	const phonesReady = Promise.all([NTH ? undefined : cutShort(), ...Array.from({ length: WALKERS }, downloaded)]).then(([, ...phones]) => phones);
 	phonesReady.catch(() => {}); // reported where it is awaited
 	// Other browsers with a signal show the links and what they open. Without the service worker: what the server draws is
 	// compared, not the phone's own drawing with itself.
@@ -147,10 +149,11 @@ try {
 		// how many times a song was opened changes on the server while anyone uses it; the phone shows the count it downloaded
 		return `${page.url().slice(base.length)}\n${text.replace(/\s+/g, ' ').trim().replace(/Otvorená \d+ krát/, 'Otvorená … krát')}${noFont.length ? `\npísmo neprišlo: ${noFont.join(', ')}` : ''}`;
 	};
+	const mine = links.filter((_, i) => i % PARTS === NTH);
 	const walk = async (pages: Page[]) => {
 		const got = new Map<string, string>();
 		await Promise.all(pages.map(async (p, w) => {
-			for (const { href, attr, from } of links.filter((_, i) => i % pages.length === w)) {
+			for (const { href, attr, from } of mine.filter((_, i) => i % pages.length === w)) {
 				// opened anew in a new tab (a new window, a bookmark: nothing this tab remembers), then tapped in the app; each
 				// after the page that shows the link, so "/" goes to the same last mode both times
 				await p.goto(base + from);
@@ -185,7 +188,7 @@ try {
 	}
 	await phone.goto(`${base}/manager`);
 	await phone.screenshot({ path: path.join(out, 'offline-spevniky.png') });
-	console.log(`offline: ${links.length} odkazov, ${failures.length} rozdielov`);
+	console.log(`offline: ${mine.length} z ${links.length} odkazov, ${failures.length} rozdielov`);
 	if (errors.length) failures.push(`chyby na stránke: ${errors.join('; ')}`);
 } finally {
 	await browser.close();

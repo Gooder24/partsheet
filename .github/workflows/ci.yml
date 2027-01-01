@@ -43,16 +43,18 @@ jobs:
         run: for VITE_WEB in general parodie; do export VITE_WEB; pnpm build; pnpm smoke; done
 
   # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz. The specs that
-  # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). All of them are dealt
-  # out to three machines; each runs two at a time, each with its own server, port and database; what fails beside another
-  # is run once more alone.
+  # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). The links and
+  # the specs are dealt out to three machines each, the long specs first. A machine runs two specs at a time, each with its own
+  # server, port and database; what fails beside another is run once more alone.
   browser:
     name: ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { part: offline, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
+          - { part: offline 1, offline: 0/3, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
+          - { part: offline 2, offline: 1/3, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
+          - { part: offline 3, offline: 2/3, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
           - { part: features 1, nth: 0, build: pnpm build }
           - { part: features 2, nth: 1, build: pnpm build }
           - { part: features 3, nth: 2, build: pnpm build }
@@ -73,13 +75,13 @@ jobs:
           /usr/bin/chromium --version
       - run: node scripts/sample-db.mjs "$PARTSHEET_DB" && ${{ matrix.build }}
       - name: The songbook without a signal
-        if: matrix.part == 'offline'
-        run: node features/run.ts offline
+        if: matrix.offline
+        run: OFFLINE_PART=${{ matrix.offline }} node features/run.ts offline
       - name: Features in a browser
-        if: matrix.part != 'offline'
+        if: '!matrix.offline'
         run: |
           export AGAIN=$(mktemp)
-          ls features/*.spec.ts | xargs -n1 basename -s .spec.ts | grep -vx offline | awk 'NR % 3 == ${{ matrix.nth }}' |
+          ls -S features/*.spec.ts | xargs -n1 basename -s .spec.ts | grep -vx offline | awk 'NR % 3 == ${{ matrix.nth }}' |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}
           if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
 
