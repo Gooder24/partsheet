@@ -6,51 +6,63 @@ import { base, out } from './check.ts';
 
 // editing, signing in, communities and places, Premietanie and Zoznam need the server (service-worker/index.ts)
 const NEEDS_SERVER = /\/(upravit|noty|kontrola|nova|novy|novy-program|program|zaradenie|import|slajdy|prihlasenie|odhlasenie)(\?|$)|^\/(premietanie|spolocenstva|miesta|pozvanka|zoznam)(\/|\?|$)/;
+// so many links are walked side by side; every walker has a browser of its own, with its own last mode and its own download
+const WALKERS = 4;
 const START = ['/chords', '/lyrics', '/notes', '/manager', '/nastavenia?od=chords'];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', args: ['--password-store=basic'] });
 const failures: string[] = [];
 try {
-	// the phone: opened once with a signal, then the download is all it has
-	const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-	const phone = await ctx.newPage();
 	const errors: string[] = [];
-	phone.on('pageerror', (e) => errors.push(String(e)));
-	// the signal goes in the middle of the first download, after one part of the songs; once it is back the download goes
-	// on and fetches no song it already has
-	const asked = (url: URL) => url.searchParams.get('id')?.split(',') ?? [];
-	const first: string[] = [];
-	const again: string[] = [];
-	let signal: 'na začiatku' | 'preč' | 'späť' = 'na začiatku';
-	await ctx.route('**/spevnik.json*', (route) => {
-		const ids = asked(new URL(route.request().url()));
-		if (signal === 'späť') again.push(...ids);
-		else if (first.length) {
-			signal = 'preč';
-			return route.abort('internetdisconnected');
-		} else first.push(...ids);
-		return route.continue();
+	const newPhone = async () => {
+		const phone = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+		phone.on('pageerror', (e) => errors.push(String(e)));
+		return phone;
+	};
+	const kept = (phone: Page) => phone.evaluate(async () => {
+		for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
+		return false;
 	});
-	const phoneDownloads = async () => {
-		await phone.goto(`${base}/chords`);
-		const kept = () => phone.evaluate(async () => {
-			for (const k of await caches.keys()) if (k.startsWith('spevnik-') && (await (await caches.open(k)).match('/spevnik'))) return true;
-			return false;
+	const untilKept = async (phone: Page) => {
+		for (let i = 0; !(await kept(phone)); i++) {
+			if (i > 1200) throw new Error('spevník sa nedostiahol do 2 minút');
+			await phone.waitForTimeout(100);
+		}
+	};
+	// one phone loses the signal in the middle of the first download, after one part of the songs; once it is back the
+	// download goes on and fetches no song it already has
+	const cutShort = async () => {
+		const phone = await newPhone();
+		const ctx = phone.context();
+		// the open app asks again every minute: its clock is moved on instead of waiting
+		await phone.clock.install();
+		const asked = (url: URL) => url.searchParams.get('id')?.split(',') ?? [];
+		const first: string[] = [];
+		const again: string[] = [];
+		let signal: 'na začiatku' | 'preč' | 'späť' = 'na začiatku';
+		await ctx.route('**/spevnik.json*', (route) => {
+			const ids = asked(new URL(route.request().url()));
+			if (signal === 'späť') again.push(...ids);
+			else if (first.length) {
+				signal = 'preč';
+				return route.abort('internetdisconnected');
+			} else first.push(...ids);
+			return route.continue();
 		});
+		await phone.goto(`${base}/chords`);
 		for (let i = 0; signal !== 'preč'; i++) {
 			if (i > 600) throw new Error('sťahovanie nedošlo k druhej časti piesní');
 			await phone.waitForTimeout(100);
 		}
 		await phone.waitForTimeout(1000);
-		if (await kept()) failures.push('spevník bez polovice piesní sa tvári ako celý');
+		if (await kept(phone)) failures.push('spevník bez polovice piesní sa tvári ako celý');
 		signal = 'späť';
 		// the open app goes on by itself
-		for (let i = 0; !(await kept()); i++) {
-			if (i > 120) throw new Error('spevník sa po výpadku nedostiahol do 2 minút');
-			await phone.waitForTimeout(1000);
-		}
+		await phone.clock.fastForward(60_000);
+		await untilKept(phone);
 		const twice = first.filter((id) => again.includes(id));
 		console.log(`offline: piesní pred výpadkom ${first.length}, po ňom ${again.length}, znova ${twice.length}`);
+		if (!again.length) failures.push('po výpadku signálu sa nič nedostiahlo');
 		if (twice.length) failures.push(`po výpadku signálu sa znova stiahlo, čo už bolo: ${twice.slice(0, 5).join(', ')}`);
 		await ctx.unroute('**/spevnik.json*');
 		// what the worker kept by itself is enough to start, without the browser's own cache: a phone clears that one, and a new
@@ -63,33 +75,47 @@ try {
 			await tab.locator('main').first().waitFor({ timeout: 10_000 }).catch(() => failures.push(`${at} sa bez signálu nespustí z toho, čo si appka uložila sama`));
 			await tab.close();
 		}
-		await ctx.setOffline(false);
+		await ctx.close();
+	};
+	// the phones of the walk: opened once with a signal, then the download is all they have
+	const downloaded = async () => {
+		const phone = await newPhone();
+		await phone.goto(`${base}/chords`);
+		await untilKept(phone);
+		await (await phone.context().newCDPSession(phone)).send('Network.clearBrowserCache');
 		// a tap on Partsheet with a signal, in Noty: offline it must still go to the mode opened last, not to Noty
 		await phone.goto(`${base}/notes`);
 		await phone.locator('a.wordmark').click();
 		await phone.waitForURL(`${base}/notes`);
-		await ctx.setOffline(true);
+		await phone.context().setOffline(true);
+		return phone;
 	};
 
-	// another browser with a signal shows the links and what they open
-	// The phone's download, with its minute until the open app tries again, goes on beside it: the two share nothing but the server.
-	const downloaded = phoneDownloads();
-	downloaded.catch(() => {}); // reported where it is awaited
-	// Without the service worker: what the server draws is compared, not the phone's own drawing with itself.
-	const p = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })).newPage();
+	// The phones download beside the search for links: they share nothing but the server.
+	const phonesReady = Promise.all([cutShort(), ...Array.from({ length: WALKERS }, downloaded)]).then(([, ...phones]) => phones);
+	phonesReady.catch(() => {}); // reported where it is awaited
+	// Other browsers with a signal show the links and what they open. Without the service worker: what the server draws is
+	// compared, not the phone's own drawing with itself.
+	const withSignal = await Promise.all(Array.from({ length: WALKERS }, async () =>
+		(await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })).newPage()));
 
 	// every link the app shows, from every page it leads to; two of each kind (two songs, two tags, not all of them)
 	// href: where it leads (relative ones like the print's ?mod=… resolved), attr: as the page writes it, to tap it
 	const links: { href: string; attr: string; from: string }[] = [];
 	const perKind = new Map<string, number>();
-	const queue = [...START];
 	const opened = new Set<string>();
-	while (queue.length) {
-		const at = queue.shift()!;
-		if (opened.has(at)) continue;
-		opened.add(at);
-		await p.goto(base + at, { waitUntil: 'networkidle' });
-		for (const [attr, abs] of await p.$$eval('a[href]', (as) => as.map((a) => [a.getAttribute('href')!, (a as HTMLAnchorElement).href]))) {
+	for (let round = [...START]; round.length;) {
+		round.forEach((at) => opened.add(at));
+		const shown: [string, string][][] = [];
+		await Promise.all(withSignal.map(async (p, w) => {
+			for (let i = w; i < round.length; i += WALKERS) {
+				await p.goto(base + round[i], { waitUntil: 'networkidle' });
+				shown[i] = await p.$$eval('a[href]', (as) => as.map((a): [string, string] => [a.getAttribute('href')!, (a as HTMLAnchorElement).href]));
+			}
+		}));
+		const next = new Set<string>();
+		// in the order of the pages, so the same links are chosen every time
+		for (const [i, at] of round.entries()) for (const [attr, abs] of shown[i]) {
 			if (!abs.startsWith(base + '/')) continue;
 			const href = abs.slice(base.length);
 			if (NEEDS_SERVER.test(href)) continue;
@@ -97,8 +123,9 @@ try {
 			if ((perKind.get(kind) ?? 0) >= 2 || links.some((l) => l.href === href)) continue;
 			perKind.set(kind, (perKind.get(kind) ?? 0) + 1);
 			links.push({ href, attr, from: at });
-			queue.push(href);
+			if (!opened.has(href)) next.add(href);
 		}
+		round = [...next];
 	}
 	if (links.length < 20) throw new Error(`appka ukázala len ${links.length} odkazov`);
 	// a programme of the coming days is in the phone like any songbook, with its prayers and hymn numbers
@@ -120,25 +147,27 @@ try {
 		// how many times a song was opened changes on the server while anyone uses it; the phone shows the count it downloaded
 		return `${page.url().slice(base.length)}\n${text.replace(/\s+/g, ' ').trim().replace(/Otvorená \d+ krát/, 'Otvorená … krát')}${noFont.length ? `\npísmo neprišlo: ${noFont.join(', ')}` : ''}`;
 	};
-	const walk = async (p: Page) => {
+	const walk = async (pages: Page[]) => {
 		const got = new Map<string, string>();
-		for (const { href, attr, from } of links) {
-			// opened anew in a new tab (a new window, a bookmark: nothing this tab remembers), then tapped in the app; each
-			// after the page that shows the link, so "/" goes to the same last mode both times
-			await p.goto(base + from);
-			const tab = await p.context().newPage();
-			await tab.goto(base + href).catch(() => {});
-			got.set(`${href} otvorený nanovo`, await seen(tab));
-			await tab.close();
-			await p.goto(base + from);
-			const tapped = await p.locator(`a[href="${attr}"]`).first().click({ timeout: 5000 }).then(() => true, () => false);
-			got.set(`${href} kliknutý na ${from}`, tapped ? await seen(p) : `odkaz na ${from} nie je\n${await seen(p)}`);
-		}
+		await Promise.all(pages.map(async (p, w) => {
+			for (const { href, attr, from } of links.filter((_, i) => i % pages.length === w)) {
+				// opened anew in a new tab (a new window, a bookmark: nothing this tab remembers), then tapped in the app; each
+				// after the page that shows the link, so "/" goes to the same last mode both times
+				await p.goto(base + from);
+				const tab = await p.context().newPage();
+				await tab.goto(base + href).catch(() => {});
+				got.set(`${href} otvorený nanovo`, await seen(tab));
+				await tab.close();
+				await p.goto(base + from);
+				const tapped = await p.locator(`a[href="${attr}"]`).first().click({ timeout: 5000 }).then(() => true, () => false);
+				got.set(`${href} kliknutý na ${from}`, tapped ? await seen(p) : `odkaz na ${from} nie je\n${await seen(p)}`);
+			}
+		}));
 		return got;
 	};
-	const online = await walk(p);
-	await downloaded;
-	const offline = await walk(phone);
+	const phones = await phonesReady;
+	const [phone] = phones;
+	const [online, offline] = await Promise.all([walk(withSignal), walk(phones)]);
 	for (const [what, want] of online) {
 		const got = offline.get(what)!;
 		if (got === want) continue;

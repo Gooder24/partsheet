@@ -27,8 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24 # what the demo runs on dell
-      - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile
+      # the pnpm of package.json, through what comes with node 24: 5 s less than pnpm/action-setup
+      - run: corepack enable && pnpm install --frozen-lockfile
       - name: Tests (engine, web, migration)
         run: pnpm test
       - name: Typecheck
@@ -43,8 +43,9 @@ jobs:
         run: for VITE_WEB in general parodie; do export VITE_WEB; pnpm build; pnpm smoke; done
 
   # features/: what Karchi does, in Chromium. offline checks the links of the build for partsheet.dvoriste.xyz. The specs that
-  # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). Those run two at a
-  # time, each with its own server, port and database; what fails beside another is run once more alone.
+  # post a form need a build without ORIGIN: that one turns down every form posted from 127.0.0.1 (CSRF). All of them are dealt
+  # out to three machines; each runs two at a time, each with its own server, port and database; what fails beside another
+  # is run once more alone.
   browser:
     name: ${{ matrix.part }}
     strategy:
@@ -52,7 +53,9 @@ jobs:
       matrix:
         include:
           - { part: offline, build: "ORIGIN=https://partsheet.dvoriste.xyz pnpm build" }
-          - { part: features, build: pnpm build }
+          - { part: features 1, nth: 0, build: pnpm build }
+          - { part: features 2, nth: 1, build: pnpm build }
+          - { part: features 3, nth: 2, build: pnpm build }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -60,8 +63,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24 # what the demo runs on dell
-      - uses: pnpm/action-setup@v4
-      - run: pnpm install --frozen-lockfile
+      # the pnpm of package.json, through what comes with node 24: 5 s less than pnpm/action-setup
+      - run: corepack enable && pnpm install --frozen-lockfile
       # the specs drive /usr/bin/chromium; Ubuntu 24.04 keeps user namespaces, which its sandbox needs, from it unless told
       - name: Chromium
         run: |
@@ -73,10 +76,10 @@ jobs:
         if: matrix.part == 'offline'
         run: node features/run.ts offline
       - name: Features in a browser
-        if: matrix.part == 'features'
+        if: matrix.part != 'offline'
         run: |
           export AGAIN=$(mktemp)
-          printf '%s\n' import kde kniznica kontrola mazanie premietanie premietanie-prenos premietanie-ton priprava program riadky slovo spolocenstva ucet zaradenie zoznam |
+          ls features/*.spec.ts | xargs -n1 basename -s .spec.ts | grep -vx offline | awk 'NR % 3 == ${{ matrix.nth }}' |
             xargs -P 2 -I{} bash -c 'set -o pipefail; node features/run.ts "$1" 2>&1 | sed "s/^/[$1] /" || echo "$1" >> "$AGAIN"' _ {}
           if [ -s "$AGAIN" ]; then echo "once more, alone: $(xargs < "$AGAIN")"; node features/run.ts $(cat "$AGAIN"); fi
 
