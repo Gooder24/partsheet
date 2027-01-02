@@ -296,7 +296,8 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(request.url);
 	if (url.origin !== self.location.origin) return;
 	if (request.method !== 'GET') {
-		savedUntil = Date.now() + AFTER_SAVE;
+		// what a screen shows changes no song: the next one is still searched for in the phone
+		if (!/^\/platno\/[^/]+\/stav$/.test(url.pathname)) savedUntil = Date.now() + AFTER_SAVE;
 		return;
 	}
 	if (url.pathname === LIST || url.pathname === SONGS || url.pathname.startsWith(BLANK)) return;
