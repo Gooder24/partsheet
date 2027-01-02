@@ -87,6 +87,29 @@ try {
 	await c.screenshot({ path: path.join(out, 'ton-02-ovladac.png') });
 	await hudba.screenshot({ path: path.join(out, 'ton-03-akordy.png') });
 	ok((await ton(hudba).textContent()) === 'Bm', 'tónina na akordoch po Ďalej');
+
+	// a key saved in the songbook reaches everyone who has its chords: on the page that is open, and on one the phone kept
+	// from before and opens again
+	c.once('dialog', (d) => d.accept()); // the words are on the plátno: load another program?
+	await c.getByLabel('Program zo spevníka').selectOption('9901');
+	const vidi = (p: typeof c, key: string, co: string) => p.waitForFunction((k) => document.querySelector('.ton b, .key')?.textContent === k, key, { timeout: 5000 })
+		.catch(async () => { throw new Error(`${co}: tónina je ${await p.locator('.ton b, .key').first().textContent()}, má byť ${key}`); });
+	const stranky = [[c, `${base}/premietanie/${kod}`, 'ovládač'], [hudba, `${base}/platno/${kod}/hudobnik`, 'akordy'], [cita, `${base}/platno/${hra}/hudobnik`, 'akordy len na čítanie']] as const;
+	for (const [p, , co] of stranky) await vidi(p, 'Am', co);
+	const ulozene = await Promise.all(stranky.map(async ([p, url]) => (await p.context().request.get(url)).text()));
+	const ulozenie = await c.evaluate(async () => {
+		const body = new FormData();
+		body.set('spevnik', '9901');
+		body.set('steps', '3');
+		return (await fetch('/chords/song/990020?/tonina', { method: 'POST', headers: { 'x-sveltekit-action': 'true' }, body })).json();
+	});
+	ok(ulozenie.type === 'success', `tónina sa do spevníka neuložila: ${JSON.stringify(ulozenie)}`);
+	for (const [p, , co] of stranky) await vidi(p, 'Cm', `${co}, otvorená stránka`);
+	for (const [i, [p, url, co]] of stranky.entries()) {
+		await p.route(url, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: ulozene[i] }), { times: 1 });
+		await p.goto(url);
+		await vidi(p, 'Cm', `${co}, stránka spred zmeny`);
+	}
 	rovne(errors, [], 'chyby na stránkach');
 } finally {
 	await browser.close();
