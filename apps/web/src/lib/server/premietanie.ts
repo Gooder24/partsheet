@@ -381,6 +381,9 @@ export function akordyOf(code: string): { prog: number; ton: number; songs: Prog
 	}) };
 }
 
+/** Whether everyone may see every song of a program, also without signing in (Dark songs are only for who is signed in). */
+export const suVerejne = (queue: number[]) => !queue.some((id) => id > 0 && !one('SELECT 1 FROM songs WHERE id = ? AND public = 1 AND dark = 0', id));
+
 /** The key of each song that is not played as written: the songbook's, and what was changed here during the mass. */
 const tonyOf = (s: Screen): Record<number, string> => ({ ...(s.kniha ? songbookKeys(s.kniha) : {}), ...s.tony });
 
