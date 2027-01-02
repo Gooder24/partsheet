@@ -146,9 +146,9 @@ try {
 	// where the app is and what it says, after the same steps with and without a signal
 	const seen = async (page: Page) => {
 		await page.waitForLoadState('networkidle');
-		// the library adds its rows while the browser is idle
+		// the library adds its rows while the browser is idle; the headings between liturgical songs are not songs
 		await page.waitForFunction(() => {
-			const rows = document.querySelector('ul.hits')?.children.length;
+			const rows = document.querySelector('ul.hits')?.querySelectorAll(':scope > li:not(.cast)').length;
 			return rows === undefined || !(rows < parseInt(document.querySelector('.shell > main > .when')?.textContent ?? ''));
 		});
 		// the whole page: the songbook a song was opened from is in the side list and the back link, outside <main>
