@@ -95,7 +95,7 @@
 			return ((await json<{ najdene: NajdenyText[] }>(`/biblia.json?q=${encodeURIComponent(words)}`))?.najdene ?? []).map((n) => ({ kluc: `b${n.odkaz || n.t}`, t: n.t, s: n.ukazka, ...(miesto && n.odkaz ? { op: { odkaz: `b:${n.odkaz}` } } : { hladaj: n.odkaz || `${n.t} ` }) }));
 		}
 		if (words.length < 2) return [];
-		return ((await json<{ songs: { id: number; title: string; artist: string | null }[] }>(`/library.json?q=${encodeURIComponent(words)}`))?.songs ?? []).slice(0, 6).map((x) => ({ kluc: `p${x.id}`, t: x.title, s: x.artist ?? '', op: { id: x.id } }));
+		return ((await json<{ songs: { id: number; title: string; artist: string | null }[] }>(`/library.json?q=${encodeURIComponent(words)}&prve=6`))?.songs ?? []).slice(0, 6).map((x) => ({ kluc: `p${x.id}`, t: x.title, s: x.artist ?? '', op: { id: x.id } }));
 	}
 	async function search() {
 		const mine = ++asked, words = q.trim(), l = await najdi(words);
