@@ -103,9 +103,20 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil((async () => {
 		for (const key of await caches.keys()) if (![SHELL, PAGES, SONGBOOK, PLATNA, LETTERS].includes(key)) await caches.delete(key);
 		await self.clients.claim();
+		await rememberFirst();
 	})());
 	sync();
 });
+
+/** The very first page came before this worker, which saw no mode being opened: without one the next start from "/" would
+ *  wait for the network. The window in front comes first; one that is on no mode says nothing. */
+async function rememberFirst() {
+	const cache = await caches.open(SONGBOOK);
+	if (lastMode || (await cache.match(LAST))) return;
+	const [front] = await self.clients.matchAll({ type: 'window' });
+	const seg = front ? new URL(front.url).pathname.split('/')[1] : '';
+	if (!lastMode && [...MODES, 'manager'].includes(seg)) await cache.put(LAST, new Response(seg));
+}
 
 async function fromShell(request: Request) {
 	const cache = await caches.open(request.url.endsWith('.woff2') && !isLetters(request.url) ? LETTERS : SHELL);
