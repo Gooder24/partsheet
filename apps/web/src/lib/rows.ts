@@ -1,10 +1,12 @@
-// A long list drawn a part at a time (the library, src/routes/[mode=song]/+page.svelte): the first screen at once, the rest
-// in small steps while the browser is idle.
+// A long list drawn a part at a time (the library, src/routes/[mode=song]/+page.svelte, and a songbook,
+// src/routes/manager/[id=id]/+page.svelte): the first screen at once, the rest in small steps while the browser is idle.
 
 /** More than a tall screen shows; the server sends as many. */
 export const FIRST_ROWS = 24;
 /** What a search or a filter starts with: the rest of the screen follows in the next frames. */
 export const NEXT_ROWS = 4;
+/** What a songbook opened from another page starts with: the screen of a phone. */
+export const PHONE_ROWS = 8;
 // rows added in one step: few enough that a slow phone draws them between two letters, more where it goes fast
 let step = 4;
 const QUICK = 5, SLOW = 12;
@@ -12,12 +14,12 @@ const QUICK = 5, SLOW = 12;
 const TYPING = 400;
 
 /** How many rows it takes to draw the list down to the bottom of the screen, and a few more. */
-export function rowsSeen(el: HTMLElement | undefined) {
+export function rowsSeen(list: ArrayLike<Element> = []) {
 	// the rows go down the page, so the first one under the screen is found by halving
 	let rows = 0;
-	for (let end = el?.children.length ?? 0; rows < end; ) {
+	for (let end = list.length; rows < end; ) {
 		const mid = (rows + end) >> 1;
-		if (el!.children[mid].getBoundingClientRect().top < innerHeight) rows = mid + 1;
+		if (list[mid].getBoundingClientRect().top < innerHeight) rows = mid + 1;
 		else end = mid;
 	}
 	return rows + 4;
