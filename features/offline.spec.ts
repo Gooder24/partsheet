@@ -1,5 +1,7 @@
 // features/offline.md in a browser. Run through features/run.ts, which gives PS_BASE and PS_OUT.
 // Signed out, as the download is: what the phone keeps is the page everyone gets.
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { chromium, type Page } from 'playwright-core';
 import { base, out } from './check.ts';
@@ -85,6 +87,24 @@ try {
 		await ctx.setOffline(false);
 		return phone;
 	};
+	// an answer that refuses, or has songs of a songbook changed meanwhile, stops coming right after it began: the phone knows
+	// from the beginning that it is of no use and asks again at once, without waiting for the rest
+	const refused = async () => {
+		const stuck = http.createServer((req, res) => { res.writeHead(req.url === '/500' ? 500 : 200, { 'content-type': 'application/json', 'x-spevnik': 'iná' }); res.write('['); });
+		await new Promise<void>((done) => stuck.listen(0, '127.0.0.1', done));
+		const at = `http://127.0.0.1:${(stuck.address() as AddressInfo).port}`, phone = await newPhone();
+		let asked = 0;
+		await phone.context().route('**/spevnik.json*', (route) => (++asked > 2 ? route.abort() : route.continue({ url: at + (asked === 1 ? '/500' : '/ina') })));
+		await phone.goto(`${base}/chords`);
+		for (let i = 0; asked < 3 && i < 100; i++) {
+			await phone.evaluate(async () => (await navigator.serviceWorker.ready).active!.postMessage({ type: 'sync' }));
+			await phone.waitForTimeout(200);
+		}
+		if (asked < 3) failures.push(`mobil čaká na zvyšok ${asked === 1 ? 'chybovej odpovede' : 'odpovede zo zmeneného spevníka'}`);
+		await phone.context().close();
+		stuck.closeAllConnections();
+		stuck.close();
+	};
 	const downloaded = async () => {
 		const phone = await newPhone();
 		await phone.goto(`${base}/chords`);
@@ -106,6 +126,7 @@ try {
 	// The one whose download was cut short walks too.
 	const phonesReady = Promise.all(Array.from({ length: WALKERS }, async (_, w) => withoutSignal(await (w || NTH ? downloaded() : cutShort()))));
 	phonesReady.catch(() => {}); // reported where it is awaited
+	if (!NTH) await refused();
 	// Other browsers with a signal show the links and what they open. Without the service worker: what the server draws is
 	// compared, not the phone's own drawing with itself.
 	const withSignal = await Promise.all(Array.from({ length: WALKERS }, async () =>
