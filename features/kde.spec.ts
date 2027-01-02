@@ -79,6 +79,13 @@ try {
 			await r.fulfill({ response: res, json: body });
 		});
 		await mobil.reload();
+		// the program came with the page; loaded anew it is asked for, and the plátno goes back to where it was
+		await mobil.evaluate(async (k) => {
+			const posli = (o: object) => fetch(`/platno/${k}/stav`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) });
+			const { pos } = await (await fetch(`/platno/${k}/stav?raz`)).json();
+			await posli({ op: 'book', id: 9901 });
+			await posli({ op: 'set', pos });
+		}, kod);
 		await mobil.locator('.slajd').nth(casti - 1).waitFor();
 		await mobil.locator('.cisla button').nth(10).waitFor();
 		await cele(`${casti} častí`);

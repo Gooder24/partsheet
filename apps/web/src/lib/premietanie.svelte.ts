@@ -61,17 +61,20 @@ export const chcemOd = (kod: string) => { const [k, t] = (citaj(PREVZIAT) ?? '')
 export const chcem = (kod: string, od: number | null) => pis(PREVZIAT, od === null ? null : `${kod} ${od}`);
 
 /** `od`: this device when it projects at the place, so that its moves end when another one took the place over; null
- *  while it is still to become the projector, the moves wait for that. */
-export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | 'vystup', od: () => string | null | undefined = () => undefined) {
+ *  while it is still to become the projector, the moves wait for that. `zaciatok`: what came with the page, to look at
+ *  before the connection. It can be old (a page loaded ahead of the tap), so nothing moves the plátno by it. */
+export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | 'vystup', od: () => string | null | undefined = () => undefined, zaciatok?: { stav: Stav; program: { prog: number; songs: ProgSong[] } | null }) {
 	const KEY = `partsheet.platno.${kod}`;
-	let stav = $state<Stav | null>(null);
-	let program = $state<ProgSong[]>([]);
+	let stav = $state<Stav | null>(zaciatok?.stav ?? null);
+	let program = $state<ProgSong[]>(zaciatok?.program?.songs ?? []);
 	let online = $state(false);
+	// what is held here came from the server now, not with the page
+	let zive = $state(!zaciatok);
 	// the server says there is no such screen (it was let go, or its code ran out before anyone took it)
 	let gone = $state(false);
 	let error = $state('');
 	// the prog the program held here belongs to
-	let prog = -1;
+	let prog = zaciatok?.program?.prog ?? -1;
 	// a move made here the server has not taken yet
 	let unsent: Move | null = null;
 	let sending = false;
@@ -158,6 +161,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 
 	function take(s: Stav) {
 		if (stav && s.rev < stav.rev) return;
+		zive = true;
 		zahodStare();
 		// a songbook picked here waits to be sent: until then the screen goes by it, not by what the server has
 		if (unsent?.kniha && stav) {
@@ -288,7 +292,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	}
 
 	function move(m: Move) {
-		if (!stav) return;
+		if (!stav || !zive) return;
 		stav = { ...stav, ...m };
 		const syncedProg = stav.prog === prog && !cakaju.size ? prog : -1;
 		const moveProg = m.pos ? syncedProg : (unsent?.prog ?? syncedProg);
@@ -557,6 +561,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 		get stav() { return stav; },
 		get program() { return program; },
 		get online() { return online; },
+		get zive() { return zive; },
 		get gone() { return gone; },
 		get error() { return error; },
 		/** the songbooks of the place and when they were stored here, null while they are not */
