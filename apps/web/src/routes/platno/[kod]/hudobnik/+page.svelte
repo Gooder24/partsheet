@@ -158,7 +158,7 @@
 
 {#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} class:spieva={spieva.has(r) && !teraz.has(r)} class:doplnene={doplneny.doplnene.has(r)} data-r={r}>{#if !text && akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
 
-{#snippet tonina()}{#if song?.key && !data.cita && !text}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{song.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
+{#snippet tonina()}{#if song?.key && !data.cita && !text}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" disabled={!stav} onclick={() => transponuj(-1)}>−</button><b>{song.key}</b><button aria-label="O poltón vyššie" disabled={!stav} onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
 
 <div class="hud">
 	<header>
