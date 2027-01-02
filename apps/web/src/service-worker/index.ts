@@ -371,11 +371,32 @@ const report = () => tell({ type: 'offline', status });
 
 // a weak signal brings a hundred songs (about 40 kB) before it goes; a download cut short keeps the ones it has
 const BATCH = 100;
+// A connection that died without a word never answers, and every later try would only wait with this one. After this long
+// with nothing coming the try ends and the next one goes on from what is here already; a slow one that still brings something goes on.
+const SILENCE = 60 * 1000;
+
+/** The whole answer, or an error once the connection has been silent for too long. An answer that refuses, or has songs of
+ *  another songbook than `v`, is an error as soon as it begins: nobody waits for the rest of it. */
+async function whole(path: string, init?: RequestInit, v?: string) {
+	const stop = new AbortController();
+	let t: ReturnType<typeof setTimeout> | undefined;
+	const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), SILENCE); };
+	try {
+		alive();
+		const res = await fetch(path, { cache: 'no-store', ...init, signal: stop.signal });
+		if (!res.ok) throw new Error(`${res.status} ${path}`);
+		if (v && res.headers.get('x-spevnik') !== v) throw new Error('the songbook changed meanwhile');
+		const r = res.clone().body?.getReader();
+		do alive(); while (r && !(await r.read()).done);
+		return res;
+	} finally {
+		clearTimeout(t);
+	}
+}
 
 async function download() {
 	const before = await songbook(), was = JSON.stringify(await signedIn());
-	const res = await fetch(`${LIST}?v=${before?.v ?? ''}`, { cache: 'no-store' });
-	if (!res.ok) throw new Error(`${res.status} ${LIST}`);
+	const res = await whole(`${LIST}?v=${before?.v ?? ''}`);
 	const state: State = await res.json();
 	const other = JSON.stringify(state.me) !== was;
 	if (other) {
@@ -393,7 +414,8 @@ async function download() {
 async function addNotes(songs?: WholeSong[]) {
 	if (!songs?.some((s) => s.notes)) return;
 	const shell = await caches.open(SHELL);
-	for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.add(abs(f.path));
+	// the browser can have it from a page with notes
+	for (const f of immutable) if (isNotes(f.path) && !(await shell.match(abs(f.path)))) await shell.put(abs(f.path), await whole(abs(f.path), { cache: 'default' }));
 }
 
 async function take(v: string, versions: [number, string][], frame: Frame, before: Kept | null) {
@@ -407,10 +429,8 @@ async function take(v: string, versions: [number, string][], frame: Frame, befor
 	await report();
 	for (let i = 0; i < todo.length; i += BATCH) {
 		const now = new Map(todo.slice(i, i + BATCH));
-		const res = await fetch(`${SONGS}?slova=0&id=${[...now.keys()].join(',')}`, { credentials: SITE.hostTexty ? 'same-origin' : 'omit', cache: 'no-store' });
-		if (!res.ok) throw new Error(`${res.status} ${SONGS}`);
 		// the songs are of the versions asked for only while nobody saved anything; the next try starts from a new list
-		if (res.headers.get('x-spevnik') !== v) throw new Error('the songbook changed meanwhile');
+		const res = await whole(`${SONGS}?slova=0&id=${[...now.keys()].join(',')}`, { credentials: SITE.hostTexty ? 'same-origin' : 'omit' }, v);
 		for (const s of (await res.json()) as WholeSong[]) {
 			have.set(s.id, [now.get(s.id) ?? '', s]);
 			part.push([now.get(s.id) ?? '', s]);
