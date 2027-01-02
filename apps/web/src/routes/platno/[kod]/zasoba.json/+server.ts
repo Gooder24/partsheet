@@ -1,4 +1,5 @@
-import { error, json } from '@sveltejs/kit';
+import { createHash } from 'node:crypto';
+import { error } from '@sveltejs/kit';
 import { zasobaOf } from '#lib/server/premietanie.ts';
 import type { RequestHandler } from './$types';
 
@@ -7,5 +8,6 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = ({ params }) => {
 	const zasoba = zasobaOf(params.kod);
 	if (!zasoba) error(404, 'Toto plátno nepatrí miestu.');
-	return json(zasoba, { headers: { 'cache-control': 'no-store' } });
+	const body = JSON.stringify(zasoba);
+	return new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'private, no-cache', etag: `"${createHash('sha1').update(body).digest('base64url')}"` } });
 };
