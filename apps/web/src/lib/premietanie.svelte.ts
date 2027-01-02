@@ -14,6 +14,8 @@ const STILL_ON = 3 * 60 * 60 * 1000;
 const ACK_TIMEOUT = 8000, ACK_MAX = 30_000;
 // a link that said nothing this long is asked whether it still lives; the screen would otherwise wait on a dead one
 const TICHO = 25_000;
+// a screen is asked sooner: it sends nothing by itself, so a press made elsewhere would not show on it for half a minute
+const TICHO_PLATNA = 5000;
 // a WebSocket upgrade that hangs this long (a firewall dropping it) gives way to EventSource + POST; moves go by POST sooner
 const CONNECT_TIMEOUT = 10_000, CONNECT_POST = 4000;
 const POST_TIMEOUT = 20_000;
@@ -81,6 +83,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	let wsIsiel = false, wsZle = 0;
 	// when the server was last heard over the WebSocket, and how long it gets to answer
 	let pocutyO = 0, cakanie = ACK_TIMEOUT;
+	const ticho = role === 'platno' || role === 'vystup' ? TICHO_PLATNA : TICHO;
 	let wsProg = -1;
 	let wsOd: string | undefined = undefined;
 	let wsRev = -1;
@@ -355,7 +358,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 				if (!source || source.readyState === EventSource.CLOSED) listen();
 			}
 			void flush();
-			if (ws && wsReady && ackTimer === undefined && Date.now() - pocutyO > TICHO) {
+			if (ws && wsReady && ackTimer === undefined && Date.now() - pocutyO > ticho) {
 				cakajOdpoved();
 				try { ws.send('?'); } catch { /* onclose follows */ }
 			}
