@@ -133,9 +133,14 @@
 	// the key the song on now is played in, for everyone who has the chords of this plátno open
 	// svelte-ignore state_referenced_locally
 	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(data.akordy);
-	let nacitava = '';
+	let nacitava = '', overene = false;
 	$effect(() => {
 		const chce = stav && `${stav.prog}:${stav.ton ?? 0}`;
+		// the key that came with the page can be changed since: that one is not moved from
+		if (live.zive && !overene) {
+			overene = true;
+			if (akordy && chce !== `${akordy.prog}:${akordy.ton}`) akordy = null;
+		}
 		if (!chce || nacitava === chce || (akordy && chce === `${akordy.prog}:${akordy.ton}`)) return;
 		nacitava = chce;
 		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })

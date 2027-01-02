@@ -323,7 +323,28 @@ try {
 			.catch(async () => { throw new Error(`${what}: v zápise ostalo „${await s.getByLabel('Zápis').inputValue()}“`); });
 		ok(!(await s.getByRole('button', { name: 'Vrátiť návrh' }).count()), `${what}: tlačidlo Vrátiť návrh ostalo`);
 	};
+	// a controller loaded before the slides were changed: the old ones cannot be pressed, the new ones can once they are here
+	const ovladac = `${base}/premietanie/${kod}`, spred = await (await tablet.request.get(ovladac)).text();
+	const kde = async () => JSON.stringify(((await (await fetch(`${base}/platno/${kod}/stav?raz`)).json()) as { pos: unknown }).pos);
 	await backToDraft('Vrátiť návrh po ručnom zápise');
+	const old = await browser.newContext({ serviceWorkers: 'block' }); // keeps nothing of its own, unlike the open ones
+	await old.addCookies([{ name: 'ps_session', value: process.env.PS_COOKIE!, url: base }]);
+	const o = await old.newPage();
+	let pusti = () => {};
+	const program = new Promise<void>((done) => (pusti = done));
+	await o.route('**/program.json', async (r) => { await program; await r.continue(); }, { times: 1 });
+	await o.route(ovladac, (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: spred }), { times: 1 });
+	const stalo = await kde(), pyta = o.waitForRequest('**/program.json');
+	await o.goto(ovladac);
+	await pyta;
+	ok((await o.locator('.slajdy').textContent())?.includes('Nová prvá sloha'), 'ovládač spred zmeny neukazuje staré slajdy');
+	await o.keyboard.press(' ');
+	await o.locator('.slajdy .slajd').nth(3).click({ timeout: 500 }).catch(() => {});
+	await o.waitForTimeout(300);
+	ok((await kde()) === stalo, `staré slajdy pohli plátno z ${stalo} na ${await kde()}`);
+	pusti();
+	await o.waitForFunction(() => { const s = document.querySelector<HTMLElement>('.slajdy'); return s && !s.inert && !s.textContent!.includes('Nová prvá sloha'); });
+	await old.close();
 	// the same when the zápis that was saved is the draft itself
 	await s.getByRole('button', { name: /^Uložiť slajdy/ }).click();
 	await s.waitForURL(/\/lyrics\/song\/990020$/);

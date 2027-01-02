@@ -68,7 +68,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 	let stav = $state<Stav | null>(zaciatok?.stav ?? null);
 	let program = $state<ProgSong[]>(zaciatok?.program?.songs ?? []);
 	let online = $state(false);
-	// what is held here came from the server now, not with the page
+	// the state and the program held here came from the server now, not with the page
 	let zive = $state(!zaciatok);
 	// the server says there is no such screen (it was let go, or its code ran out before anyone took it)
 	let gone = $state(false);
@@ -129,6 +129,7 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 			program = body.songs;
 			prog = body.prog;
 			cakaju = new Set();
+			zive = true;
 			keep();
 			confirmProg();
 			if (unsent) void flush();
@@ -161,7 +162,8 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 
 	function take(s: Stav) {
 		if (stav && s.rev < stav.rev) return;
-		zive = true;
+		// the slides of another program are not pressed: loadProgram brings the ones of this one
+		if (s.prog === prog) zive = true;
 		zahodStare();
 		// a songbook picked here waits to be sent: until then the screen goes by it, not by what the server has
 		if (unsent?.kniha && stav) {
