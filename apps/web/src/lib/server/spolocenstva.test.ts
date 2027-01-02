@@ -125,6 +125,18 @@ describe('the projector of a place', () => {
 		expect(a.key).toBe('A');
 		expect(a.content).toMatch(/^A\s+D\n1\. Slová prvej$/);
 	});
+	it('a key saved in the songbook changes the number the musicians ask for the chords by', async () => {
+		const { actions } = await import('../../routes/[mode=song]/song/[id=id]/+page.server.ts');
+		const pred = p.akordyOf(kod)!, body = new FormData();
+		body.set('spevnik', '5');
+		body.set('steps', '5');
+		const request = new Request('http://x/', { method: 'POST', body });
+		expect(await actions.tonina({ params: { id: 10, mode: 'chords' }, request, locals: { user: anna } } as unknown as Parameters<typeof actions.tonina>[0])).toEqual({ key: 'C' });
+		const po = p.akordyOf(kod)!;
+		expect(po.songs.find((x) => x.id === 10)!.key).toBe('C');
+		expect(po.ton).not.toBe(pred.ton);
+		expect(stav(kod)).toMatchObject({ prog: pred.prog, ton: po.ton });
+	});
 	it('has an address for the musicians that follows and moves nothing', () => {
 		const hra = stav(kod).hra!;
 		expect(hra).toMatch(/^[a-z2-9]{10}$/);

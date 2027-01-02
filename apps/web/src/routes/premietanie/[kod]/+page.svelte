@@ -26,7 +26,7 @@
 
 	let { data }: PageProps = $props();
 	// svelte-ignore state_referenced_locally
-	const live = connect(data.kod, 'ovladac');
+	const live = connect(data.kod, 'ovladac', undefined, { stav: data.stav, program: data.program });
 	const stav = $derived(live.stav);
 	const program = $derived(live.program);
 	const pos = $derived(stav?.pos ?? { song: -1, step: -1 });
@@ -43,12 +43,15 @@
 		if (teraz?.kniha === id && teraz.pos.step >= 0) return;
 		await live.ask({ op: 'book', id });
 	}
+	// the page is here before its connection: that it is not open yet is said only when it takes longer than it should
+	let otvara = $state(true);
 	onMount(() => {
+		const t = setTimeout(() => (otvara = false), 5000);
 		live.open();
 		// opened from a songbook's Premietať: that songbook is the program
 		if (data.book) void nacitaj(data.book).then(() => goto(page.url.pathname, { replace: true, reset: false }));
 		const ctrl = samCtrl(() => stav && live.blank(!stav.blank));
-		return () => { ctrl(); live.close(); };
+		return () => { clearTimeout(t); ctrl(); live.close(); };
 	});
 	$effect(() => {
 		if (live.gone) void goto('/premietanie');
@@ -64,7 +67,7 @@
 
 	let pozvat = $state(false);
 	let editing = $state(false);
-	const reorder = (ids: number[]) => live.ask({ op: 'queue', ids });
+	const reorder = (ids: number[]) => live.zive && live.ask({ op: 'queue', ids });
 	const moveSong = (i: number, by: -1 | 1) => {
 		const ids = stav!.queue.slice();
 		[ids[i], ids[i + by]] = [ids[i + by], ids[i]];
@@ -128,17 +131,23 @@
 	}
 
 	// the key the song on now is played in, for everyone who has the chords of this plátno open
-	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(null);
-	let nacitava = '';
+	// svelte-ignore state_referenced_locally
+	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(data.akordy);
+	let nacitava = '', overene = false;
 	$effect(() => {
 		const chce = stav && `${stav.prog}:${stav.ton ?? 0}`;
+		// the key that came with the page can be changed since: that one is not moved from
+		if (live.zive && !overene) {
+			overene = true;
+			if (akordy && chce !== `${akordy.prog}:${akordy.ton}`) akordy = null;
+		}
 		if (!chce || nacitava === chce || (akordy && chce === `${akordy.prog}:${akordy.ton}`)) return;
 		nacitava = chce;
 		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })
 			.catch(() => { /* asked again with the next change */ }).finally(() => { if (nacitava === chce) nacitava = ''; });
 	});
 	const ton = $derived(akordy?.songs[pos.song]?.id === song?.id ? akordy?.songs[pos.song] : undefined);
-	const transponuj = (o: number) => { if (song) void live.ask({ op: 'ton', id: song.id, o }); };
+	const transponuj = (o: number) => { if (song && live.zive) void live.ask({ op: 'ton', id: song.id, o }); };
 	let hladat = $state<HTMLInputElement>();
 	/** Which slide of how many: of a decade it is the bead that counts. */
 	const kolky = (s: { part: number; of: number; pocet?: [number, number] }) => (s.pocet ? `${s.pocet[0]}/${s.pocet[1]}` : s.of > 1 ? `${s.part}/${s.of}` : '');
@@ -202,7 +211,7 @@
 	const short = (lines: string[]) => lines.join(' / ');
 
 	const onkeydown = (e: KeyboardEvent) => {
-		if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select') || !stav) return;
+		if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select') || !stav || !live.zive) return;
 		if (['ArrowRight', 'PageDown', ' '].includes(e.key)) live.next();
 		else if (['ArrowLeft', 'PageUp'].includes(e.key)) live.prev();
 		else if (e.key === 'b' || e.key === 'B') live.blank(!stav.blank);
@@ -232,7 +241,7 @@
 		</ul>
 	{:else if hladane.length >= 2}<p class="note">{zdroj === 'biblia' ? 'V Biblii nič také nie je.' : zdroj === 'ruzenec' ? 'Také tajomstvo ruženec nemá.' : 'Nič také v knižnici.'}</p>{/if}
 {/snippet}
-{#snippet tonina()}{#if ton?.key}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{ton.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
+{#snippet tonina()}{#if ton?.key}<span class="ton" role="group" aria-label="Tónina" inert={!live.zive}><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{ton.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
 
 <Header mode="manager" />
 <div class="shell ovladac">
@@ -255,7 +264,7 @@
 		</label>
 
 		{#if program.length}
-			<ol class="piesne">
+			<ol class="piesne" inert={!live.zive}>
 				{#each program as s, i (`${i}-${s.id}`)}
 					<li aria-current={i === pos.song ? 'true' : undefined}>
 						<button class="ist" onclick={() => live.go({ song: i, step: -1 })}>
@@ -282,7 +291,7 @@
 	<main>
 		{#if program.length > 1}
 			<!-- on a phone the program is under the song: its numbers are here, so another song is one tap away -->
-			<div class="cisla" role="group" aria-label="Piesne">
+			<div class="cisla" role="group" aria-label="Piesne" inert={!live.zive}>
 				{#each program as s, i (`${i}-${s.id}`)}<button aria-current={i === pos.song ? 'true' : undefined} aria-label="{i + 1}. {s.title}" onclick={() => live.go({ song: i, step: -1 })}>{i + 1}</button>{/each}
 			</div>
 		{/if}
@@ -386,7 +395,7 @@
 		{/if}
 
 		{#if song}
-			<ol class="slajdy" class:vela={song.steps.length > 20} style:--stlpce={song.steps.length <= 12 ? 3 : song.steps.length <= 20 ? 4 : 5} bind:this={tiles}>
+			<ol class="slajdy" inert={!live.zive} class:vela={song.steps.length > 20} style:--stlpce={song.steps.length <= 12 ? 3 : song.steps.length <= 20 ? 4 : 5} bind:this={tiles}>
 				{#each song.steps as s, i (i)}
 					<li>
 						<button class="slajd" class:bez={!s.lines.length} class:dalej={i === nextStep} aria-current={i === pos.step ? 'true' : undefined}
@@ -407,10 +416,10 @@
 {#if stav?.hra}<Pozvanka hra={stav.hra} bind:open={pozvat} />{/if}
 {#if stav}
 	<div class="lista">
-		{#if !live.online}<p class="err bezsiete" role="status">Bez spojenia so serverom, skúšam znova. Čo stlačíš, pošlem po návrate.</p>{/if}
-		<button class="btn spat" onclick={live.prev}>Späť</button>
-		<button class="btn" aria-pressed={stav.blank} onclick={() => live.blank(!stav.blank)}>{stav.blank ? 'Ukázať slová' : 'Skryť slová'}</button>
-		<button class="btn pri dalej" onclick={live.next} disabled={!program.length}>
+		{#if live.zive ? !live.online : !otvara}<p class="err bezsiete" role="status">{live.zive ? 'Bez spojenia so serverom, skúšam znova. Čo stlačíš, pošlem po návrate.' : 'Pripájam sa na plátno.'}</p>{/if}
+		<button class="btn spat" onclick={live.prev} inert={!live.zive}>Späť</button>
+		<button class="btn" aria-pressed={stav.blank} onclick={() => live.blank(!stav.blank)} inert={!live.zive}>{stav.blank ? 'Ukázať slová' : 'Skryť slová'}</button>
+		<button class="btn pri dalej" onclick={live.next} disabled={!program.length} inert={!live.zive}>
 			<b>Ďalej</b>
 			<span>
 				{#if then.step}{then.step.label} {kolky(then.step)}: {then.step.lines.length ? short(then.step.lines) : `bez slov${then.step.note ? ', ' + then.step.note : ''}`}
@@ -474,6 +483,9 @@
 	.slajd:hover{border-color:var(--sivy)}
 	/* the tile kept in view stops clear of the header above and of the bar with Ďalej below */
 	.slajd{scroll-margin:78px 0 104px;-webkit-tap-highlight-color:transparent}
+	/* before the connection a press does nothing; it is shown only when that takes longer than a moment */
+	[inert]{animation:caka 0s 1s forwards}
+	@keyframes caka{to{opacity:.5}}
 	.slajd .lab{display:flex;align-items:baseline;gap:8px}
 	.slajd .lab b{font:800 30px/1 var(--cisla)}
 	.slajd .lab .num{font-size:15px;color:var(--sivy)}
