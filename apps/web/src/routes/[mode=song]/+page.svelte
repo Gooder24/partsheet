@@ -51,7 +51,7 @@
 	let rows = $state<HTMLElement>();
 	snapshot({
 		id: 'kniznica', // without it a reload onto a new build would not find the place
-		capture: () => ({ rows: rowsSeen(rows), y: scrollY }),
+		capture: () => ({ rows: rowsSeen(rows?.children), y: scrollY }),
 		restore: (was) => {
 			shown = Math.max(shown, was.rows);
 			tick().then(() => scrollTo(0, was.y));
@@ -61,7 +61,7 @@
 	beforeNavigate((to) => {
 		write();
 		if (to.to?.route.id !== to.from?.route.id) return;
-		const seen = rowsSeen(rows);
+		const seen = rowsSeen(rows?.children);
 		const fewer = () => {
 			if (!navigating.type || shown <= seen) return;
 			shown = Math.max(seen, shown - 24);
