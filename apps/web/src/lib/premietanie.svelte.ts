@@ -141,7 +141,9 @@ export function connect(kod: string, role: 'platno' | 'ovladac' | 'hudobnik' | '
 			if (kept) [zasoba, stiahnute] = [await kept.json(), kept.headers.get('date')];
 		}
 		try {
-			const res = await fetch(path, { cache: 'no-store' });
+			// asked for at each opening and each new connection: the server sends it again only when it changed. Without the
+			// sign-in, which this address does not need: whoever sees private songs always gets everything whole (hooks.server.ts)
+			const res = await fetch(path, { cache: 'no-cache', credentials: 'omit' });
 			if (!res.ok) return;
 			const copy = new Response(await res.clone().text(), { headers: { 'content-type': 'application/json', date: new Date().toUTCString() } });
 			zasoba = await res.json();
