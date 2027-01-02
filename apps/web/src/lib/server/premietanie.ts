@@ -381,12 +381,23 @@ export function akordyOf(code: string): { prog: number; ton: number; songs: Prog
 	}) };
 }
 
+/** Whether everyone may see every song of a program, also without signing in (Dark songs are only for who is signed in). */
+export const suVerejne = (queue: number[]) => !queue.some((id) => id > 0 && !one('SELECT 1 FROM songs WHERE id = ? AND public = 1 AND dark = 0', id));
+
 /** The key of each song that is not played as written: the songbook's, and what was changed here during the mass. */
 const tonyOf = (s: Screen): Record<number, string> => ({ ...(s.kniha ? songbookKeys(s.kniha) : {}), ...s.tony });
 
 /** A song or its slides changed: the screens that have it in their program fetch it again. */
 export function songChanged(songId: number) {
 	for (const s of screens.values()) if (s.queue.includes(songId)) changed(s, true);
+}
+
+/** A key was saved in a songbook: whoever plays from a plátno loaded with it asks for the chords again, also on a page from before. */
+export function toninaZmenena(kniha: number) {
+	for (const s of screens.values()) if (s.kniha === kniha) {
+		s.ton = (s.ton ?? 0) + 1;
+		changed(s);
+	}
 }
 
 const BACKGROUNDS = new Set<Background>(['cierna', 'obrazok', 'video', 'kamera']);

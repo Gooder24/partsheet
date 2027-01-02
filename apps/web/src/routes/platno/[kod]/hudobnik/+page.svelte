@@ -18,10 +18,16 @@
 	// svelte-ignore state_referenced_locally
 	const live = connect(data.kod, 'hudobnik');
 	const stav = $derived(live.stav);
-	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(null);
-	let nacitava = '';
+	// svelte-ignore state_referenced_locally
+	let akordy = $state.raw<{ prog: number; ton: number; songs: ProgAkordy[] } | null>(data.akordy);
+	let nacitava = '', overene = false;
 	$effect(() => {
 		const chce = stav && `${stav.prog}:${stav.ton ?? 0}`;
+		// a page kept in the phone can have the same song in the key of the last time
+		if (chce && !overene) {
+			overene = true;
+			if (akordy && chce !== `${akordy.prog}:${akordy.ton}`) akordy = null;
+		}
 		if (!chce || nacitava === chce || (akordy && chce === `${akordy.prog}:${akordy.ton}`)) return;
 		nacitava = chce;
 		void fetch(`/platno/${data.kod}/akordy.json`, { cache: 'no-store' }).then(async (r) => { if (r.ok) akordy = await r.json(); })
@@ -30,13 +36,15 @@
 
 	// the song opened by hand, null while the page goes with the plátno
 	let vlastna = $state<number | null>(null);
-	const hra = $derived(stav?.pos.song ?? -1);
+	const hra = $derived(stav?.pos.song ?? data.hra);
 	const i = $derived(vlastna ?? hra);
-	const song = $derived(akordy?.songs[i]);
+	// by the song too, not the place alone: these chords can be of the program before a change, or from the last opening
+	const naMieste = (k: number) => (!stav || akordy?.songs[k]?.id === stav.queue[k] ? akordy?.songs[k] : undefined);
+	const song = $derived(naMieste(i));
 	const ide = $derived(vlastna === null || vlastna === hra);
 	const step = $derived(stav && ide ? stepAt(live.program, stav.pos) : null);
 	const then = $derived(stav ? upcoming(live.program, stav.pos) : null);
-	const dalsia = $derived(akordy?.songs[hra + 1]);
+	const dalsia = $derived(naMieste(hra + 1));
 	// whoever plays sees chords over every stanza, whoever sings the words alone; this device remembers which
 	const POHLAD = 'partsheet.hudobnik.pohlad';
 	let text = $state(false);
@@ -54,7 +62,7 @@
 
 	const PISMO = 'partsheet.hudobnik.pismo';
 	let vlastne = $state<number | null>(null); // the size set by hand; without it a wide screen picks its own
-	let zaklad = $state(20);
+	let zaklad = $state(0); // 0 until the page runs, the style below has the same sizes for that time
 	const zvacsi = (o: number) => {
 		vlastne = Math.min(40, Math.max(12, px + o));
 		try { localStorage.setItem(PISMO, String(vlastne)); } catch { /* this once */ }
@@ -78,6 +86,8 @@
 		zmeraj();
 		// the letters it is measured in may come later
 		void document.fonts.load('100px "Atkinson Hyperlegible Mono"').finally(zmeraj);
+		// the title of the next song can be the first one with these letters: they come now, not while it is played
+		void document.fonts.load('800 30px "Sofia Sans Condensed"', 'č');
 	});
 	// the lines being sung stay in the upper third, a new song starts at its top
 	$effect(() => {
@@ -148,7 +158,7 @@
 
 {#snippet riadok(r: number)}{@const line = (lines[r] ?? '').trimEnd()}<span class="r" class:teraz={teraz.has(r)} class:spieva={spieva.has(r) && !teraz.has(r)} class:doplnene={doplneny.doplnene.has(r)} data-r={r}>{#if !text && akordovy(line)}<b>{line}</b>{:else}{line || ' '}{/if}</span>{/snippet}
 
-{#snippet tonina()}{#if song?.key && !data.cita && !text}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" onclick={() => transponuj(-1)}>−</button><b>{song.key}</b><button aria-label="O poltón vyššie" onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
+{#snippet tonina()}{#if song?.key && !data.cita && !text}<span class="ton" role="group" aria-label="Tónina"><button aria-label="O poltón nižšie" disabled={!stav} onclick={() => transponuj(-1)}>−</button><b>{song.key}</b><button aria-label="O poltón vyššie" disabled={!stav} onclick={() => transponuj(1)}>+</button></span>{/if}{/snippet}
 
 <div class="hud">
 	<header>
@@ -173,11 +183,11 @@
 			<button class="btn aa" aria-label="Väčšie písmo" onclick={() => zvacsi(2)}>A+</button>
 		</div>
 	</header>
-	{#if !ide && akordy?.songs[hra]}<button class="spat" onclick={() => (vlastna = null)}>Späť na pieseň, ktorá sa premieta: <b>{akordy.songs[hra].title}</b></button>{/if}
+	{#if !ide && naMieste(hra)}<button class="spat" onclick={() => (vlastna = null)}>Späť na pieseň, ktorá sa premieta: <b>{naMieste(hra)!.title}</b></button>{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (the keyboard scrolls it) -->
 	<main bind:this={list} bind:clientWidth={sirka} bind:clientHeight={vyska} class:vedla={!!vedla} class:text tabindex="0" aria-label={text ? 'Text' : 'Akordy'}>
 		{#if song && vedla}{#each vedla.stlpce as st, k (k)}<pre class="stlpec" style="font-size:{px}px">{#each st as r, n (n)}{@render riadok(r)}{/each}</pre>{/each}
-		{:else if song}<pre style="font-size:{px}px">{#each lines as _, r (r)}{@render riadok(r)}{/each}</pre>{/if}
+		{:else if song}<pre style:font-size={px ? `${px}px` : undefined}>{#each lines as _, r (r)}{@render riadok(r)}{/each}</pre>{/if}
 	</main>
 	<footer>
 		<p><span>Na plátne</span> {#if stav?.blank}<b>slová sú skryté</b>{:else if stav && stepAt(live.program, stav.pos)}<b>{stepAt(live.program, stav.pos)!.label}</b>{:else}<b>zatiaľ bez slov</b>{/if}</p>
@@ -208,7 +218,7 @@
 	.ovl .zap{background:var(--akordy);border-color:var(--akordy);color:var(--toner);font-weight:700}
 	.spat{grid-row:2;min-height:48px;border:0;background:var(--toner);color:#fff;font:400 16px/1.3 var(--text);padding:8px 20px;text-align:left;cursor:pointer}
 	main{grid-row:3;position:relative;overflow:auto;background:var(--papier);padding:20px;outline-offset:-3px;-webkit-overflow-scrolling:touch}
-	pre{font-family:var(--mono);line-height:1.32;width:max-content;min-width:100%}
+	pre{font-family:var(--mono);font-size:20px;line-height:1.32;width:max-content;min-width:100%}
 	.vedla{display:flex;align-items:flex-start;gap:0;overflow:auto hidden}
 	.vedla pre{flex:none;min-width:0;padding-right:2em}
 	.vedla pre:last-child{padding-right:0}
@@ -224,5 +234,6 @@
 	footer{grid-row:4;display:flex;flex-wrap:wrap;gap:6px 34px;border-top:1px solid var(--linka);padding:12px 20px;font-size:16px;line-height:1.35}
 	footer span{color:var(--sivy)}
 	.potom{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	@media (max-width:599.98px){pre{font-size:14px}}
 	@media (max-width:600px){header{padding:10px 14px}.ovl .btn{flex:1;justify-content:center;padding:0 10px}.pohlad{flex:2 1 170px}.pohlad button{flex:1}main{padding:14px}footer{padding:10px 14px}h1{font-size:25px}}
 </style>

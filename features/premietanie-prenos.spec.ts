@@ -76,6 +76,8 @@ try {
 
 	await hud.goto(`${base}/platno/${stavNow.hra}/hudobnik`);
 	await hud.getByRole('heading', { name: 'Premietaná' }).waitFor();
+	// the song comes with the page, the connection after it
+	await hud.locator('.bez').waitFor({ state: 'detached' });
 	// Wait briefly so initial program.json / akordy.json + prog confirmation frames settle on all three pages
 	await ctrl.waitForTimeout(400);
 

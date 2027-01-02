@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { song, libraryOrder, anyPrivate } from '#lib/server/songs.ts';
 import { bookList, neighbours, type SongList } from '#lib/songList.ts';
 import { songbook } from '#lib/server/manager.ts';
+import { toninaZmenena } from '#lib/server/premietanie.ts';
 import { saveSongbookKey } from '#lib/server/songbookKeys.ts';
 import { canEdit } from '#lib/server/auth.ts';
 import { ownerOf, setChecked } from '#lib/server/edit.ts';
@@ -60,6 +61,7 @@ export const actions: Actions = {
 		const key = keyOf(s.content, normalSteps(steps));
 		if (!key) return fail(400, { error: 'Pieseň nemá akordy, nie je čo uložiť.' });
 		saveSongbookKey(book.id, s.id, key);
+		toninaZmenena(book.id);
 		return { key };
 	}
 };
