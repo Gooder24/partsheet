@@ -20,7 +20,7 @@ const POST_TIMEOUT = 20_000;
 // a network that has carried a WebSocket here is only weak when one fails: the bigger transport comes after this many
 const WS_POKUSY = 3;
 // everything the place's plátno can show, in a cache the worker's updates leave alone (service-worker/index.ts)
-export const PLATNA = 'platna';
+const PLATNA = 'platna';
 
 /** Gives `set` the width of a text in the plátno's font, in ems, once that font is loaded. */
 export function sirkaTextu(set: (width: (text: string) => number) => void) {

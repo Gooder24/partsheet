@@ -135,14 +135,6 @@ const stepCountAt = (counts: StepCounts, i: number) => {
 	return typeof item === 'number' ? item : item.steps.length;
 };
 
-/** Total number of addressable places in a program (step -1..steps.length for every song, or 1 when empty). */
-export function placeCount(counts: StepCounts): number {
-	if (!counts.length) return 1;
-	let total = 0;
-	for (let i = 0; i < counts.length; i++) total += stepCountAt(counts, i) + 2;
-	return total;
-}
-
 /** Flat 1-byte index (0..253) of `pos` in a program, or null when out of range or past the 1-byte limit. */
 export function encodePos(counts: StepCounts, pos: Pos): number | null {
 	if (!Number.isInteger(pos.song) || !Number.isInteger(pos.step)) return null;

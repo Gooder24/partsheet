@@ -143,13 +143,16 @@
 	};
 	const onclick = () => { if (mys && stav?.claimed && !menu && !inde) menu = true; mys = false; };
 
+	const odznova = () => {
+		live.forget();
+		try { localStorage.removeItem('partsheet.platno'); } catch { /* nothing kept */ }
+		void goto(`/platno${page.url.search}`, { replace: true });
+	};
 	let clock = $state('');
 	onMount(() => {
 		if (!data.known) {
 			// a code the server no longer knows (the screen was let go, or nobody took it over in a day)
-			live.forget();
-			try { localStorage.removeItem('partsheet.platno'); } catch { /* nothing kept */ }
-			void goto(`/platno${page.url.search}`, { replace: true });
+			odznova();
 			return;
 		}
 		const asked = page.url.searchParams.get('ako');
@@ -185,10 +188,7 @@
 		};
 	});
 	$effect(() => {
-		if (!live.gone) return;
-		live.forget();
-		try { localStorage.removeItem('partsheet.platno'); } catch { /* nothing kept */ }
-		void goto(`/platno${page.url.search}`, { replace: true });
+		if (live.gone) odznova();
 	});
 
 	const onkeydown = (e: KeyboardEvent) => {

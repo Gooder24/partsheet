@@ -68,19 +68,19 @@ function renderSegments(segments: Segment[], english = false): [string, string] 
 	let before: Segment | undefined;
 	for (const seg of segments) {
 		// "G (C)": the chord to choose instead stands beside the main one, which keeps its word
-		const other = before !== undefined && before.chord !== '' && before.text === '' && /^\(.+\)$/.test(seg.chord ?? '');
+		const other = before !== undefined && before.chord !== '' && before.text === '' && /^\(.+\)$/.test(seg.chord);
 		before = seg;
-		const chord = normalizeChord(seg.chord ?? '', english);
+		const chord = normalizeChord(seg.chord, english);
 		if (chord !== '') {
 			const col = len(lyricLine);
 			if (len(chordLine) < col) chordLine += ' '.repeat(col - len(chordLine));
 			else if (chordLine !== '') chordLine += ' ';
 			// the chord before runs past this one's place: the lyric moves right under it, but a word is never torn
-			const inWord = /\p{L}$/u.test(lyricLine) && /^\p{L}/u.test(seg.text ?? '');
+			const inWord = /\p{L}$/u.test(lyricLine) && /^\p{L}/u.test(seg.text);
 			if (len(chordLine) > col && !inWord && !other) lyricLine += ' '.repeat(len(chordLine) - col);
 			chordLine += chord;
 		}
-		lyricLine += seg.text ?? '';
+		lyricLine += seg.text;
 	}
 	return [rtrim(chordLine), rtrim(lyricLine)];
 }

@@ -25,19 +25,16 @@ const anna = { id: 2, username: 'anna', name: 'Anna', admin: false };
 type Frame = { opcode: number; payload: Buffer };
 
 /** Masked client->server RFC 6455 frame helper for raw wire tests. */
-function clientFrame(opcode: number, payload: Buffer, opts: { masked?: boolean; rsv?: number; fin?: boolean } = {}): Buffer {
+function clientFrame(opcode: number, payload: Buffer, opts: { masked?: boolean } = {}): Buffer {
 	const masked = opts.masked ?? true;
-	const fin = opts.fin ?? true;
-	const rsv = opts.rsv ?? 0;
 	const len = payload.length;
-	const lenBytes = len < 126 ? 0 : len <= 65535 ? 2 : 8;
+	const lenBytes = len < 126 ? 0 : 2;
 	const maskBytes = masked ? 4 : 0;
 	const out = Buffer.allocUnsafe(2 + lenBytes + maskBytes + len);
-	out[0] = (fin ? 0x80 : 0) | ((rsv & 0x07) << 4) | (opcode & 0x0f);
-	out[1] = (masked ? 0x80 : 0) | (len < 126 ? len : len <= 65535 ? 126 : 127);
+	out[0] = 0x80 | (opcode & 0x0f);
+	out[1] = (masked ? 0x80 : 0) | (len < 126 ? len : 126);
 	let off = 2;
 	if (lenBytes === 2) { out.writeUInt16BE(len, off); off += 2; }
-	else if (lenBytes === 8) { out.writeBigUInt64BE(BigInt(len), off); off += 8; }
 	if (masked) {
 		const mask = crypto.randomBytes(4);
 		mask.copy(out, off);

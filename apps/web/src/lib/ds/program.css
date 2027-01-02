@@ -25,7 +25,6 @@
 .denh h1.page{font-size:40px;text-wrap:balance}
 .denh .when{font-size:15px;color:var(--sivy);margin-top:6px}
 .denh .fakty{font-size:15.5px;line-height:1.5;margin-top:4px}
-.denh .cit{white-space:nowrap}
 .predvecer{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-4px 0 14px;font-size:15.5px}
 /* the readings of the Mass, to see whether they are the right ones and to change them */
 .citania{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 28px;margin:0 0 16px;font-size:15.5px}

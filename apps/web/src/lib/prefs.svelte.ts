@@ -1,3 +1,4 @@
+import { normalSteps } from './key.ts';
 // What each person sets for themselves in the Zobrazenie (Aa) panel, kept in this browser.
 // Until accounts arrive (E1) it lives in localStorage; the server renders the defaults and the page
 // switches to the stored values once it runs in the browser.
@@ -54,9 +55,7 @@ export function stepTextScale(by: 1 | -1) {
 }
 
 export function setTranspose(songId: number, steps: number) {
-	// -11..11 is every key; 12 is the same key again
-	const s = ((steps % 12) + 12) % 12;
-	const normal = s > 6 ? s - 12 : s;
+	const normal = normalSteps(steps);
 	if (normal) prefs.transpose[songId] = normal;
 	else delete prefs.transpose[songId];
 	savePrefs();

@@ -6,12 +6,12 @@ import { replaceSongbookKeys, songbookKeys } from './songbookKeys.ts';
 import { den, dniMedzi, dnes } from './kalendar.ts';
 import { programy, zapisProgram, type Ulozena, type Ulozeny } from './programStore.ts';
 import { piesne, slovenskaTonina } from './zaradenie.ts';
-import { datum, denSlavenia, denTyzdna, kedyJe, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
+import { denSlavenia, denTyzdna, kedyJe, klucDna, menoDna, plusDni, pravidla } from '#lib/program/den.ts';
 import { VSETKY_MODLITBY } from '#lib/program/ruzenec.ts';
 import { preklady } from './biblia.ts';
 import { citaniaTu, naVyber } from './citania.ts';
 import { cistyText, slovo } from './texty.ts';
-import { DLZKY, jeKluc, NALADY, PODLA, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka, type Typ } from '#lib/program/typy.ts';
+import { DLZKY, jeKluc, NALADY, PODLA, suhrn, TEMY, TYPY, type Den, type Jks, type Minuly, type Piesen, type Polozka } from '#lib/program/typy.ts';
 import jksRaw from '#lib/program/jks.json?raw';
 
 let jksMap: Map<number, string> | null = null;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { piesni } from '#lib/slovom.ts';
 	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
@@ -15,7 +16,6 @@
 		const t = setInterval(() => { if (document.visibilityState === 'visible') void invalidateAll(); }, 10_000);
 		return () => clearInterval(t);
 	});
-	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 </script>
 
 <svelte:head><title>Premietanie, {SITE.nazov}</title></svelte:head>
@@ -36,7 +36,7 @@
 						<form method="POST" action="?/miesto{data.book ? `&spevnik=${data.book}` : ''}"><input type="hidden" name="id" value={m.id} />
 							<button>
 								<b>{m.meno}</b>
-								<span>{m.premietac?.piesni ? `${m.premietac.piesni} ${n(m.premietac.piesni)} v programe${m.premietac.from ? `, ${m.premietac.from}` : ''}` : 'bez programu'}</span>
+								<span>{m.premietac?.piesni ? `${piesni(m.premietac.piesni)} v programe${m.premietac.from ? `, ${m.premietac.from}` : ''}` : 'bez programu'}</span>
 								<span class="stav" class:zive={!!m.premietac?.outputs}>{m.premietac?.outputs ? 'obrazovka je zapnutá' : m.premietac?.zariadenie ? 'obrazovka je vypnutá' : 'bez premietača'}</span>
 							</button>
 						</form>
@@ -52,7 +52,7 @@
 					<li>
 						<a href="/premietanie/{s.code}{q}">
 							<b>{s.name}</b>
-							<span>{s.songs ? `${s.songs} ${n(s.songs)} v programe${s.from ? `, zo spevníka ${s.from}` : ''}` : 'bez programu'}</span>
+							<span>{s.songs ? `${piesni(s.songs)} v programe${s.from ? `, zo spevníka ${s.from}` : ''}` : 'bez programu'}</span>
 							<span class="stav" class:zive={s.outputs > 0}>{s.outputs ? (s.outputs === 1 ? 'obrazovka je zapnutá' : `${s.outputs} obrazovky sú zapnuté`) : 'obrazovka je vypnutá'}</span>
 						</a>
 					</li>

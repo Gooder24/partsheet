@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BYTE_BLANK_OFF, BYTE_BLANK_ON, MAX_BYTE_PLACES, decodeByte, decodePos, encodeMove, encodePos, kde, kopia, placeCount } from './premietanie.ts';
+import { BYTE_BLANK_OFF, BYTE_BLANK_ON, MAX_BYTE_PLACES, decodeByte, decodePos, encodeMove, encodePos, kde, kopia } from './premietanie.ts';
 
 describe('a song keeps its place when the order changes', () => {
 	const A = 1, B = 2, C = 3, X = 9;
@@ -23,7 +23,6 @@ describe('a song keeps its place when the order changes', () => {
 describe('1-byte move encoding', () => {
 	it('round-trips every valid place including step -1, step === steps.length, and 0-step songs', () => {
 		const counts = [3, 0, 2]; // 5 + 2 + 4 = 11 places
-		expect(placeCount(counts)).toBe(11);
 		const seen = new Set<number>();
 		for (let song = 0; song < counts.length; song++) {
 			for (let step = -1; step <= counts[song]!; step++) {
@@ -41,7 +40,6 @@ describe('1-byte move encoding', () => {
 	});
 
 	it('handles empty program and blank toggles without losing the place', () => {
-		expect(placeCount([])).toBe(1);
 		expect(encodePos([], { song: -1, step: -1 })).toBe(0);
 		expect(decodePos([], 0)).toEqual({ song: -1, step: -1 });
 		expect(decodePos([], 1)).toBeNull();
@@ -60,7 +58,6 @@ describe('1-byte move encoding', () => {
 	it('falls back to null past the 254-place limit and rejects invalid inputs', () => {
 		// 26 songs of 8 steps each -> 26 * 10 = 260 places (> 254)
 		const big = Array.from({ length: 26 }, () => 8);
-		expect(placeCount(big)).toBe(260);
 		// place 253 (song 25, step 2) still fits; place 254 (song 25, step 3) overflows to JSON
 		expect(encodePos(big, { song: 25, step: 2 })).toBe(253);
 		expect(decodePos(big, 253)).toEqual({ song: 25, step: 2 });

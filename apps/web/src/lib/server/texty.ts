@@ -29,7 +29,7 @@ export function slovo(odkaz: string): Slovo | null {
 	return { ...spolu, nazov: o.kniha.zalm ? 'Žalm' : 'Božie slovo', telo: { uvod: [o.kniha.nazov, t], ...telo } };
 }
 
-export const NAJVIAC_ZNAKOV = 8000;
+const NAJVIAC_ZNAKOV = 8000;
 /** A text of one's own as it is kept: spaces and line ends tidied, an empty line between paragraphs. */
 export const cistyText = (v: unknown) => String(v ?? '').slice(0, 2 * NAJVIAC_ZNAKOV).replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, NAJVIAC_ZNAKOV);
 

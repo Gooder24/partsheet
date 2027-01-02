@@ -33,7 +33,7 @@ export type Pos = { string: number; fret: number };
 export type Pluck = Pos & { melody: boolean };
 export type TabSlot = { at: number; len: number; plucks: Pluck[]; held?: boolean; lyric?: string; chord?: string };
 export type TabBar = { slots: TabSlot[]; len: number; from: number; beat: number; full: number; repeatStart?: boolean; repeatEnd?: boolean; end?: boolean; ending?: string };
-export type Tab = { bars: TabBar[]; capo: number; made: boolean; strings: number; names: readonly string[]; shift: number };
+export type Tab = { bars: TabBar[]; capo: number; made: boolean; names: readonly string[]; shift: number };
 
 /** Can one hand hold these at once: within four frets (five high up the neck), with at most four fingers, one of which
  * may lie across the strings at the lowest fret. */
@@ -290,8 +290,7 @@ export function arrange(source: Tune, on: Strung, style: StyleId, capo?: number)
 		const times = [...at.keys()].filter((t) => t >= from && t < from + b.len).sort((x, y) => x - y);
 		const chords = best.segs.filter((s) => s.at >= from && s.at < from + b.len);
 		// a note held over the bar line, a rest at the start and a chord that changes under a long note need a place too
-		const marks = [...new Set([from, ...times, ...chords.map((c) => c.at), ...b.notes.filter((n) => n.midi === null && !melodyIn(n.at + from)).map((n) => n.at + from)])].sort((x, y) => x - y);
-		function melodyIn(t: number) { return at.has(t); }
+		const marks = [...new Set([from, ...times, ...chords.map((c) => c.at), ...b.notes.filter((n) => n.midi === null && !at.has(n.at + from)).map((n) => n.at + from)])].sort((x, y) => x - y);
 		const slots = marks.map((t, k): TabSlot => {
 			const hit = at.get(t);
 			const over = t === from && !hit ? melodyAt(t) : -1;
@@ -305,5 +304,5 @@ export function arrange(source: Tune, on: Strung, style: StyleId, capo?: number)
 		const { len, beat, full, repeatStart, repeatEnd, end, ending } = b;
 		return { slots, len, from: b.from, beat, full, ...(repeatStart && { repeatStart }), ...(repeatEnd && { repeatEnd }), ...(end && { end }), ...(ending && { ending }) };
 	});
-	return { bars, capo: best.capo, made: made && changes.length > 0, strings: on.tuning.length, names: on.names, shift: best.move };
+	return { bars, capo: best.capo, made: made && changes.length > 0, names: on.names, shift: best.move };
 }

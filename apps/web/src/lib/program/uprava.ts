@@ -98,7 +98,7 @@ export function bezCitani(u: Uprava, d: string): Uprava {
 	return v;
 }
 /** A line with words instead of a song. */
-export function slovny(miesto: string, nazov: string, o: Obsah): Polozka {
+function slovny(miesto: string, nazov: string, o: Obsah): Polozka {
 	const spolu = { miesto, preco: [], rucne: true as const };
 	if (o.modlitba) {
 		const m = VSETKY_MODLITBY[o.modlitba], d = DESIATKY[o.modlitba];

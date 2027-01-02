@@ -8,8 +8,8 @@ import { byClass, decodeEntities, type HTMLElement, nodeText, parseHtml, titleOf
 import { markedToIr, plaintextToIr, splitTitleArtist, stripSongMeta, tokens } from './text.ts';
 
 /** `slovak`: the reader already wrote B and H the Slovak way, whatever the song's language. */
-export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; source: string; capo?: number; youtube?: string; slovak?: boolean };
-export type Fetched = { ok: true; title: string; artist: string; content: string; capo: number; youtube: string; source: string; url: string; confidence: number }
+export type Scrape = { title: string; artist: string; ir: IrLine[]; confidence: number; capo?: number; youtube?: string; slovak?: boolean };
+export type Fetched = { ok: true; title: string; artist: string; content: string; capo: number; youtube: string }
 	| { ok: false; error: string };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
@@ -59,7 +59,7 @@ function scrapeSupermusic(html: string): Scrape {
 		ir = markedToIr(stripTags(s));
 	}
 	const [title, artist] = splitTitleArtist(titleOf(html).replace(/\s*\|.*$/su, ''));
-	return { title, artist, ir, confidence: !node ? 0.2 : marked ? 0.9 : 0.35, source: 'supermusic.cz' };
+	return { title, artist, ir, confidence: !node ? 0.2 : marked ? 0.9 : 0.35 };
 }
 
 function scrapeBrnkni(html: string): Scrape {
@@ -69,7 +69,7 @@ function scrapeBrnkni(html: string): Scrape {
 	// <h1>Song <span>Akordy</span></h1> <h2><a>Artist</a></h2>
 	root.querySelector('h1 span')?.remove();
 	const artist = nodeText(root.querySelector('h2 a')).replace(/^Neznámý interpret$/u, '');
-	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: node ? 0.85 : 0.2, source: 'brnkni.cz', youtube: videoIn(html) };
+	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: node ? 0.85 : 0.2, youtube: videoIn(html) };
 }
 
 export function scrapeMladeznicky(html: string): Scrape {
@@ -92,7 +92,7 @@ export function scrapeMladeznicky(html: string): Scrape {
 			break;
 		}
 	}
-	return { title, artist, ir, confidence: node ? 0.85 : 0.2, source: 'mladeznickyspevnik.sk', youtube: videoIn(html) };
+	return { title, artist, ir, confidence: node ? 0.85 : 0.2, youtube: videoIn(html) };
 }
 
 const hasClass = (el: HTMLElement, cls: string) => el.classList.contains(cls);
@@ -158,7 +158,7 @@ export function scrape4334(html: string): Scrape {
 		close();
 	}
 	const artist = names(root.querySelectorAll('.entry-meta a[href*="/umelci/"]').map(nodeText));
-	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: cont ? 0.9 : 0.2, source: '4334.sk', youtube: videoIn(html) };
+	return { title: nodeText(root.querySelector('h1')), artist, ir, confidence: cont ? 0.9 : 0.2, youtube: videoIn(html) };
 }
 
 function scrapeProscholy(html: string): Scrape {
@@ -197,7 +197,7 @@ function scrapeProscholy(html: string): Scrape {
 	const authors = byClass(root, 'author-label')?.querySelectorAll('a[href^="/autor/"]') ?? [];
 	const own = authors.filter((a) => !a.getAttribute('title'));
 	return {
-		title, artist: names((own.length ? own : authors).map(nodeText)), ir, confidence: cont ? 0.9 : 0.2, source: 'zpevnik.proscholy.cz',
+		title, artist: names((own.length ? own : authors).map(nodeText)), ir, confidence: cont ? 0.9 : 0.2,
 		capo: proscholyCapo(html), youtube: videoIn(html)
 	};
 }
@@ -231,7 +231,7 @@ function scrapePisnicky(html: string): Scrape {
 			}
 		}
 	}
-	return { title, artist, ir, confidence: ir.length ? 0.9 : 0.2, source: 'pisnicky-akordy.cz' };
+	return { title, artist, ir, confidence: ir.length ? 0.9 : 0.2 };
 }
 
 /** What songs.worshipleaderapp.com/api/get answers about a song. `virtual`: taken over from the song in another language. */
@@ -268,7 +268,7 @@ export function readWorship(d: WorshipSong): Scrape {
 	const video = (d.files ?? []).find((f) => f.type === 'video' && !f.virtual && f.video_details?.type === 'youtube')?.video_details?.id ?? '';
 	const ir = markedToIr(stripTags(marked));
 	return {
-		title: d.title, artist: names((own.length ? own : by).map((i) => name(i.value))), ir, confidence: 0.95, source: 'worshipleaderapp.com',
+		title: d.title, artist: names((own.length ? own : by).map((i) => name(i.value))), ir, confidence: 0.95,
 		// a song in the app may say 18: the same chords sound right at 6
 		capo: (d.capo ?? 0) % 12, youtube: /^[\w-]{11}$/.test(video) ? watch(video) : '', slovak: true
 	};
@@ -296,7 +296,7 @@ function scrapeGeneric(html: string): Scrape {
 		text = decodeEntities(stripTags(clean));
 	}
 	const [title, artist] = splitTitleArtist(titleOf(html).replace(/\s*[|-].*$/s, ''));
-	return { title, artist, ir: plaintextToIr(text), confidence: 0.4, source: 'generic' };
+	return { title, artist, ir: plaintextToIr(text), confidence: 0.4 };
 }
 
 const SOURCES: [string, string][] = [
@@ -326,7 +326,7 @@ const READERS: Record<string, (html: string) => Scrape> = {
 };
 
 /** Reads a song from a page given as HTML; the address says which reader and which B. */
-function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[] } {
+function songFromHtml(html: string, url: string): Omit<Extract<Fetched, { ok: true }>, 'ok'> & { ir: IrLine[]; confidence: number } {
 	return songFromScrape((READERS[detectSource(url)] ?? scrapeGeneric)(html), url);
 }
 
@@ -337,7 +337,7 @@ function songFromScrape(out: Scrape, url: string): ReturnType<typeof songFromHtm
 	const [meta, body] = stripSongMeta(renderIr(out.ir, english));
 	return {
 		title: out.title, artist: out.artist, content: formatFinal(body), capo: out.capo || meta.capo, youtube: out.youtube ?? '',
-		source: out.source, url, confidence: out.confidence, ir: out.ir
+		confidence: out.confidence, ir: out.ir
 	};
 }
 
@@ -366,8 +366,8 @@ export async function songFromUrl(url: string): Promise<Fetched> {
 		return { ok: false, error: `Stránka neodpovedá (${e instanceof Error ? e.message : String(e)}).` };
 	}
 	if (!song.ir.length || song.content.trim() === '') return { ok: false, error: 'Na stránke sa nenašla pieseň.' };
-	const { ir: _, ...rest } = song;
-	return { ok: true, ...rest };
+	const { title, artist, content, capo, youtube } = song;
+	return { ok: true, title, artist, content, capo, youtube };
 }
 
 /** The first video YouTube finds for the song, or ''. */

@@ -55,7 +55,7 @@ function songy(): Map<number, Song> {
 const vidi = (user: User | null, s: Song) => user?.admin || (!!user && s.owner_id === user.id) || (!!s.public && (!!user || !s.dark));
 
 /** The state a row shows: a song in the songbook has its own, unless someone marked it disputed or is working on it. */
-export function stavRiadku(rucny: Stav | null, zaklad: Stav, song: { needs_review: number } | null): Stav {
+function stavRiadku(rucny: Stav | null, zaklad: Stav, song: { needs_review: number } | null): Stav {
 	if (!song) return rucny ?? zaklad;
 	if (rucny === 'edge') return 'edge';
 	return song.needs_review ? (rucny === 'work' ? 'work' : 'review') : 'done';
@@ -104,7 +104,7 @@ function zloz(s: string) {
 }
 
 /** Whether a row answers a search: #49 is a position, else every word begins a word of the title, artist or note. */
-export function sediHladanie(q: string, r: Pick<Riadok, 'pozicia' | 'title' | 'artist' | 'poznamka'>): boolean {
+function sediHladanie(q: string, r: Pick<Riadok, 'pozicia' | 'title' | 'artist' | 'poznamka'>): boolean {
 	const cislo = /^#\s*(\d+)$/.exec(q.trim());
 	if (cislo) return r.pozicia === Number(cislo[1]);
 	const slova = zjednodus(q).split(' ').filter(Boolean);

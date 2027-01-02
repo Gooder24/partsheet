@@ -24,9 +24,12 @@ export function zhodaSMisalom(ord: Ord | null, text: string): number | undefined
 	return Math.round((100 * [...m].filter((p) => x.has(p)).length) / m.size);
 }
 
+/** The words alone, without marks over letters, parted by one space. */
+const lenSlova = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ');
+
 /** What a longer text (a reading) is about, the themes its words name most. */
 export function temyTextu(text: string): Tema[] {
-	const t = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ');
+	const t = lenSlova(text);
 	return TEMY_SLOVA.map(([k, re]) => [k, (t.match(new RegExp(re, 'g'))?.length ?? 0) * (BEZNE[k] ?? 1)] as const).filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
 }
 
@@ -63,8 +66,8 @@ function najlepsie<T extends string>(body: Map<T, number>, kolko: number): T[] {
 export interface NaOdhad { title: string; artist: string | null; lyrics: string; tags: string[]; tempo: number | null }
 
 export function odhad(s: NaOdhad): Zaradenie {
-	const text = `${s.title} ${s.lyrics}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' '), dlzka = pismena(s.lyrics).length;
-	const nazov = ` ${s.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ')} `, je = (t: string) => s.tags.includes(t);
+	const text = lenSlova(`${s.title} ${s.lyrics}`), dlzka = pismena(s.lyrics).length;
+	const nazov = ` ${lenSlova(s.title)} `, je = (t: string) => s.tags.includes(t);
 	const detska = je('detská') || je('ukazovačka'), worship = je('happyworship') || je('chválová');
 	// a setting of the Ordinary has the missal's words and little more
 	let ord: Ord | null = null;

@@ -1,6 +1,6 @@
 // Bars into lines: each place gets the room its number, word or length needs, and the bars of a line fill its width.
 
-export type Placed<B> = { bar: B; index: number; x: number; w: number; xs: number[] };
+type Placed<B> = { bar: B; index: number; x: number; w: number; xs: number[] };
 
 /** `need` is the width a place wants, `pad` the room at the start of each bar. The last line is not stretched much. */
 export function rows<S, B extends { slots: S[] }>(bars: B[], need: (s: S) => number, width: number, pad: number): Placed<B>[][] {

@@ -392,23 +392,6 @@ export function songChanged(songId: number) {
 const BACKGROUNDS = new Set<Background>(['cierna', 'obrazok', 'video', 'kamera']);
 const VIDEO = /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i;
 
-export type Op =
-	/** `co` is the song the move was made in, `od` the device that made it when it projects at the place */
-	| { op: 'set'; pos?: Pos; co?: Kopia; blank?: boolean; od?: string }
-	| { op: 'book'; id: number; od?: string }
-	| { op: 'queue'; ids: number[] }
-	/** a song, a hymn or a prayer by its number, else a reading or a text of one's own */
-	| { op: 'add'; id: number }
-	| { op: 'add'; odkaz: string }
-	| { op: 'add'; t: string; text: string }
-	| { op: 'add'; modlitba: string }
-	/** a song of the program `o` semitones higher (lower when negative) than it is played now */
-	| { op: 'ton'; id: number; o: number }
-	| { op: 'look'; bg?: Background; url?: string; tma?: number; pismo?: number }
-	| { op: 'name'; name: string }
-	/** `pred`: how many ms ago it was asked for, on a device that had no signal till now */
-	| { op: 'premietac'; id: string; meno: string; pred?: number };
-
 // the phones of whoever projects hear of it; a box nobody is signed in on tells whoever made the plátno
 const povedane = new Map<string, number>();
 function povedzMobilom(s: Screen, user: User | null) {
@@ -568,7 +551,7 @@ export function applyByte(code: string, byte: number, clientProg: number, od?: s
 const BG_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif',
 	mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
 const BG_FILE = /^[A-Z2-9]{6}-[0-9a-f]{8}\.([a-z0-9]+)$/;
-export const MAX_BACKGROUND = 200 * 1024 * 1024;
+const MAX_BACKGROUND = 200 * 1024 * 1024;
 
 /** Removes the background files of a screen, all but `keep`. */
 function dropBackgrounds(code: string, keep = '') {

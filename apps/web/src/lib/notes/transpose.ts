@@ -1,7 +1,7 @@
 // A part for a transposing instrument: the whole tune moved by semitones, key signature included, every note spelled
 // in the new key. Chord names in quotes stay as they are, so the chords above a clarinet part are still the ones the
 // guitar plays from Akordy (the approved Noty design, obr-03-noty).
-import { ACC, LETTERS, NOTE, PC, accText, fifthsOf, pitchText, signature, spellPitch } from './edit';
+import { ACC, LETTERS, NOTE, PC, accText, fifthsOf, octaveOf, pitchText, signature, spellPitch } from './edit';
 
 const MAJOR_FIFTHS: Record<number, number> = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5 };
 const MAJOR_BY_FIFTHS = ['Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#'];
@@ -68,7 +68,7 @@ export function partAbc(abc: string, by: number, clef: 'treble' | 'bass' = 'treb
 				barFrom = n.index;
 				const [text, acc, letter, marks, len] = n;
 				const upper = letter.toUpperCase();
-				const octave = (letter === upper ? 4 : 5) + (marks.match(/'/g)?.length ?? 0) - (marks.match(/,/g)?.length ?? 0);
+				const octave = octaveOf(letter, marks);
 				if (acc !== undefined) carried[upper + octave] = ACC[acc];
 				const midi = (octave + 1) * 12 + PC[upper] + (carried[upper + octave] ?? sig[upper] ?? 0) + by;
 				const degree = octave * 7 + LETTERS.indexOf(upper) + steps;

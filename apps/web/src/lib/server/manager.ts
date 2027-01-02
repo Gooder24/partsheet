@@ -107,5 +107,5 @@ export function feed(days = 5): FeedDay[] {
 		run = { day, username: r.username, type: r.type, items: [r.description], time: r.time };
 	}
 	flush();
-	return out.slice(0, days);
+	return out;
 }

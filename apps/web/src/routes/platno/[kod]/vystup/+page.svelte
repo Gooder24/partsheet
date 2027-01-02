@@ -39,7 +39,7 @@
 
 <svelte:head><title>{stav?.name ?? 'Plátno'}, výstup, {SITE.nazov}</title></svelte:head>
 
-<div class="vystup {ako} {pozadie}" bind:clientWidth={w} bind:clientHeight={h} data-pozadie={pozadie}>
+<div class="vystup {ako} {pozadie}" bind:clientWidth={w} bind:clientHeight={h}>
 	{#key slova}
 		<div class="slova" style="font-size:{size}px" transition:fade={{ duration: 160 }}>
 			{#if step}<Snimka {step} />{/if}

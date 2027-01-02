@@ -25,8 +25,8 @@ export function chordOf(name: string): Chord | null {
 	return { name, root, tones: steps.map((s) => mod(root + s)), minor, bass: m[4] ? pc(m[4], m[5]) : root };
 }
 
-const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
-const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'B', 'H'];
+export const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
+export const FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'B', 'H'];
 
 /** A chord's name moved by semitones, in the way Akordy writes it. */
 export function moveChord(name: string, by: number): string {
@@ -39,7 +39,7 @@ export function moveChord(name: string, by: number): string {
 }
 
 const isMinor = (key: string) => /^[A-G][#b]?(m(?!aj|ix)|min)/.test(key);
-export const tonicOf = (key: string) => mod(fifthsOf(key) * 7 + (isMinor(key) ? 9 : 0));
+const tonicOf = (key: string) => mod(fifthsOf(key) * 7 + (isMinor(key) ? 9 : 0));
 
 type Slot = { bar: number; at: number; len: number; weight: number[] };
 

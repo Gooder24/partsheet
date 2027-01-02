@@ -61,8 +61,9 @@ export function noteAt(abc: string, pos: number): Range | null {
 	return t ? { start: t.at, end: t.at + t.text.length } : null;
 }
 
-const octaveOf = (t: Token) => (t.letter === t.letter.toLowerCase() ? 5 : 4) + (t.marks.match(/'/g)?.length ?? 0) - (t.marks.match(/,/g)?.length ?? 0);
-const spot = (t: Token) => t.letter.toUpperCase() + octaveOf(t);
+/** The octave of a note as ABC writes it: a small letter is one higher, ' goes up and , down. */
+export const octaveOf = (letter: string, marks: string) => (letter === letter.toLowerCase() ? 5 : 4) + (marks.match(/'/g)?.length ?? 0) - (marks.match(/,/g)?.length ?? 0);
+const spot = (t: Token) => t.letter.toUpperCase() + octaveOf(t.letter, t.marks);
 
 /** Each note's sounding accidental in its bar: written, carried from earlier in the bar, or from the key. */
 function sounding(notes: Token[], sig: Record<string, number>): number[] {
@@ -106,7 +107,7 @@ export function shiftNote(abc: string, range: Range, semitones: number): Edited 
 	const sig = signatureAt(abc, range.start);
 	const before = sounding(notes, sig);
 	const t = notes[i];
-	const midi = (octaveOf(t) + 1) * 12 + PC[t.letter.toUpperCase()] + before[i] + semitones;
+	const midi = (octaveOf(t.letter, t.marks) + 1) * 12 + PC[t.letter.toUpperCase()] + before[i] + semitones;
 	const { letter, acc, octave } = spellPitch(midi, sig);
 	const carried: Record<string, number> = {};
 	notes.slice(0, i).forEach((n, k) => (carried[spot(n)] = before[k]));
@@ -245,7 +246,7 @@ function midiOf(abc: string, t: Item): number | null {
 	const k = bar.notes.findIndex((n) => n.at === t.at);
 	if (k < 0) return null;
 	const n = bar.notes[k];
-	return (octaveOf(n) + 1) * 12 + PC[n.letter.toUpperCase()] + sounding(bar.notes, signatureAt(abc, t.at))[k];
+	return (octaveOf(n.letter, n.marks) + 1) * 12 + PC[n.letter.toUpperCase()] + sounding(bar.notes, signatureAt(abc, t.at))[k];
 }
 /** The pitch the last note before a position sounds, or the c above middle C. */
 function pitchBefore(abc: string, items: Item[], pos: number): number {

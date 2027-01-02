@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { piesni } from '#lib/slovom.ts';
 	import '#lib/ds/inde.css';
 	import Header from '#lib/components/Header.svelte';
 	import SpevnikyNav from '#lib/components/SpevnikyNav.svelte';
@@ -15,7 +16,6 @@
 	const songs = $derived(unique(book.chapters.flatMap((c) => c.songs)));
 	// a song opened from here walks the songbook in its order, and Späť comes back here
 	$effect(() => rememberList(bookList(book, data.editable)));
-	const n = (k: number) => (k === 1 ? 'pieseň' : k >= 2 && k <= 4 ? 'piesne' : 'piesní');
 	const lyrics = modeOf('lyrics');
 </script>
 
@@ -29,7 +29,7 @@
 			<ProgramView program={data.program} editable={data.editable} kam={data.kam} />
 		{:else}
 			<h2>{book.name}</h2>
-			<p class="when">{[book.description, `${songs.length} ${n(songs.length)}`, book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
+			<p class="when">{[book.description, piesni(songs.length), book.owner && `spravuje ${book.owner}`].filter(Boolean).join(', ')}</p>
 			<KdePatri kam={data.kam} />
 			{#if songs.length || data.editable}
 				<p class="print">
