@@ -389,6 +389,14 @@ export function songChanged(songId: number) {
 	for (const s of screens.values()) if (s.queue.includes(songId)) changed(s, true);
 }
 
+/** A key was saved in a songbook: whoever plays from a plátno loaded with it asks for the chords again, also on a page from before. */
+export function toninaZmenena(kniha: number) {
+	for (const s of screens.values()) if (s.kniha === kniha) {
+		s.ton = (s.ton ?? 0) + 1;
+		changed(s);
+	}
+}
+
 const BACKGROUNDS = new Set<Background>(['cierna', 'obrazok', 'video', 'kamera']);
 const VIDEO = /\.(mp4|webm|mov|m4v|ogv)(\?.*)?$/i;
 
